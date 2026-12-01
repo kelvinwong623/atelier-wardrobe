@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import colorsys
 import math
-from typing import Dict, List, Tuple
+import re
+from typing import Any, Dict, List, Tuple
 
 # Curated fashion color palette: (Name, Hex, undertone, is_neutral)
 FASHION_COLORS: List[Tuple[str, str, str, bool]] = [
@@ -69,14 +70,13 @@ def rgb_to_hsl(r: int, g: int, b: int) -> Tuple[float, float, float]:
     return (h * 360.0, s * 100.0, l * 100.0)
 
 
-def nearest_fashion_color(hex_color: str) -> Dict[str, object]:
+def nearest_fashion_color(hex_color: str) -> Dict[str, Any]:
     """Map an arbitrary hex color to the closest curated fashion color."""
     r1, g1, b1 = hex_to_rgb(hex_color)
     best = FASHION_COLORS[0]
     best_dist = float("inf")
     for entry in FASHION_COLORS:
         r2, g2, b2 = hex_to_rgb(entry[1])
-        # Weighted Euclidean distance approximates human perception better than raw RGB
         rmean = (r1 + r2) / 2.0
         dr, dg, db = r1 - r2, g1 - g2, b1 - b2
         dist = math.sqrt(
@@ -95,6 +95,50 @@ def nearest_fashion_color(hex_color: str) -> Dict[str, object]:
         "saturation": round(s, 1),
         "lightness": round(l, 1),
     }
+
+
+def normalize_color_list(
+    raw_colors: Any,
+    fallback_hex: str = "#3F3F46",
+    legacy_secondary_hex: str = "",
+) -> List[Dict[str, str]]:
+    """
+    Normalize garment colors into a non-empty list of {'hex': '#RRGGBB', 'name': '...'}.
+
+    Index 0 is always the mandatory Main color; index 1..N are optional additional colors.
+    Names are derived automatically from the hex value.
+    """
+    candidates: List[str] = []
+    if isinstance(raw_colors, list):
+        for entry in raw_colors:
+            if isinstance(entry, dict) and entry.get("hex"):
+                candidates.append(str(entry["hex"]).strip())
+            elif isinstance(entry, str) and entry.strip():
+                candidates.append(entry.strip())
+
+    if not candidates:
+        candidates.append(fallback_hex)
+        if legacy_secondary_hex:
+            candidates.append(legacy_secondary_hex)
+
+    normalized: List[Dict[str, str]] = []
+    seen_hexes = set()
+    for hx in candidates:
+        clean_hx = hx.upper()
+        if not re.match(r"^#[0-9A-F]{6}$", clean_hx):
+            continue
+        if clean_hx in seen_hexes:
+            continue
+        seen_hexes.add(clean_hx)
+        meta = nearest_fashion_color(clean_hx)
+        normalized.append({"hex": clean_hx, "name": str(meta["name"])})
+
+    if not normalized:
+        fb = fallback_hex.upper() if re.match(r"^#[0-9a-fA-F]{6}$", fallback_hex) else "#3F3F46"
+        meta = nearest_fashion_color(fb)
+        normalized.append({"hex": fb, "name": str(meta["name"])})
+
+    return normalized
 
 
 def is_neutral_color(color_name: str, hex_color: str) -> bool:
@@ -137,26 +181,60 @@ def hue_distance(h1: float, h2: float) -> float:
     return 360.0 - diff if diff > 180.0 else diff
 
 
-def evaluate_palette_harmony(items: List[Dict[str, object]]) -> Dict[str, object]:
-    """
-    Evaluate color harmony across a list of garment dicts.
+def extract_item_colors(item: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Return the normalized list of colors for an item (Main first, then additional)."""
+    return normalize_color_list(
+        item.get("colors"),
+        fallback_hex=str(item.get("primary_hex") or "#3F3F46"),
+        legacy_secondary_hex=str(item.get("secondary_hex") or ""),
+    )
 
-    Returns a dict with score (0-35), harmony_type, explanation, and tips.
+
+def evaluate_palette_harmony(items: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    Evaluate color harmony across a list of garment dicts, supporting multi-color pieces.
+
+    Returns a dict with score (0-36), harmony_type, colors, and tips.
     """
     if not items:
-        return {"score": 0, "harmony_type": "None", "explanation": "", "tips": []}
+        return {"score": 0, "harmony_type": "None", "colors": [], "tips": []}
 
     infos = []
+    extra_colors_by_item: List[Tuple[Dict[str, Any], List[Dict[str, Any]]]] = []
+    all_palette_swatches: List[Dict[str, Any]] = []
+    seen_swatch_hex = set()
+
     for it in items:
-        hx = str(it.get("primary_hex") or "#3F3F46")
-        name = str(it.get("primary_color") or "Charcoal")
-        meta = nearest_fashion_color(hx)
+        c_list = extract_item_colors(it)
+        main_c = c_list[0]
+        meta = nearest_fashion_color(main_c["hex"])
+        meta["item_id"] = it.get("id", "")
         meta["item_name"] = it.get("name", "Piece")
-        meta["color_name"] = name
-        meta["is_neutral"] = is_neutral_color(name, hx)
+        meta["color_name"] = main_c["name"]
+        meta["hex"] = main_c["hex"]
+        meta["is_neutral"] = is_neutral_color(main_c["name"], main_c["hex"])
         infos.append(meta)
 
-    neutrals = [x for x in infos if x["is_neutral"]]
+        extras = []
+        for c in c_list[1:]:
+            em = nearest_fashion_color(c["hex"])
+            em["color_name"] = c["name"]
+            em["hex"] = c["hex"]
+            em["is_neutral"] = is_neutral_color(c["name"], c["hex"])
+            extras.append(em)
+        extra_colors_by_item.append((meta, extras))
+
+        for c in c_list:
+            if c["hex"] not in seen_swatch_hex:
+                seen_swatch_hex.add(c["hex"])
+                all_palette_swatches.append(
+                    {
+                        "name": c["name"],
+                        "hex": c["hex"],
+                        "neutral": is_neutral_color(c["name"], c["hex"]),
+                    }
+                )
+
     accents = [x for x in infos if not x["is_neutral"]]
     lightnesses = [float(x["lightness"]) for x in infos]
     contrast_span = max(lightnesses) - min(lightnesses) if lightnesses else 0.0
@@ -165,7 +243,7 @@ def evaluate_palette_harmony(items: List[Dict[str, object]]) -> Dict[str, object
     score = 18.0
     harmony_type = "Balanced Neutrals"
 
-    # Rule 1: 60-30-10 / Neutral Anchoring
+    # Rule 1: 60-30-10 / Neutral Anchoring across main garment colors
     if len(accents) == 0:
         if contrast_span >= 22:
             harmony_type = "High-Contrast Tonal Neutrals"
@@ -202,7 +280,6 @@ def evaluate_palette_harmony(items: List[Dict[str, object]]) -> Dict[str, object
             harmony_type = "Mixed Hue Tension"
             score = 20.0
     else:
-        # 3+ bold non-neutral colors tend to clash unless very close in hue
         unique_hues = [float(a["hue"]) for a in accents]
         spread = max(hue_distance(unique_hues[0], h) for h in unique_hues[1:])
         if spread < 40:
@@ -213,14 +290,45 @@ def evaluate_palette_harmony(items: List[Dict[str, object]]) -> Dict[str, object
             harmony_type = "Busy Multi-Color"
             score = 12.0
 
-    # Rule 2: Undertone harmony (warm vs cool)
+    # Rule 2: Multi-color Pattern Bridging & Statement Grounding
+    multi_color_count = sum(1 for _, extras in extra_colors_by_item if len(extras) >= 1)
+    echo_found = False
+    for main_meta, extras in extra_colors_by_item:
+        for ex in extras:
+            for other_main in infos:
+                if other_main["item_id"] == main_meta["item_id"] and other_main["item_name"] == main_meta["item_name"]:
+                    continue
+                if ex["color_name"] == other_main["color_name"] or (
+                    not ex["is_neutral"]
+                    and not other_main["is_neutral"]
+                    and hue_distance(float(ex["hue"]), float(other_main["hue"])) <= 22
+                ):
+                    echo_found = True
+                    score += 2.0
+                    tips.append(
+                        f"Color Echoing: Secondary {ex['color_name']} on {main_meta['item_name']} bridges directly with {other_main['item_name']}."
+                    )
+                    break
+            if echo_found:
+                break
+        if echo_found:
+            break
+
+    if multi_color_count == 1 and len(accents) <= 1:
+        score += 1.5
+        if not echo_found:
+            tips.append("Multi-Color Anchor: Solid companion pieces let your multi-color piece stand out cleanly.")
+    elif multi_color_count >= 2 and not echo_found:
+        score -= 2.5
+
+    # Rule 3: Undertone harmony (warm vs cool)
     undertones = {x["undertone"] for x in infos if x["undertone"] != "neutral"}
     if len(undertones) == 1:
         ut = next(iter(undertones))
         score += 2.0
         tips.append(f"Undertone Cohesion: Consistent {ut} undertones unify the pieces.")
 
-    # Rule 3: Sandwich Method check (outerwear/top vs shoes lightness or color family)
+    # Rule 4: Sandwich Method check (outerwear/top vs shoes lightness or color family)
     by_cat = {str(it.get("category")): it for it in items}
     top_or_outer = by_cat.get("outerwear") or by_cat.get("tops") or by_cat.get("dresses")
     shoes = by_cat.get("shoes")
@@ -233,16 +341,12 @@ def evaluate_palette_harmony(items: List[Dict[str, object]]) -> Dict[str, object
             score += 2.5
             tips.append("Sandwich Method: Top/outerwear echoes shoe tone, framing the outfit top-to-bottom.")
 
-    # Bonus for value contrast if not already monochrome
     if contrast_span >= 25 and len(items) >= 2:
         score += 1.5
 
     return {
-        "score": round(min(36.0, score), 1),
+        "score": round(min(36.0, max(0.0, score)), 1),
         "harmony_type": harmony_type,
         "tips": tips,
-        "colors": [
-            {"name": i["color_name"], "hex": it.get("primary_hex"), "neutral": i["is_neutral"]}
-            for i, it in zip(infos, items)
-        ],
+        "colors": all_palette_swatches[:8],
     }

@@ -2,16 +2,75 @@
 
 import { GoogleDriveStore, LocalBrowserStore } from "/static/storage.js";
 
+const FALLBACK_SUBCATEGORIES = {
+  tops: ["T-Shirt", "Button-Up Shirt", "Crewneck Sweater", "Turtleneck", "Cardigan", "Hoodie / Sweatshirt", "Knit Top", "Polo", "Tank / Camisole", "Blouse"],
+  bottoms: ["Straight Jeans", "Wide-Leg Jeans", "Slim Jeans", "Tailored Trousers", "Chinos", "Shorts", "Midi Skirt", "Mini Skirt", "Joggers / Sweatpants", "Cargo Pants"],
+  outerwear: ["Overcoat", "Trench Coat", "Blazer", "Field / Utility Jacket", "Bomber Jacket", "Denim Jacket", "Leather Jacket", "Puffer / Parka", "Rain Shell"],
+  dresses: ["Midi Dress", "Maxi Dress", "Mini Dress", "Slip Dress", "Shirt Dress", "Jumpsuit / Romper"],
+  shoes: ["Low-Top Sneakers", "Running Sneakers", "Chelsea Boots", "Lace-Up Boots", "Loafers", "Dress Shoes / Oxfords", "Heels / Pumps", "Sandals / Slides", "Flats / Mules"],
+  accessories: ["Tote Bag", "Crossbody Bag", "Backpack", "Belt", "Scarf", "Hat / Cap", "Beanie", "Watch / Jewelry", "Sunglasses"],
+};
+
+const FALLBACK_FASHION_COLORS = [
+  { name: "Obsidian Black", hex: "#18181B", undertone: "neutral", is_neutral: true },
+  { name: "Charcoal", hex: "#3F3F46", undertone: "cool", is_neutral: true },
+  { name: "Heather Grey", hex: "#9CA3AF", undertone: "cool", is_neutral: true },
+  { name: "Silver Mist", hex: "#D1D5DB", undertone: "cool", is_neutral: true },
+  { name: "Crisp White", hex: "#FAFAFA", undertone: "neutral", is_neutral: true },
+  { name: "Ivory", hex: "#F5F0E6", undertone: "warm", is_neutral: true },
+  { name: "Butter Cream", hex: "#F3E5AB", undertone: "warm", is_neutral: true },
+  { name: "Sand", hex: "#D6C5B3", undertone: "warm", is_neutral: true },
+  { name: "Oatmeal", hex: "#C8B8A6", undertone: "warm", is_neutral: true },
+  { name: "Camel", hex: "#C19A6B", undertone: "warm", is_neutral: true },
+  { name: "Cognac", hex: "#9A5B32", undertone: "warm", is_neutral: true },
+  { name: "Espresso", hex: "#3D2B1F", undertone: "warm", is_neutral: true },
+  { name: "Chocolate", hex: "#5C3A21", undertone: "warm", is_neutral: true },
+  { name: "Taupe", hex: "#8B7D70", undertone: "neutral", is_neutral: true },
+  { name: "Midnight Navy", hex: "#1E293B", undertone: "cool", is_neutral: true },
+  { name: "Classic Navy", hex: "#1E3A5F", undertone: "cool", is_neutral: true },
+  { name: "Denim Blue", hex: "#4A6FA5", undertone: "cool", is_neutral: false },
+  { name: "Slate Blue", hex: "#64748B", undertone: "cool", is_neutral: true },
+  { name: "Powder Blue", hex: "#93C5FD", undertone: "cool", is_neutral: false },
+  { name: "Cobalt", hex: "#2563EB", undertone: "cool", is_neutral: false },
+  { name: "Teal", hex: "#0F766E", undertone: "cool", is_neutral: false },
+  { name: "Forest Green", hex: "#1B4332", undertone: "cool", is_neutral: false },
+  { name: "Olive", hex: "#556B2F", undertone: "warm", is_neutral: true },
+  { name: "Sage", hex: "#8FA98F", undertone: "cool", is_neutral: false },
+  { name: "Emerald", hex: "#059669", undertone: "cool", is_neutral: false },
+  { name: "Burgundy", hex: "#6B1D2F", undertone: "warm", is_neutral: false },
+  { name: "Oxblood", hex: "#4A1525", undertone: "warm", is_neutral: false },
+  { name: "Crimson", hex: "#B91C1C", undertone: "warm", is_neutral: false },
+  { name: "Terracotta", hex: "#B45309", undertone: "warm", is_neutral: false },
+  { name: "Rust", hex: "#9A3412", undertone: "warm", is_neutral: false },
+  { name: "Coral", hex: "#E07A5F", undertone: "warm", is_neutral: false },
+  { name: "Blush Pink", hex: "#F4C2C2", undertone: "warm", is_neutral: false },
+  { name: "Dusty Rose", hex: "#C08497", undertone: "cool", is_neutral: false },
+  { name: "Mauve", hex: "#9D758C", undertone: "cool", is_neutral: false },
+  { name: "Plum", hex: "#581C87", undertone: "cool", is_neutral: false },
+  { name: "Lavender", hex: "#C4B5FD", undertone: "cool", is_neutral: false },
+  { name: "Mustard", hex: "#D97706", undertone: "warm", is_neutral: false },
+  { name: "Khaki", hex: "#C3B091", undertone: "warm", is_neutral: true },
+  { name: "Stone", hex: "#D6D3D1", undertone: "neutral", is_neutral: true },
+];
+
+const EXTRA_COLOR_SUGGESTIONS = ["#F5F0E6", "#1E3A5F", "#6B1D2F", "#C19A6B", "#556B2F", "#3F3F46", "#93C5FD", "#B45309"];
+
 const state = {
   storageMode: null, // "local" | "gdrive"
   gdrive: null,
-  serverConfig: { google_client_id: "", has_server_gemini_key: false },
+  serverConfig: {
+    google_client_id: "",
+    has_server_gemini_key: false,
+    default_subcategories: FALLBACK_SUBCATEGORIES,
+    fashion_colors: FALLBACK_FASHION_COLORS,
+  },
   settings: {
     name: "My Wardrobe",
     email: "",
     preferred_unit: "F",
     default_city: "",
     gemini_api_key: "",
+    custom_subcategories: {},
   },
   wardrobe: [],
   outfits: [],
@@ -19,12 +78,14 @@ const state = {
   recommendations: [],
   activeView: "wardrobe",
   catFilter: "all",
+  subcatFilter: "all",
   seasonFilter: "all",
   sortBy: "newest",
   searchQuery: "",
   favOnly: false,
   weatherCondition: "sunny",
   scanQueue: [],
+  editColors: [],
   pendingSaveOutfitIndex: null,
   pendingSwap: null,
 };
@@ -42,7 +103,7 @@ function esc(str) {
 }
 
 function uid() {
-  return (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
+  return crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
 function toast(msg, isError = false) {
@@ -89,6 +150,153 @@ function fToInputTemp(tempF) {
   return Math.round(tempF);
 }
 
+/* ---------- COLOR SCIENCE & SUBCATEGORY HELPERS ---------- */
+
+function hexToRgb(hex) {
+  const clean = String(hex || "#3F3F46").trim().replace(/^#/, "");
+  const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return [63, 63, 70];
+  return [
+    parseInt(full.slice(0, 2), 16),
+    parseInt(full.slice(2, 4), 16),
+    parseInt(full.slice(4, 6), 16),
+  ];
+}
+
+function nearestFashionColor(hex) {
+  const [r1, g1, b1] = hexToRgb(hex);
+  const palette = state.serverConfig.fashion_colors?.length
+    ? state.serverConfig.fashion_colors
+    : FALLBACK_FASHION_COLORS;
+  let best = palette[0];
+  let bestDist = Infinity;
+  for (const entry of palette) {
+    const [r2, g2, b2] = hexToRgb(entry.hex);
+    const rmean = (r1 + r2) / 2;
+    const dr = r1 - r2;
+    const dg = g1 - g2;
+    const db = b1 - b2;
+    const dist = Math.sqrt((2 + rmean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rmean) / 256) * db * db);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = entry;
+    }
+  }
+  return best;
+}
+
+function normalizeItemColors(item) {
+  const raw = Array.isArray(item?.colors) ? item.colors : [];
+  const hexes = [];
+  for (const c of raw) {
+    const hx = typeof c === "string" ? c : c?.hex;
+    if (hx && /^#[0-9a-fA-F]{6}$/.test(hx.trim())) {
+      hexes.push(hx.trim().toUpperCase());
+    }
+  }
+  if (!hexes.length) {
+    const p = String(item?.primary_hex || "#3F3F46").trim().toUpperCase();
+    hexes.push(/^#[0-9A-F]{6}$/.test(p) ? p : "#3F3F46");
+    const s = String(item?.secondary_hex || "").trim().toUpperCase();
+    if (/^#[0-9A-F]{6}$/.test(s) && s !== hexes[0]) {
+      hexes.push(s);
+    }
+  }
+  const unique = Array.from(new Set(hexes));
+  return unique.map((hx) => ({
+    hex: hx,
+    name: nearestFashionColor(hx).name,
+  }));
+}
+
+function upgradeWardrobeItem(item) {
+  const colors = normalizeItemColors(item);
+  const cat = item.category || "tops";
+  const defaults = getSubcategoriesForCategory(cat);
+  const subcat = (item.subcategory || "").trim() || defaults[0] || "Everyday Piece";
+  return {
+    ...item,
+    category: cat,
+    subcategory: subcat,
+    colors,
+    primary_hex: colors[0].hex,
+    primary_color: colors[0].name,
+  };
+}
+
+function getSubcategoriesForCategory(cat) {
+  const baseMap = state.serverConfig.default_subcategories || FALLBACK_SUBCATEGORIES;
+  const list = [...(baseMap[cat] || [])];
+  const seen = new Set(list.map((s) => s.toLowerCase()));
+
+  const addUnique = (val) => {
+    const clean = String(val || "").trim();
+    if (!clean) return;
+    if (!seen.has(clean.toLowerCase())) {
+      seen.add(clean.toLowerCase());
+      list.push(clean);
+    }
+  };
+
+  (state.settings.custom_subcategories?.[cat] || []).forEach(addUnique);
+  state.wardrobe.filter((i) => i.category === cat).forEach((i) => addUnique(i.subcategory));
+  state.scanQueue.filter((q) => q.category === cat).forEach((q) => addUnique(q.subcategory));
+  return list;
+}
+
+function getAllSubcategoriesMap() {
+  const cats = ["tops", "bottoms", "outerwear", "dresses", "shoes", "accessories"];
+  return Object.fromEntries(cats.map((c) => [c, getSubcategoriesForCategory(c)]));
+}
+
+async function registerCustomSubcategory(cat, rawName) {
+  const cleaned = String(rawName || "")
+    .trim()
+    .slice(0, 50)
+    .split(/\s+/)
+    .map((w) => (w === w.toLowerCase() ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+    .join(" ");
+  if (!cleaned) return null;
+
+  const existing = getSubcategoriesForCategory(cat);
+  const match = existing.find((s) => s.toLowerCase() === cleaned.toLowerCase());
+  if (match) return match;
+
+  if (!state.settings.custom_subcategories) {
+    state.settings.custom_subcategories = {};
+  }
+  if (!Array.isArray(state.settings.custom_subcategories[cat])) {
+    state.settings.custom_subcategories[cat] = [];
+  }
+  state.settings.custom_subcategories[cat].push(cleaned);
+  await persistSettingsOnly();
+  return cleaned;
+}
+
+function populateSubcategorySelect(selectEl, cat, selectedSubcat = "") {
+  const options = getSubcategoriesForCategory(cat);
+  let target = String(selectedSubcat || "").trim();
+  if (target) {
+    const found = options.find((o) => o.toLowerCase() === target.toLowerCase());
+    if (found) {
+      target = found;
+    } else {
+      options.push(target);
+    }
+  } else {
+    target = options[0] || "";
+  }
+
+  selectEl.innerHTML =
+    options.map((opt) => `<option value="${esc(opt)}" ${opt === target ? "selected" : ""}>${esc(opt)}</option>`).join("") +
+    `<option value="__new__">+ Create New Subcategory...</option>`;
+}
+
+function suggestNextColorHex(currentColors) {
+  const used = new Set((currentColors || []).map((c) => c.hex.toUpperCase()));
+  return EXTRA_COLOR_SUGGESTIONS.find((hx) => !used.has(hx)) || "#9CA3AF";
+}
+
 /* ---------- STORAGE PERSISTENCE ABSTRACTION ---------- */
 
 async function persistAll() {
@@ -108,17 +316,26 @@ async function persistAll() {
   }
 }
 
-async function persistItem(item) {
-  const idx = state.wardrobe.findIndex((i) => i.id === item.id);
-  if (idx >= 0) {
-    state.wardrobe[idx] = item;
+async function persistSettingsOnly() {
+  if (state.storageMode === "gdrive") {
+    await persistAll();
   } else {
-    state.wardrobe.unshift(item);
+    await LocalBrowserStore.saveSettings(state.settings);
+  }
+}
+
+async function persistItem(item) {
+  const normalized = upgradeWardrobeItem(item);
+  const idx = state.wardrobe.findIndex((i) => i.id === normalized.id);
+  if (idx >= 0) {
+    state.wardrobe[idx] = normalized;
+  } else {
+    state.wardrobe.unshift(normalized);
   }
   if (state.storageMode === "gdrive") {
     await persistAll();
   } else {
-    await LocalBrowserStore.saveItem(item);
+    await LocalBrowserStore.saveItem(normalized);
   }
 }
 
@@ -154,11 +371,17 @@ async function removeOutfit(outfitId) {
   }
 }
 
-/* ---------- IMAGE COMPRESSION & COLOR EXTRACTION ---------- */
+/* ---------- IMAGE COMPRESSION & MULTI-COLOR EXTRACTION ---------- */
 
 function rgbToHex(r, g, b) {
   const toHex = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+}
+
+function rgbDist(hexA, hexB) {
+  const [r1, g1, b1] = hexToRgb(hexA);
+  const [r2, g2, b2] = hexToRgb(hexB);
+  return Math.hypot(r1 - r2, g1 - g2, b1 - b2);
 }
 
 function processImageFile(file) {
@@ -197,15 +420,17 @@ function processImageFile(file) {
         const x1 = Math.floor(sampleW * 0.78);
         const y0 = Math.floor(sampleH * 0.18);
         const y1 = Math.floor(sampleH * 0.82);
+        let totalSampled = 0;
 
         for (let y = y0; y < y1; y++) {
           for (let x = x0; x < x1; x++) {
             const idx = (y * sampleW + x) * 4;
             if (pixels[idx + 3] < 120) continue;
+            totalSampled += 1;
             const r = pixels[idx];
             const g = pixels[idx + 1];
             const b = pixels[idx + 2];
-            const key = `${Math.round(r / 24) * 24},${Math.round(g / 24) * 24},${Math.round(b / 24) * 24}`;
+            const key = `${Math.round(r / 28) * 28},${Math.round(g / 28) * 28},${Math.round(b / 28) * 28}`;
             const cur = buckets.get(key) || { count: 0, rSum: 0, gSum: 0, bSum: 0 };
             cur.count += 1;
             cur.rSum += r;
@@ -216,19 +441,29 @@ function processImageFile(file) {
         }
 
         const sorted = Array.from(buckets.values()).sort((a, b) => b.count - a.count);
-        const dom = sorted[0]
-          ? rgbToHex(sorted[0].rSum / sorted[0].count, sorted[0].gSum / sorted[0].count, sorted[0].bSum / sorted[0].count)
-          : "#3F3F46";
-        let sec = "";
-        if (sorted[1] && sorted[1].count > (sorted[0]?.count || 1) * 0.28) {
-          sec = rgbToHex(sorted[1].rSum / sorted[1].count, sorted[1].gSum / sorted[1].count, sorted[1].bSum / sorted[1].count);
+        const extractedHexes = [];
+        const minCount = Math.max(8, totalSampled * 0.11);
+
+        for (const bucket of sorted) {
+          const hx = rgbToHex(bucket.rSum / bucket.count, bucket.gSum / bucket.count, bucket.bSum / bucket.count);
+          if (extractedHexes.length === 0) {
+            extractedHexes.push(hx);
+          } else if (
+            bucket.count >= minCount &&
+            extractedHexes.length < 4 &&
+            extractedHexes.every((prev) => rgbDist(prev, hx) >= 52)
+          ) {
+            extractedHexes.push(hx);
+          }
         }
+        if (!extractedHexes.length) extractedHexes.push("#3F3F46");
 
         const dataUrl = canvas.toDataURL("image/jpeg", 0.80);
         resolve({
           dataUrl,
-          dominantHex: dom,
-          secondaryHex: sec !== dom ? sec : "",
+          dominantHex: extractedHexes[0],
+          secondaryHex: extractedHexes[1] || "",
+          extractedHexes,
           filename: file.name,
         });
       };
@@ -242,16 +477,21 @@ function processImageFile(file) {
 
 async function bootstrap() {
   try {
-    state.serverConfig = await api("/api/config");
+    const cfg = await api("/api/config");
+    state.serverConfig = {
+      ...state.serverConfig,
+      ...cfg,
+      default_subcategories: cfg.default_subcategories || FALLBACK_SUBCATEGORIES,
+      fashion_colors: cfg.fashion_colors || FALLBACK_FASHION_COLORS,
+    };
   } catch {
-    state.serverConfig = { google_client_id: "", has_server_gemini_key: false };
+    // Keep embedded fallback config
   }
 
   const savedClientId = localStorage.getItem("atelier_google_client_id") || state.serverConfig.google_client_id || "";
   $("#gdrive-client-id").value = savedClientId;
   $("#settings-gdrive-client-id").value = savedClientId;
 
-  // Check if local browser storage already has data
   try {
     const existing = await LocalBrowserStore.loadAll();
     if (existing.items.length > 0 || existing.settings) {
@@ -269,7 +509,6 @@ async function bootstrap() {
     // Ignore IndexedDB probe issues
   }
 
-  // Auto-open local session if user previously chose local mode in this browser
   const lastMode = localStorage.getItem("atelier_last_storage_mode");
   if (lastMode === "local") {
     await enterLocalStorage(false);
@@ -290,15 +529,16 @@ async function enterLocalStorage(seedIfChecked = true) {
   state.gdrive = null;
   localStorage.setItem("atelier_last_storage_mode", "local");
 
-  state.wardrobe = existing.items || [];
-  state.outfits = existing.outfits || [];
   state.settings = {
     name: $("#local-name").value.trim() || existing.settings?.name || "My Wardrobe",
     email: "",
     preferred_unit: existing.settings?.preferred_unit || "F",
     default_city: existing.settings?.default_city || "",
     gemini_api_key: existing.settings?.gemini_api_key || "",
+    custom_subcategories: existing.settings?.custom_subcategories || {},
   };
+  state.wardrobe = (existing.items || []).map(upgradeWardrobeItem);
+  state.outfits = existing.outfits || [];
 
   if (seedIfChecked && $("#local-starter").checked && state.wardrobe.length === 0) {
     await addStarterBundle();
@@ -323,15 +563,16 @@ async function enterGoogleDriveStorage(clientId) {
   localStorage.setItem("atelier_last_storage_mode", "gdrive");
 
   const loaded = await drive.loadAll();
-  state.wardrobe = loaded.items || [];
-  state.outfits = loaded.outfits || [];
   state.settings = {
     name: loaded.settings?.name || profile.name || "Google Drive User",
     email: profile.email || loaded.settings?.email || "",
     preferred_unit: loaded.settings?.preferred_unit || "F",
     default_city: loaded.settings?.default_city || "",
     gemini_api_key: loaded.settings?.gemini_api_key || "",
+    custom_subcategories: loaded.settings?.custom_subcategories || {},
   };
+  state.wardrobe = (loaded.items || []).map(upgradeWardrobeItem);
+  state.outfits = loaded.outfits || [];
 
   await enterApp();
   toast(`Connected to Google Drive (${profile.email || profile.name}).`);
@@ -342,8 +583,10 @@ async function enterApp() {
   $("#app-shell").classList.remove("hidden");
   await loadTrends();
   syncUserUI();
+  refreshSubcatFilterDropdown();
   renderWardrobe();
   renderSavedOutfits();
+  renderStats();
   switchView(state.activeView || "wardrobe");
 }
 
@@ -410,32 +653,60 @@ function switchView(viewName) {
 
   if (viewName === "stylist") {
     populateAnchorSelect();
+  } else if (viewName === "stats") {
+    renderStats();
   }
 }
 
-/* ---------- WARDROBE CATALOG (CLIENT FILTERING) ---------- */
+/* ---------- WARDROBE CATALOG & SUBCATEGORY FILTER ---------- */
+
+function refreshSubcatFilterDropdown() {
+  const sel = $("#wardrobe-subcat");
+  const pool =
+    state.catFilter === "all"
+      ? state.wardrobe
+      : state.wardrobe.filter((i) => i.category === state.catFilter);
+
+  const subcats = Array.from(new Set(pool.map((i) => i.subcategory).filter(Boolean))).sort((a, b) =>
+    a.localeCompare(b)
+  );
+  if (state.subcatFilter !== "all" && !subcats.includes(state.subcatFilter)) {
+    state.subcatFilter = "all";
+  }
+
+  sel.innerHTML =
+    `<option value="all">All Subcategories</option>` +
+    subcats
+      .map((sc) => `<option value="${esc(sc)}" ${state.subcatFilter === sc ? "selected" : ""}>${esc(sc)}</option>`)
+      .join("");
+}
 
 function getFilteredWardrobe() {
   let items = [...state.wardrobe];
   if (state.catFilter !== "all") {
     items = items.filter((i) => i.category === state.catFilter);
   }
+  if (state.subcatFilter !== "all") {
+    items = items.filter((i) => i.subcategory === state.subcatFilter);
+  }
   if (state.seasonFilter !== "all") {
     items = items.filter((i) => (i.seasons || []).includes(state.seasonFilter));
   }
   const q = state.searchQuery.toLowerCase().trim();
   if (q) {
-    items = items.filter(
-      (i) =>
+    items = items.filter((i) => {
+      const colors = normalizeItemColors(i);
+      return (
         (i.name || "").toLowerCase().includes(q) ||
         (i.category || "").toLowerCase().includes(q) ||
         (i.subcategory || "").toLowerCase().includes(q) ||
-        (i.primary_color || "").toLowerCase().includes(q) ||
+        colors.some((c) => c.name.toLowerCase().includes(q)) ||
         (i.fabric || "").toLowerCase().includes(q) ||
         (i.pattern || "").toLowerCase().includes(q) ||
         (i.notes || "").toLowerCase().includes(q) ||
         (i.style_tags || []).some((t) => t.toLowerCase().includes(q))
-    );
+      );
+    });
   }
   if (state.sortBy === "worn") {
     items.sort((a, b) => (b.wear_count || 0) - (a.wear_count || 0));
@@ -449,7 +720,25 @@ function getFilteredWardrobe() {
   return items;
 }
 
+function renderColorBadgeHTML(item) {
+  const colors = normalizeItemColors(item);
+  const main = colors[0];
+  const extraCount = colors.length - 1;
+  return `
+    <span class="color-badge">
+      <span class="swatch-stack">
+        ${colors
+          .slice(0, 4)
+          .map((c) => `<span class="swatch-mini" title="${esc(c.name)}" style="background:${esc(c.hex)}"></span>`)
+          .join("")}
+      </span>
+      ${esc(main.name)}${extraCount > 0 ? ` +${extraCount}` : ""}
+    </span>
+  `;
+}
+
 function renderWardrobe() {
+  refreshSubcatFilterDropdown();
   const grid = $("#wardrobe-grid");
   const empty = $("#wardrobe-empty");
   const summary = $("#wardrobe-summary");
@@ -468,11 +757,14 @@ function renderWardrobe() {
   const uniqueColors = [];
   const seenHex = new Set();
   for (const item of items) {
-    if (!seenHex.has(item.primary_hex)) {
-      seenHex.add(item.primary_hex);
-      uniqueColors.push({ hex: item.primary_hex, name: item.primary_color });
+    for (const c of normalizeItemColors(item)) {
+      if (!seenHex.has(c.hex)) {
+        seenHex.add(c.hex);
+        uniqueColors.push(c);
+      }
+      if (uniqueColors.length >= 12) break;
     }
-    if (uniqueColors.length >= 10) break;
+    if (uniqueColors.length >= 12) break;
   }
 
   summary.innerHTML = `
@@ -489,11 +781,8 @@ function renderWardrobe() {
       <article class="garment-card" data-item-id="${esc(item.id)}" tabindex="0">
         <div class="garment-media">
           <img src="${esc(item.image_data)}" alt="${esc(item.name)}" loading="lazy" />
-          <span class="cat-tag">${esc(item.category)}</span>
-          <span class="color-badge">
-            <span class="swatch-mini" style="background:${esc(item.primary_hex)}"></span>
-            ${esc(item.primary_color)}
-          </span>
+          <span class="cat-tag">${esc(item.subcategory || item.category)}</span>
+          ${renderColorBadgeHTML(item)}
         </div>
         <div class="garment-body">
           <h3 class="garment-title">${esc(item.name)}</h3>
@@ -509,6 +798,28 @@ function renderWardrobe() {
     .join("");
 }
 
+/* ---------- EDIT MODAL (MULTI-COLOR & SUBCATEGORY SELECTOR) ---------- */
+
+function renderEditColorsList() {
+  const root = $("#edit-colors-list");
+  root.innerHTML = state.editColors
+    .map(
+      (c, idx) => `
+      <div class="color-picker-chip ${idx === 0 ? "is-main" : ""}" data-edit-color-idx="${idx}">
+        <input type="color" value="${esc(c.hex)}" aria-label="${idx === 0 ? "Main color picker" : `Additional color ${idx + 1} picker`}" />
+        ${idx === 0 ? `<span class="chip-role-tag">Main</span>` : ""}
+        <span class="chip-color-label">${esc(c.name)}</span>
+        ${
+          idx > 0
+            ? `<button type="button" class="chip-remove-btn" data-remove-edit-color="${idx}" title="Remove color" aria-label="Remove color">✕</button>`
+            : ""
+        }
+      </div>
+    `
+    )
+    .join("");
+}
+
 function openItemModal(itemId) {
   const item = state.wardrobe.find((i) => i.id === itemId);
   if (!item) return;
@@ -518,11 +829,14 @@ function openItemModal(itemId) {
   $("#edit-wear-count").textContent = item.wear_count || 0;
   $("#edit-name").value = item.name;
   $("#edit-category").value = item.category;
-  $("#edit-subcategory").value = item.subcategory || "";
-  $("#edit-primary-hex").value = item.primary_hex || "#3F3F46";
-  $("#edit-primary-color").value = item.primary_color || "";
-  $("#edit-secondary-hex").value = item.secondary_hex || "#FFFFFF";
-  $("#edit-secondary-color").value = item.secondary_color || "";
+
+  $("#edit-new-subcat-wrap").classList.add("hidden");
+  $("#edit-new-subcat-input").value = "";
+  populateSubcategorySelect($("#edit-subcategory"), item.category, item.subcategory);
+
+  state.editColors = normalizeItemColors(item).map((c) => ({ ...c }));
+  renderEditColorsList();
+
   $("#edit-pattern").value = item.pattern || "Solid";
   $("#edit-fabric").value = item.fabric || "Cotton";
   $("#edit-fit").value = item.fit || "Regular";
@@ -565,13 +879,17 @@ async function handleSelectedFiles(fileList) {
           hint,
           dominant_hex: processed.dominantHex,
           secondary_hex: processed.secondaryHex,
+          extracted_hexes: processed.extractedHexes,
+          existing_subcategories: getAllSubcategoriesMap(),
           gemini_api_key: state.settings.gemini_api_key || "",
         }),
       });
+      const analysis = res.analysis;
       state.scanQueue.push({
         tempId: uid(),
         image_data: processed.dataUrl,
-        ...res.analysis,
+        ...analysis,
+        colors: normalizeItemColors(analysis),
       });
       renderScanQueue();
     } catch (err) {
@@ -591,8 +909,13 @@ function renderScanQueue() {
   }
   sec.classList.remove("hidden");
   container.innerHTML = state.scanQueue
-    .map(
-      (q, idx) => `
+    .map((q, idx) => {
+      const colors = normalizeItemColors(q);
+      const subcatOptions = getSubcategoriesForCategory(q.category || "tops");
+      if (q.subcategory && !subcatOptions.some((s) => s.toLowerCase() === q.subcategory.toLowerCase())) {
+        subcatOptions.push(q.subcategory);
+      }
+      return `
       <div class="queue-card" data-q-idx="${idx}">
         <div class="queue-thumb">
           <img src="${esc(q.image_data)}" alt="${esc(q.name)}" />
@@ -602,11 +925,11 @@ function renderScanQueue() {
             <span class="source-pill">${q.ai_source === "gemini" ? "Gemini Vision Scan" : "Color + Smart Scan"}</span>
             <button type="button" class="btn btn-sm btn-danger" data-q-remove="${idx}">Discard</button>
           </div>
+          <label class="field">
+            <span>Name</span>
+            <input type="text" data-q-field="name" value="${esc(q.name)}" />
+          </label>
           <div class="two-col">
-            <label class="field">
-              <span>Name</span>
-              <input type="text" data-q-field="name" value="${esc(q.name)}" />
-            </label>
             <label class="field">
               <span>Category</span>
               <select data-q-field="category">
@@ -615,15 +938,52 @@ function renderScanQueue() {
                   .join("")}
               </select>
             </label>
-          </div>
-          <div class="three-col">
-            <label class="field">
-              <span>Color Name</span>
-              <div class="color-input-row">
-                <input type="color" data-q-field="primary_hex" value="${esc(q.primary_hex)}" />
-                <input type="text" data-q-field="primary_color" value="${esc(q.primary_color)}" />
+            <div class="field">
+              <span>Subcategory</span>
+              <select data-q-field="subcategory">
+                ${subcatOptions
+                  .map(
+                    (sc) =>
+                      `<option value="${esc(sc)}" ${
+                        (q.subcategory || "").toLowerCase() === sc.toLowerCase() ? "selected" : ""
+                      }>${esc(sc)}</option>`
+                  )
+                  .join("")}
+                <option value="__new__">+ Create New Subcategory...</option>
+              </select>
+              <div class="inline-input-group hidden" data-q-new-subcat-wrap="${idx}">
+                <input type="text" data-q-new-subcat-input="${idx}" placeholder="New subcategory..." />
+                <button type="button" class="btn btn-secondary btn-sm" data-q-add-subcat="${idx}">Add</button>
               </div>
-            </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-label-row">
+              <span>Colors (Main + Optional Extra)</span>
+              <button type="button" class="btn btn-secondary btn-sm" data-q-add-color="${idx}">+ Add Color</button>
+            </div>
+            <div class="color-chips-editor">
+              ${colors
+                .map(
+                  (c, cIdx) => `
+                  <div class="color-picker-chip ${cIdx === 0 ? "is-main" : ""}" data-q-color-chip="${idx}:${cIdx}">
+                    <input type="color" data-q-color-picker="${idx}:${cIdx}" value="${esc(c.hex)}" />
+                    ${cIdx === 0 ? `<span class="chip-role-tag">Main</span>` : ""}
+                    <span class="chip-color-label">${esc(c.name)}</span>
+                    ${
+                      cIdx > 0
+                        ? `<button type="button" class="chip-remove-btn" data-q-remove-color="${idx}:${cIdx}" title="Remove color">✕</button>`
+                        : ""
+                    }
+                  </div>
+                `
+                )
+                .join("")}
+            </div>
+          </div>
+
+          <div class="three-col">
             <label class="field">
               <span>Fabric</span>
               <input type="text" data-q-field="fabric" value="${esc(q.fabric)}" />
@@ -636,33 +996,33 @@ function renderScanQueue() {
                   .join("")}
               </select>
             </label>
-          </div>
-          <div class="two-col">
             <label class="field">
               <span>Style Tags</span>
               <input type="text" data-q-field="style_tags" value="${esc((q.style_tags || []).join(", "))}" />
             </label>
-            <div style="display:flex;align-items:flex-end;justify-content:flex-end;">
-              <button type="button" class="btn btn-primary" data-q-save="${idx}">Save Piece to Closet</button>
-            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="button" class="btn btn-primary" data-q-save="${idx}">Save Piece to Closet</button>
           </div>
         </div>
       </div>
-    `
-    )
+    `;
+    })
     .join("");
 }
 
-function readQueueCardEdits(idx) {
+function syncQueueDomFieldsToState(idx) {
   const card = document.querySelector(`.queue-card[data-q-idx="${idx}"]`);
-  const item = { ...state.scanQueue[idx] };
-  if (!card) return item;
+  const item = state.scanQueue[idx];
+  if (!card || !item) return item;
   card.querySelectorAll("[data-q-field]").forEach((el) => {
     const key = el.dataset.qField;
     if (key === "style_tags") {
       item[key] = el.value.split(",").map((s) => s.trim()).filter(Boolean);
     } else if (key === "formality") {
       item[key] = Number(el.value);
+    } else if (key === "subcategory" && el.value === "__new__") {
+      // Keep previous subcategory until custom one is submitted
     } else {
       item[key] = el.value;
     }
@@ -671,18 +1031,24 @@ function readQueueCardEdits(idx) {
 }
 
 async function saveQueueItem(idx) {
-  const edited = readQueueCardEdits(idx);
+  const edited = syncQueueDomFieldsToState(idx);
+  const newSubInput = document.querySelector(`[data-q-new-subcat-input="${idx}"]`);
+  if (newSubInput && newSubInput.value.trim()) {
+    const created = await registerCustomSubcategory(edited.category, newSubInput.value);
+    if (created) edited.subcategory = created;
+  }
+
+  const colors = normalizeItemColors(edited);
   const now = new Date().toISOString();
   const newItem = {
     id: uid(),
     name: edited.name,
     category: edited.category,
-    subcategory: edited.subcategory || "",
-    primary_color: edited.primary_color,
-    primary_hex: edited.primary_hex,
-    secondary_color: edited.secondary_color || "",
-    secondary_hex: edited.secondary_hex || "",
-    pattern: edited.pattern || "Solid",
+    subcategory: edited.subcategory || getSubcategoriesForCategory(edited.category)[0],
+    colors,
+    primary_color: colors[0].name,
+    primary_hex: colors[0].hex,
+    pattern: edited.pattern || (colors.length > 1 ? "Multi-Tone" : "Solid"),
     fabric: edited.fabric || "Cotton",
     fit: edited.fit || "Regular",
     formality: Number(edited.formality) || 2,
@@ -704,6 +1070,7 @@ async function saveQueueItem(idx) {
   state.scanQueue.splice(idx, 1);
   renderScanQueue();
   renderWardrobe();
+  renderStats();
   updateStorageIndicators();
   toast(`Saved "${newItem.name}".`);
 }
@@ -743,7 +1110,6 @@ async function generateOutfits() {
   btn.textContent = "Styling...";
   try {
     const tempF = inputTempToF($("#wx-temp").value);
-    // Strip heavy base64 images before sending wardrobe metadata to stateless compute endpoint
     const lightWardrobe = state.wardrobe.map(({ image_data, ...meta }) => meta);
     const data = await api("/api/recommend", {
       method: "POST",
@@ -814,15 +1180,17 @@ function renderStylistResults() {
           ${outfit.items
             .map((piece) => {
               const alts = (outfit.swap_options && outfit.swap_options[piece.category]) || [];
+              const pColors = normalizeItemColors(piece);
+              const colorDesc = pColors.map((c) => c.name).join(" + ");
               return `
                 <div class="outfit-piece">
                   <div class="outfit-piece-img">
                     <img src="${esc(piece.image_data)}" alt="${esc(piece.name)}" />
                   </div>
                   <div class="outfit-piece-info">
-                    <span class="outfit-piece-slot">${esc(piece.category)}</span>
+                    <span class="outfit-piece-slot">${esc(piece.subcategory || piece.category)}</span>
                     <span class="outfit-piece-name">${esc(piece.name)}</span>
-                    <span class="garment-meta">${esc(piece.primary_color)}</span>
+                    <span class="garment-meta">${esc(colorDesc)}</span>
                     ${
                       alts.length
                         ? `<button type="button" class="swap-btn" data-swap-outfit="${oIdx}" data-swap-cat="${esc(piece.category)}">↻ Swap (${alts.length})</button>`
@@ -854,17 +1222,18 @@ function openSwapModal(outfitIdx, category) {
   state.pendingSwap = { outfitIdx, category };
   $("#swap-modal-title").textContent = `Swap ${category.toUpperCase()}`;
   $("#swap-options-list").innerHTML = alts
-    .map(
-      (a) => `
+    .map((a) => {
+      const cNames = normalizeItemColors(a).map((c) => c.name).join(" + ");
+      return `
       <button type="button" class="swap-option" data-pick-swap-id="${esc(a.id)}">
         <img src="${esc(a.image_data)}" alt="${esc(a.name)}" />
         <div>
           <strong>${esc(a.name)}</strong>
-          <div class="garment-meta">${esc(a.primary_color)}</div>
+          <div class="garment-meta">${esc(a.subcategory || category)} · ${esc(cNames)}</div>
         </div>
       </button>
-    `
-    )
+    `;
+    })
     .join("");
   $("#swap-modal").classList.remove("hidden");
 }
@@ -947,10 +1316,357 @@ function renderSavedOutfits() {
     .join("");
 }
 
+/* ---------- WARDROBE STATS & ANALYTICS ---------- */
+
+function renderStats() {
+  const root = $("#stats-content");
+  if (!root) return;
+
+  const items = state.wardrobe;
+  const total = items.length;
+  if (total === 0) {
+    root.innerHTML = `
+      <div class="empty-state">
+        <h3>No wardrobe data yet</h3>
+        <p>Add clothing pieces or load the 13 starter pieces to unlock full closet analytics.</p>
+        <div class="empty-actions">
+          <button type="button" class="btn btn-primary" data-view-jump="upload">Scan Clothing Photos</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const catLabels = {
+    tops: "Tops",
+    bottoms: "Bottoms",
+    outerwear: "Outerwear",
+    dresses: "Dresses",
+    shoes: "Shoes",
+    accessories: "Accessories",
+  };
+  const catCounts = { tops: 0, bottoms: 0, outerwear: 0, dresses: 0, shoes: 0, accessories: 0 };
+  const subcatCounts = new Map();
+  const seasonCounts = { spring: 0, summer: 0, fall: 0, winter: 0 };
+  const weatherCounts = { waterproof: 0, "water-resistant": 0, insulated: 0, windproof: 0, breathable: 0 };
+  const colorMap = new Map(); // name -> { count, hex, is_neutral }
+  const undertoneCounts = { warm: 0, cool: 0, neutral: 0 };
+  const formalityCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  const fabricCounts = new Map();
+
+  let neutralMainCount = 0;
+  let multiColorCount = 0;
+  let totalWears = 0;
+  let wornAtLeastOnce = 0;
+  let minTempF = Infinity;
+  let maxTempF = -Infinity;
+  let formalitySum = 0;
+
+  for (const item of items) {
+    if (catCounts[item.category] !== undefined) catCounts[item.category] += 1;
+    if (item.subcategory) {
+      subcatCounts.set(item.subcategory, (subcatCounts.get(item.subcategory) || 0) + 1);
+    }
+    (item.seasons || []).forEach((s) => {
+      if (seasonCounts[s] !== undefined) seasonCounts[s] += 1;
+    });
+    (item.weather_tags || []).forEach((w) => {
+      if (weatherCounts[w] !== undefined) weatherCounts[w] += 1;
+    });
+
+    const colors = normalizeItemColors(item);
+    if (colors.length > 1) multiColorCount += 1;
+    const mainMeta = nearestFashionColor(colors[0].hex);
+    if (mainMeta.is_neutral) neutralMainCount += 1;
+    undertoneCounts[mainMeta.undertone || "neutral"] =
+      (undertoneCounts[mainMeta.undertone || "neutral"] || 0) + 1;
+
+    colors.forEach((c) => {
+      const m = nearestFashionColor(c.hex);
+      const prev = colorMap.get(c.name) || { name: c.name, hex: m.hex, count: 0, is_neutral: m.is_neutral };
+      prev.count += 1;
+      colorMap.set(c.name, prev);
+    });
+
+    const form = Math.max(1, Math.min(5, Number(item.formality) || 2));
+    formalityCounts[form] += 1;
+    formalitySum += form;
+
+    const fab = (item.fabric || "Cotton").trim();
+    if (fab) fabricCounts.set(fab, (fabricCounts.get(fab) || 0) + 1);
+
+    const wears = Number(item.wear_count) || 0;
+    totalWears += wears;
+    if (wears > 0) wornAtLeastOnce += 1;
+
+    if (typeof item.temp_min_f === "number") minTempF = Math.min(minTempF, item.temp_min_f);
+    if (typeof item.temp_max_f === "number") maxTempF = Math.max(maxTempF, item.temp_max_f);
+  }
+
+  const pct = (n) => Math.round((n / total) * 100);
+  const neutralPct = pct(neutralMainCount);
+  const accentPct = 100 - neutralPct;
+  const utilizationPct = pct(wornAtLeastOnce);
+  const avgFormality = (formalitySum / total).toFixed(1);
+  const favOutfits = state.outfits.filter((o) => o.is_favorite).length;
+
+  const topSubcats = Array.from(subcatCounts.entries()).sort((a, b) => b[1] - a[1]);
+  const topColors = Array.from(colorMap.values()).sort((a, b) => b.count - a.count).slice(0, 8);
+  const topFabrics = Array.from(fabricCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const mostWorn = [...items].filter((i) => (i.wear_count || 0) > 0).sort((a, b) => b.wear_count - a.wear_count).slice(0, 3);
+  const unworn = items.filter((i) => !(i.wear_count > 0)).slice(0, 4);
+
+  // Automated Stylist Closet Audit & Gap Insights
+  const auditNotes = [];
+  const rainReady = weatherCounts.waterproof + weatherCounts["water-resistant"];
+  if (rainReady === 0) {
+    auditNotes.push({ good: false, text: "Rain Gap: You have 0 waterproof or water-resistant pieces tagged for wet weather." });
+  } else {
+    auditNotes.push({ good: true, text: `All-Weather Ready: ${rainReady} water-resistant/waterproof ${rainReady === 1 ? "piece" : "pieces"} and ${weatherCounts.insulated} insulated ${weatherCounts.insulated === 1 ? "layer" : "layers"}.` });
+  }
+
+  if (catCounts.shoes === 0) {
+    auditNotes.push({ good: false, text: "Footwear Gap: Add at least 1–2 pairs of shoes so the Outfit Stylist can build head-to-toe looks." });
+  }
+  if (catCounts.tops > 0 && catCounts.bottoms > 0) {
+    const possibleCombos = catCounts.tops * catCounts.bottoms * Math.max(1, catCounts.shoes);
+    auditNotes.push({ good: true, text: `Outfit Multiplier: Your current separates unlock ${possibleCombos}+ core outfit combinations.` });
+  }
+  if (seasonCounts.winter === 0) {
+    auditNotes.push({ good: false, text: "Winter Gap: 0 winter pieces cataloged — consider scanning coats, knitwear, or boots." });
+  } else if (seasonCounts.summer === 0) {
+    auditNotes.push({ good: false, text: "Summer Gap: 0 summer pieces cataloged — consider scanning breathable tees, linen, or shorts." });
+  }
+  if (neutralPct >= 60 && neutralPct <= 85) {
+    auditNotes.push({ good: true, text: `Capsule Balance (${neutralPct}% Neutrals / ${accentPct}% Accents): Right in the sweet spot for effortless 60-30-10 color matching.` });
+  } else if (neutralPct > 85) {
+    auditNotes.push({ good: false, text: `Heavy Neutral Closet (${neutralPct}% Neutrals): Adding 1–2 accent pieces (e.g. burgundy, sage, cobalt) will create focal-point contrast.` });
+  } else {
+    auditNotes.push({ good: false, text: `Statement-Heavy Closet (${accentPct}% Accents): Adding crisp neutral anchors (ivory, charcoal, navy, denim) will make bold pieces easier to pair.` });
+  }
+
+  const formalityLabels = {
+    1: "1 · Lounge / Active",
+    2: "2 · Casual Everyday",
+    3: "3 · Smart Casual",
+    4: "4 · Business / Dressy",
+    5: "5 · Formal Event",
+  };
+
+  root.innerHTML = `
+    <div class="stats-kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Total Wardrobe</span>
+        <strong class="kpi-value">${total}</strong>
+        <span class="kpi-sub">${topSubcats.length} subcategories · ${multiColorCount} multi-color</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Tops &amp; Bottoms</span>
+        <strong class="kpi-value">${catCounts.tops} / ${catCounts.bottoms}</strong>
+        <span class="kpi-sub">${catCounts.outerwear} outerwear · ${catCounts.shoes} shoes</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Winter / Summer</span>
+        <strong class="kpi-value">${seasonCounts.winter} / ${seasonCounts.summer}</strong>
+        <span class="kpi-sub">${seasonCounts.spring} spring · ${seasonCounts.fall} fall pieces</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Closet Utilization</span>
+        <strong class="kpi-value">${utilizationPct}%</strong>
+        <span class="kpi-sub">${totalWears} wears · ${state.outfits.length} saved (${favOutfits} ★)</span>
+      </div>
+    </div>
+
+    <div class="stats-grid-2">
+      <!-- Category & Subcategory Breakdown -->
+      <div class="card stats-card">
+        <h3>By Category &amp; Subcategory</h3>
+        <p class="stats-card-sub">Click any category or subcategory to filter your closet.</p>
+        <div class="stat-bar-list">
+          ${Object.entries(catLabels)
+            .map(([key, label]) => {
+              const c = catCounts[key];
+              const wPct = pct(c);
+              return `
+                <div class="stat-bar-row clickable" data-stat-jump-cat="${key}">
+                  <div class="stat-bar-top">
+                    <span class="stat-bar-label">${esc(label)}</span>
+                    <span class="stat-bar-count">${c} ${c === 1 ? "piece" : "pieces"} (${wPct}%)</span>
+                  </div>
+                  <div class="stat-bar-track">
+                    <div class="stat-bar-fill" style="width:${wPct}%"></div>
+                  </div>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+        <div class="stat-pill-grid">
+          ${topSubcats
+            .slice(0, 10)
+            .map(
+              ([sc, cnt]) =>
+                `<button type="button" class="stat-pill clickable" data-stat-jump-subcat="${esc(sc)}">${esc(sc)} · <strong>${cnt}</strong></button>`
+            )
+            .join("")}
+        </div>
+      </div>
+
+      <!-- Seasonal & Weather Readiness -->
+      <div class="card stats-card">
+        <h3>Seasonal &amp; Weather Coverage</h3>
+        <p class="stats-card-sub">
+          Comfortable span: <strong>${minTempF <= maxTempF ? `${toDisplayTemp(minTempF)} to ${toDisplayTemp(maxTempF)}` : "N/A"}</strong>. Click a season to filter.
+        </p>
+        <div class="stat-bar-list">
+          ${[
+            ["spring", "Spring Pieces"],
+            ["summer", "Summer Pieces"],
+            ["fall", "Fall Pieces"],
+            ["winter", "Winter Pieces"],
+          ]
+            .map(([sKey, sLabel]) => {
+              const c = seasonCounts[sKey];
+              const wPct = pct(c);
+              return `
+                <div class="stat-bar-row clickable" data-stat-jump-season="${sKey}">
+                  <div class="stat-bar-top">
+                    <span class="stat-bar-label">${sLabel}</span>
+                    <span class="stat-bar-count">${c} / ${total} (${wPct}%)</span>
+                  </div>
+                  <div class="stat-bar-track">
+                    <div class="stat-bar-fill sage-fill" style="width:${wPct}%"></div>
+                  </div>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+        <div class="stat-pill-grid">
+          <span class="stat-pill">Breathable: <strong>${weatherCounts.breathable}</strong></span>
+          <span class="stat-pill">Insulated: <strong>${weatherCounts.insulated}</strong></span>
+          <span class="stat-pill">Windproof: <strong>${weatherCounts.windproof}</strong></span>
+          <span class="stat-pill">Waterproof / Resistant: <strong>${rainReady}</strong></span>
+        </div>
+      </div>
+
+      <!-- Color Palette & Undertones -->
+      <div class="card stats-card">
+        <h3>Color Palette &amp; Capsule Ratio</h3>
+        <p class="stats-card-sub">
+          <strong>${neutralPct}% Neutrals</strong> vs <strong>${accentPct}% Accents</strong> · Undertones: ${undertoneCounts.warm} Warm, ${undertoneCounts.cool} Cool, ${undertoneCounts.neutral} Pure Neutral
+        </p>
+        <div class="stat-bar-list">
+          ${topColors
+            .map((c) => {
+              const wPct = Math.min(100, Math.round((c.count / total) * 100));
+              return `
+                <div class="stat-bar-row">
+                  <div class="stat-bar-top">
+                    <span class="stat-bar-label">
+                      <span class="swatch-mini" style="background:${esc(c.hex)}"></span>
+                      ${esc(c.name)}
+                    </span>
+                    <span class="stat-bar-count">${c.count} ${c.count === 1 ? "piece" : "pieces"}</span>
+                  </div>
+                  <div class="stat-bar-track">
+                    <div class="stat-bar-fill neutral-fill" style="width:${wPct}%;background:${esc(c.hex === "#FAFAFA" || c.hex === "#F5F0E6" ? "#A8A29E" : c.hex)}"></div>
+                  </div>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      </div>
+
+      <!-- Formality & Fabric Breakdown -->
+      <div class="card stats-card">
+        <h3>Formality &amp; Materials</h3>
+        <p class="stats-card-sub">Average closet formality: <strong>${avgFormality} / 5</strong></p>
+        <div class="stat-bar-list">
+          ${[1, 2, 3, 4, 5]
+            .map((lvl) => {
+              const c = formalityCounts[lvl];
+              const wPct = pct(c);
+              return `
+                <div class="stat-bar-row">
+                  <div class="stat-bar-top">
+                    <span class="stat-bar-label">${formalityLabels[lvl]}</span>
+                    <span class="stat-bar-count">${c} (${wPct}%)</span>
+                  </div>
+                  <div class="stat-bar-track">
+                    <div class="stat-bar-fill neutral-fill" style="width:${wPct}%"></div>
+                  </div>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+        <div class="stat-pill-grid">
+          ${topFabrics.map(([fab, cnt]) => `<span class="stat-pill">${esc(fab)} · <strong>${cnt}</strong></span>`).join("")}
+        </div>
+      </div>
+
+      <!-- Stylist Closet Audit -->
+      <div class="card stats-card">
+        <h3>Stylist Closet Audit</h3>
+        <p class="stats-card-sub">Automated checks on versatility, weather readiness, and color balance.</p>
+        <ul class="audit-list">
+          ${auditNotes
+            .map((n) => `<li class="audit-item ${n.good ? "good" : ""}">${esc(n.text)}</li>`)
+            .join("")}
+        </ul>
+      </div>
+
+      <!-- Wear Rotation -->
+      <div class="card stats-card">
+        <h3>Wear Rotation</h3>
+        <p class="stats-card-sub">${wornAtLeastOnce} of ${total} pieces logged worn at least once.</p>
+        ${
+          mostWorn.length
+            ? `<div class="wear-mini-list" style="margin-bottom:12px;">
+                ${mostWorn
+                  .map(
+                    (it) => `
+                  <div class="wear-mini-item" data-stat-open-item="${esc(it.id)}">
+                    <img src="${esc(it.image_data)}" alt="${esc(it.name)}" />
+                    <div class="wear-mini-meta">
+                      <strong>${esc(it.name)}</strong>
+                      <span>Most Worn · ${it.wear_count}×</span>
+                    </div>
+                  </div>`
+                  )
+                  .join("")}
+               </div>`
+            : ""
+        }
+        ${
+          unworn.length
+            ? `<div class="wear-mini-list">
+                ${unworn
+                  .map(
+                    (it) => `
+                  <div class="wear-mini-item" data-stat-open-item="${esc(it.id)}">
+                    <img src="${esc(it.image_data)}" alt="${esc(it.name)}" />
+                    <div class="wear-mini-meta">
+                      <strong>${esc(it.name)}</strong>
+                      <span>Unworn (0×) — try anchoring an outfit around this!</span>
+                    </div>
+                  </div>`
+                  )
+                  .join("")}
+               </div>`
+            : `<p class="muted" style="margin:0;font-size:0.86rem;">Every piece in your closet has been worn at least once!</p>`
+        }
+      </div>
+    </div>
+  `;
+}
+
 async function addStarterBundle() {
   const bundle = await api("/api/starter-wardrobe");
   const now = new Date().toISOString();
-  const newItems = (bundle.items || []).map((it) => ({ ...it, created_at: now, updated_at: now }));
+  const newItems = (bundle.items || []).map((it) => upgradeWardrobeItem({ ...it, created_at: now, updated_at: now }));
   state.wardrobe = [...newItems, ...state.wardrobe];
   if (state.outfits.length === 0 && bundle.outfits?.length) {
     state.outfits = [...bundle.outfits];
@@ -958,6 +1674,7 @@ async function addStarterBundle() {
   await persistAll();
   renderWardrobe();
   renderSavedOutfits();
+  renderStats();
   updateStorageIndicators();
   return newItems.length;
 }
@@ -965,7 +1682,6 @@ async function addStarterBundle() {
 /* ---------- EVENT WIRING ---------- */
 
 function bindEvents() {
-  // Launch storage tabs
   $$("[data-storage-tab]").forEach((tab) => {
     tab.addEventListener("click", () => {
       const target = tab.dataset.storageTab;
@@ -997,12 +1713,15 @@ function bindEvents() {
     }
   });
 
-  // Navigation
+  // Navigation (delegated for dynamic jump buttons too)
+  document.body.addEventListener("click", (e) => {
+    const jump = e.target.closest("[data-view-jump]");
+    if (jump) {
+      switchView(jump.dataset.viewJump);
+    }
+  });
   $$("[data-view]").forEach((btn) => {
     btn.addEventListener("click", () => switchView(btn.dataset.view));
-  });
-  $$("[data-view-jump]").forEach((btn) => {
-    btn.addEventListener("click", () => switchView(btn.dataset.viewJump));
   });
 
   // Wardrobe filters
@@ -1011,6 +1730,10 @@ function bindEvents() {
     state.searchQuery = e.target.value;
     clearTimeout(searchTimer);
     searchTimer = setTimeout(renderWardrobe, 140);
+  });
+  $("#wardrobe-subcat").addEventListener("change", (e) => {
+    state.subcatFilter = e.target.value;
+    renderWardrobe();
   });
   $("#wardrobe-season").addEventListener("change", (e) => {
     state.seasonFilter = e.target.value;
@@ -1024,8 +1747,43 @@ function bindEvents() {
     const chip = e.target.closest("[data-cat]");
     if (!chip) return;
     state.catFilter = chip.dataset.cat;
+    state.subcatFilter = "all";
     $$("#category-chips .chip").forEach((c) => c.classList.toggle("active", c === chip));
     renderWardrobe();
+  });
+
+  // Stats interactive drill-downs
+  $("#stats-content").addEventListener("click", (e) => {
+    const catRow = e.target.closest("[data-stat-jump-cat]");
+    if (catRow) {
+      state.catFilter = catRow.dataset.statJumpCat;
+      state.subcatFilter = "all";
+      $$("#category-chips .chip").forEach((c) => c.classList.toggle("active", c.dataset.cat === state.catFilter));
+      renderWardrobe();
+      switchView("wardrobe");
+      return;
+    }
+    const subPill = e.target.closest("[data-stat-jump-subcat]");
+    if (subPill) {
+      state.catFilter = "all";
+      state.subcatFilter = subPill.dataset.statJumpSubcat;
+      $$("#category-chips .chip").forEach((c) => c.classList.toggle("active", c.dataset.cat === "all"));
+      renderWardrobe();
+      switchView("wardrobe");
+      return;
+    }
+    const seasonRow = e.target.closest("[data-stat-jump-season]");
+    if (seasonRow) {
+      state.seasonFilter = seasonRow.dataset.statJumpSeason;
+      $("#wardrobe-season").value = state.seasonFilter;
+      renderWardrobe();
+      switchView("wardrobe");
+      return;
+    }
+    const openItem = e.target.closest("[data-stat-open-item]");
+    if (openItem) {
+      openItemModal(openItem.dataset.statOpenItem);
+    }
   });
 
   // Open garment modal
@@ -1039,6 +1797,70 @@ function bindEvents() {
     el.addEventListener("click", () => closeModal(el.dataset.closeModal));
   });
 
+  // Edit modal: Category -> Subcategory sync & Custom Subcategory creation
+  $("#edit-category").addEventListener("change", (e) => {
+    $("#edit-new-subcat-wrap").classList.add("hidden");
+    populateSubcategorySelect($("#edit-subcategory"), e.target.value, "");
+  });
+
+  $("#edit-subcategory").addEventListener("change", (e) => {
+    const isNew = e.target.value === "__new__";
+    $("#edit-new-subcat-wrap").classList.toggle("hidden", !isNew);
+    if (isNew) {
+      $("#edit-new-subcat-input").focus();
+    }
+  });
+
+  async function commitEditCustomSubcat() {
+    const raw = $("#edit-new-subcat-input").value.trim();
+    const cat = $("#edit-category").value;
+    if (!raw) return;
+    const created = await registerCustomSubcategory(cat, raw);
+    if (created) {
+      populateSubcategorySelect($("#edit-subcategory"), cat, created);
+      $("#edit-new-subcat-input").value = "";
+      $("#edit-new-subcat-wrap").classList.add("hidden");
+      toast(`Added subcategory "${created}".`);
+    }
+  }
+
+  $("#edit-add-subcat-btn").addEventListener("click", commitEditCustomSubcat);
+  $("#edit-new-subcat-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commitEditCustomSubcat();
+    }
+  });
+
+  // Edit modal: Multi-color picker live label updates, add, and remove
+  $("#edit-add-color-btn").addEventListener("click", () => {
+    const hx = suggestNextColorHex(state.editColors);
+    state.editColors.push({ hex: hx, name: nearestFashionColor(hx).name });
+    renderEditColorsList();
+  });
+
+  $("#edit-colors-list").addEventListener("input", (e) => {
+    if (e.target.type !== "color") return;
+    const chip = e.target.closest("[data-edit-color-idx]");
+    if (!chip) return;
+    const idx = Number(chip.dataset.editColorIdx);
+    const hx = e.target.value.toUpperCase();
+    const name = nearestFashionColor(hx).name;
+    state.editColors[idx] = { hex: hx, name };
+    const labelEl = chip.querySelector(".chip-color-label");
+    if (labelEl) labelEl.textContent = name;
+  });
+
+  $("#edit-colors-list").addEventListener("click", (e) => {
+    const rm = e.target.closest("[data-remove-edit-color]");
+    if (!rm) return;
+    const idx = Number(rm.dataset.removeEditColor);
+    if (idx > 0 && state.editColors.length > 1) {
+      state.editColors.splice(idx, 1);
+      renderEditColorsList();
+    }
+  });
+
   // Edit garment save
   $("#edit-item-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1046,15 +1868,22 @@ function bindEvents() {
     const existing = state.wardrobe.find((i) => i.id === id);
     if (!existing) return;
 
+    const cat = $("#edit-category").value;
+    let subcat = $("#edit-subcategory").value;
+    if (subcat === "__new__") {
+      const customVal = $("#edit-new-subcat-input").value.trim();
+      subcat = (await registerCustomSubcategory(cat, customVal)) || getSubcategoriesForCategory(cat)[0];
+    }
+
+    const colors = normalizeItemColors({ colors: state.editColors });
     const updated = {
       ...existing,
       name: $("#edit-name").value.trim(),
-      category: $("#edit-category").value,
-      subcategory: $("#edit-subcategory").value.trim(),
-      primary_hex: $("#edit-primary-hex").value.toUpperCase(),
-      primary_color: $("#edit-primary-color").value.trim(),
-      secondary_hex: $("#edit-secondary-color").value.trim() ? $("#edit-secondary-hex").value.toUpperCase() : "",
-      secondary_color: $("#edit-secondary-color").value.trim(),
+      category: cat,
+      subcategory: subcat,
+      colors,
+      primary_hex: colors[0].hex,
+      primary_color: colors[0].name,
       pattern: $("#edit-pattern").value.trim(),
       fabric: $("#edit-fabric").value.trim(),
       fit: $("#edit-fit").value,
@@ -1071,6 +1900,7 @@ function bindEvents() {
     await persistItem(updated);
     closeModal("item-modal");
     renderWardrobe();
+    renderStats();
     toast("Piece details saved.");
   });
 
@@ -1086,16 +1916,18 @@ function bindEvents() {
           image_data: isRaster ? item.image_data : "",
           filename: item.name,
           hint: $("#edit-name").value,
-          dominant_hex: item.primary_hex,
+          dominant_hex: state.editColors[0]?.hex || item.primary_hex,
+          extracted_hexes: state.editColors.map((c) => c.hex),
+          existing_subcategories: getAllSubcategoriesMap(),
           gemini_api_key: state.settings.gemini_api_key || "",
         }),
       });
       const a = res.analysis;
       $("#edit-name").value = a.name;
       $("#edit-category").value = a.category;
-      $("#edit-subcategory").value = a.subcategory || "";
-      $("#edit-primary-hex").value = a.primary_hex;
-      $("#edit-primary-color").value = a.primary_color;
+      populateSubcategorySelect($("#edit-subcategory"), a.category, a.subcategory);
+      state.editColors = normalizeItemColors(a);
+      renderEditColorsList();
       $("#edit-pattern").value = a.pattern;
       $("#edit-fabric").value = a.fabric;
       $("#edit-fit").value = a.fit;
@@ -1118,6 +1950,7 @@ function bindEvents() {
     await persistItem(updated);
     $("#edit-wear-count").textContent = updated.wear_count;
     renderWardrobe();
+    renderStats();
     toast("Wear logged!");
   });
 
@@ -1127,6 +1960,7 @@ function bindEvents() {
     await removeItem(id);
     closeModal("item-modal");
     renderWardrobe();
+    renderStats();
     updateStorageIndicators();
     toast("Piece removed.");
   });
@@ -1150,11 +1984,91 @@ function bindEvents() {
     handleSelectedFiles(e.dataTransfer.files);
   });
 
+  // Scan Queue delegated interactions (category/subcat, custom subcat, multi-color, save/discard)
+  $("#scan-queue").addEventListener("change", (e) => {
+    const card = e.target.closest(".queue-card");
+    if (!card) return;
+    const idx = Number(card.dataset.qIdx);
+    syncQueueDomFieldsToState(idx);
+
+    if (e.target.dataset.qField === "category") {
+      const cat = e.target.value;
+      state.scanQueue[idx].category = cat;
+      state.scanQueue[idx].subcategory = getSubcategoriesForCategory(cat)[0];
+      renderScanQueue();
+    } else if (e.target.dataset.qField === "subcategory") {
+      const wrap = card.querySelector(`[data-q-new-subcat-wrap="${idx}"]`);
+      if (e.target.value === "__new__") {
+        wrap?.classList.remove("hidden");
+        card.querySelector(`[data-q-new-subcat-input="${idx}"]`)?.focus();
+      } else {
+        wrap?.classList.add("hidden");
+        state.scanQueue[idx].subcategory = e.target.value;
+      }
+    }
+  });
+
+  $("#scan-queue").addEventListener("input", (e) => {
+    const pickerKey = e.target.dataset.qColorPicker;
+    if (!pickerKey) return;
+    const [qIdxStr, cIdxStr] = pickerKey.split(":");
+    const qIdx = Number(qIdxStr);
+    const cIdx = Number(cIdxStr);
+    const q = state.scanQueue[qIdx];
+    if (!q) return;
+    q.colors = normalizeItemColors(q);
+    const hx = e.target.value.toUpperCase();
+    const name = nearestFashionColor(hx).name;
+    q.colors[cIdx] = { hex: hx, name };
+    const chip = e.target.closest(".color-picker-chip");
+    const labelEl = chip?.querySelector(".chip-color-label");
+    if (labelEl) labelEl.textContent = name;
+  });
+
   $("#scan-queue").addEventListener("click", async (e) => {
     const rmBtn = e.target.closest("[data-q-remove]");
     if (rmBtn) {
       state.scanQueue.splice(Number(rmBtn.dataset.qRemove), 1);
       renderScanQueue();
+      return;
+    }
+    const addColorBtn = e.target.closest("[data-q-add-color]");
+    if (addColorBtn) {
+      const idx = Number(addColorBtn.dataset.qAddColor);
+      syncQueueDomFieldsToState(idx);
+      const q = state.scanQueue[idx];
+      q.colors = normalizeItemColors(q);
+      const hx = suggestNextColorHex(q.colors);
+      q.colors.push({ hex: hx, name: nearestFashionColor(hx).name });
+      renderScanQueue();
+      return;
+    }
+    const rmColorBtn = e.target.closest("[data-q-remove-color]");
+    if (rmColorBtn) {
+      const [qIdxStr, cIdxStr] = rmColorBtn.dataset.qRemoveColor.split(":");
+      const qIdx = Number(qIdxStr);
+      const cIdx = Number(cIdxStr);
+      syncQueueDomFieldsToState(qIdx);
+      const q = state.scanQueue[qIdx];
+      q.colors = normalizeItemColors(q);
+      if (cIdx > 0 && q.colors.length > 1) {
+        q.colors.splice(cIdx, 1);
+        renderScanQueue();
+      }
+      return;
+    }
+    const addSubBtn = e.target.closest("[data-q-add-subcat]");
+    if (addSubBtn) {
+      const idx = Number(addSubBtn.dataset.qAddSubcat);
+      syncQueueDomFieldsToState(idx);
+      const q = state.scanQueue[idx];
+      const inputEl = document.querySelector(`[data-q-new-subcat-input="${idx}"]`);
+      const created = await registerCustomSubcategory(q.category, inputEl?.value || "");
+      if (created) {
+        q.subcategory = created;
+        renderScanQueue();
+        toast(`Added subcategory "${created}".`);
+      }
       return;
     }
     const saveBtn = e.target.closest("[data-q-save]");
@@ -1253,6 +2167,7 @@ function bindEvents() {
     await persistOutfit(saved);
     closeModal("save-outfit-modal");
     renderSavedOutfits();
+    renderStats();
     updateStorageIndicators();
     toast("Outfit saved to Saved Looks!");
   });
@@ -1272,6 +2187,7 @@ function bindEvents() {
       if (!o) return;
       await persistOutfit({ ...o, is_favorite: !o.is_favorite });
       renderSavedOutfits();
+      renderStats();
       return;
     }
     const wearBtn = e.target.closest("[data-wear-outfit]");
@@ -1290,6 +2206,7 @@ function bindEvents() {
       await persistAll();
       renderSavedOutfits();
       renderWardrobe();
+      renderStats();
       toast("Outfit wear logged!");
       return;
     }
@@ -1298,6 +2215,7 @@ function bindEvents() {
       if (!confirm("Delete this saved outfit?")) return;
       await removeOutfit(delBtn.dataset.deleteOutfit);
       renderSavedOutfits();
+      renderStats();
       updateStorageIndicators();
       toast("Saved outfit deleted.");
     }
@@ -1316,6 +2234,7 @@ function bindEvents() {
     syncUserUI();
     renderWardrobe();
     renderSavedOutfits();
+    renderStats();
     toast("Preferences saved to your storage.");
   });
 
@@ -1335,9 +2254,8 @@ function bindEvents() {
       const profile = await drive.connect("consent");
       const remote = await drive.loadAll();
 
-      // Merge local items with any existing Drive items by ID
-      const itemMap = new Map((remote.items || []).map((i) => [i.id, i]));
-      localItems.forEach((i) => itemMap.set(i.id, i));
+      const itemMap = new Map((remote.items || []).map((i) => [i.id, upgradeWardrobeItem(i)]));
+      localItems.forEach((i) => itemMap.set(i.id, upgradeWardrobeItem(i)));
       const outfitMap = new Map((remote.outfits || []).map((o) => [o.id, o]));
       localOutfits.forEach((o) => outfitMap.set(o.id, o));
 
@@ -1354,6 +2272,7 @@ function bindEvents() {
       syncUserUI();
       renderWardrobe();
       renderSavedOutfits();
+      renderStats();
       toast(`Synced ${state.wardrobe.length} pieces to Google Drive!`);
     } catch (err) {
       toast(err.message, true);
@@ -1410,7 +2329,10 @@ function bindEvents() {
       const incomingItems = Array.isArray(parsed.items) ? parsed.items : [];
       const incomingOutfits = Array.isArray(parsed.outfits) ? parsed.outfits : [];
       const itemMap = new Map(state.wardrobe.map((i) => [i.id, i]));
-      incomingItems.forEach((i) => itemMap.set(i.id || uid(), { ...i, id: i.id || uid() }));
+      incomingItems.forEach((i) => {
+        const id = i.id || uid();
+        itemMap.set(id, upgradeWardrobeItem({ ...i, id }));
+      });
       const outfitMap = new Map(state.outfits.map((o) => [o.id, o]));
       incomingOutfits.forEach((o) => outfitMap.set(o.id || uid(), { ...o, id: o.id || uid() }));
       state.wardrobe = Array.from(itemMap.values());
@@ -1418,6 +2340,7 @@ function bindEvents() {
       await persistAll();
       renderWardrobe();
       renderSavedOutfits();
+      renderStats();
       updateStorageIndicators();
       toast(`Imported ${incomingItems.length} pieces.`);
     } catch (err) {
@@ -1446,6 +2369,7 @@ function bindEvents() {
       state.outfits = [];
       renderWardrobe();
       renderSavedOutfits();
+      renderStats();
       updateStorageIndicators();
     }
     toast("Local browser wardrobe data wiped.");

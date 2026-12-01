@@ -45,8 +45,8 @@ class AtelierStatelessTest(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
 
-    def test_stateless_endpoints_and_zero_server_storage(self) -> None:
-        # 1. Health & config confirm zero-server-storage
+    def test_stateless_endpoints_multicolor_and_subcategories(self) -> None:
+        # 1. Health & config confirm zero-server-storage + canonical subcategories + fashion colors
         status, health = api_req(self.base_url, "GET", "/api/health")
         self.assertEqual(status, 200)
         self.assertEqual(health["storage_mode"], "zero-server-storage")
@@ -54,40 +54,54 @@ class AtelierStatelessTest(unittest.TestCase):
         status, cfg = api_req(self.base_url, "GET", "/api/config")
         self.assertEqual(status, 200)
         self.assertEqual(cfg["storage_policy"], "zero-server-storage")
+        self.assertIn("tops", cfg["default_subcategories"])
+        self.assertIn("Crewneck Sweater", cfg["default_subcategories"]["tops"])
+        self.assertGreaterEqual(len(cfg["fashion_colors"]), 35)
 
-        # 2. Starter bundle returns 13 items with inline SVG data URLs
+        # 2. Starter bundle returns 13 items with colors list and canonical subcategories
         status, starter = api_req(self.base_url, "GET", "/api/starter-wardrobe")
         self.assertEqual(status, 200)
         self.assertEqual(len(starter["items"]), 13)
         self.assertTrue(starter["items"][0]["image_data"].startswith("data:image/svg+xml;base64,"))
+        self.assertIsInstance(starter["items"][0]["colors"], list)
+        self.assertGreaterEqual(len(starter["items"][0]["colors"]), 1)
 
-        # 3. Stateless AI garment scan
+        # 3. Stateless AI garment scan with 3 colors (Main + 2 extra)
         status, scan = api_req(self.base_url, "POST", "/api/analyze", {
             "image_data": TINY_DATA_URL,
-            "filename": "navy_linen_blazer.png",
+            "filename": "striped_rugby_sweater.png",
             "dominant_hex": "#1E3A5F",
+            "extracted_hexes": ["#1E3A5F", "#F5F0E6", "#6B1D2F"],
         })
         self.assertEqual(status, 200)
-        self.assertEqual(scan["analysis"]["category"], "outerwear")
+        self.assertEqual(scan["analysis"]["category"], "tops")
+        self.assertEqual(scan["analysis"]["subcategory"], "Crewneck Sweater")
+        self.assertEqual(len(scan["analysis"]["colors"]), 3)
+        self.assertEqual(scan["analysis"]["colors"][0]["name"], "Classic Navy")
+        self.assertEqual(scan["analysis"]["colors"][2]["name"], "Burgundy")
 
-        # 4. Stateless outfit recommendation using client-passed wardrobe
+        # 4. Stateless outfit recommendation with multi-color piece & color echoing
         light_wardrobe = [
             {k: v for k, v in item.items() if k != "image_data"}
             for item in starter["items"]
         ]
-        anchor_id = light_wardrobe[0]["id"]
+        multi_piece = {
+            **scan["analysis"],
+            "id": "multi-rugby-1",
+        }
+        light_wardrobe.insert(0, multi_piece)
         status, rec = api_req(self.base_url, "POST", "/api/recommend", {
             "wardrobe": light_wardrobe,
-            "occasion": "Date Night",
-            "temp_f": 50,
-            "condition": "rainy",
-            "trend": "quiet-luxury",
-            "anchor_item_id": anchor_id,
+            "occasion": "Casual Weekend",
+            "temp_f": 55,
+            "condition": "cloudy",
+            "trend": "preppy-layered",
+            "anchor_item_id": "multi-rugby-1",
             "limit": 3,
         })
         self.assertEqual(status, 200)
         self.assertGreaterEqual(len(rec["outfits"]), 1)
-        self.assertIn(anchor_id, rec["outfits"][0]["item_ids"])
+        self.assertIn("multi-rugby-1", rec["outfits"][0]["item_ids"])
 
         # 5. Verify no data/ directory or database was created on server
         self.assertFalse((ROOT / "data").exists())

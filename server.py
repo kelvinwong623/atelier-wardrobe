@@ -16,7 +16,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from app.ai_stylist import TREND_PROFILES, analyze_garment, recommend_outfits
+from app.ai_stylist import DEFAULT_SUBCATEGORIES, TREND_PROFILES, analyze_garment, recommend_outfits
+from app.color_utils import FASHION_COLORS
 from app.starter_wardrobe import build_starter_bundle
 from app.weather import fetch_weather_for_city
 
@@ -97,6 +98,11 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                         "google_client_id": os.environ.get("GOOGLE_CLIENT_ID", "").strip(),
                         "has_server_gemini_key": bool(os.environ.get("GEMINI_API_KEY", "").strip()),
                         "storage_policy": "zero-server-storage",
+                        "default_subcategories": DEFAULT_SUBCATEGORIES,
+                        "fashion_colors": [
+                            {"name": n, "hex": h, "undertone": u, "is_neutral": neu}
+                            for (n, h, u, neu) in FASHION_COLORS
+                        ],
                     },
                 )
                 return
@@ -166,6 +172,9 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                         image_b64 = enc
                     else:
                         image_b64 = image_data
+                raw_hexes = body.get("extracted_hexes")
+                hex_list = [str(x) for x in raw_hexes] if isinstance(raw_hexes, list) else None
+                existing_subcats = body.get("existing_subcategories")
                 result = analyze_garment(
                     image_b64=image_b64 or None,
                     mime_type=mime,
@@ -173,6 +182,8 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                     hint=str(body.get("hint", "")),
                     dominant_hex=str(body.get("dominant_hex", "#3F3F46")),
                     secondary_hex=str(body.get("secondary_hex", "")),
+                    extracted_hexes=hex_list,
+                    existing_subcategories=existing_subcats if isinstance(existing_subcats, dict) else None,
                     gemini_api_key=str(body.get("gemini_api_key", "")),
                 )
                 self._send_json(200, {"analysis": result})

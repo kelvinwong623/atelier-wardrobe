@@ -112,6 +112,10 @@
           <span>Saved Looks</span>
           <span id="nav-saved-count" class="nav-badge">0</span>
         </button>
+        <button type="button" class="nav-btn" data-view="stats">
+          <svg viewBox="0 0 24 24" class="nav-icon"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>
+          <span>Wardrobe Stats</span>
+        </button>
         <button type="button" class="nav-btn" data-view="account">
           <svg viewBox="0 0 24 24" class="nav-icon"><path d="M4 17a4 4 0 0 1 2-7.5A5.5 5.5 0 0 1 17 8a4 4 0 0 1 1 7.8"/><path d="M12 12v8m-3-3 3 3 3-3"/></svg>
           <span>Storage &amp; AI</span>
@@ -162,6 +166,9 @@
             <input type="search" id="wardrobe-search" placeholder="Search navy, linen, jeans, quiet-luxury..." />
           </div>
           <div class="filter-selects">
+            <select id="wardrobe-subcat" aria-label="Filter by subcategory">
+              <option value="all">All Subcategories</option>
+            </select>
             <select id="wardrobe-season" aria-label="Filter by season">
               <option value="all">All Seasons</option>
               <option value="spring">Spring</option>
@@ -329,7 +336,22 @@
         </div>
       </section>
 
-      <!-- 5. STORAGE, CLOUD SYNC & AI SETTINGS -->
+      <!-- 5. WARDROBE STATS & ANALYTICS -->
+      <section id="view-stats" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h2>Wardrobe Stats &amp; Insights</h2>
+            <p class="view-sub">Complete breakdown of your closet across categories, seasons, colors, wears, and gaps.</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-primary" data-view-jump="upload">+ Add Pieces</button>
+          </div>
+        </div>
+
+        <div id="stats-content" class="stats-layout"></div>
+      </section>
+
+      <!-- 6. STORAGE, CLOUD SYNC & AI SETTINGS -->
       <section id="view-account" class="view hidden">
         <div class="view-header">
           <div>
@@ -418,6 +440,10 @@
         <svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
         <span>Saved</span>
       </button>
+      <button type="button" class="mnav-btn" data-view="stats">
+        <svg viewBox="0 0 24 24"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>
+        <span>Stats</span>
+      </button>
       <button type="button" class="mnav-btn" data-view="account">
         <svg viewBox="0 0 24 24"><path d="M4 17a4 4 0 0 1 2-7.5A5.5 5.5 0 0 1 17 8a4 4 0 0 1 1 7.8"/><path d="M12 12v8m-3-3 3 3 3-3"/></svg>
         <span>Storage</span>
@@ -463,27 +489,22 @@
                 <option value="accessories">Accessories</option>
               </select>
             </label>
-            <label class="field">
+            <div class="field">
               <span>Subcategory</span>
-              <input type="text" id="edit-subcategory" placeholder="e.g. Oxford Shirt, Jeans" />
-            </label>
+              <select id="edit-subcategory" aria-label="Subcategory"></select>
+              <div id="edit-new-subcat-wrap" class="inline-input-group hidden">
+                <input type="text" id="edit-new-subcat-input" placeholder="New subcategory name..." />
+                <button type="button" id="edit-add-subcat-btn" class="btn btn-secondary btn-sm">Add</button>
+              </div>
+            </div>
           </div>
 
-          <div class="two-col">
-            <label class="field">
-              <span>Primary Color</span>
-              <div class="color-input-row">
-                <input type="color" id="edit-primary-hex" />
-                <input type="text" id="edit-primary-color" placeholder="e.g. Midnight Navy" />
-              </div>
-            </label>
-            <label class="field">
-              <span>Secondary Color (Optional)</span>
-              <div class="color-input-row">
-                <input type="color" id="edit-secondary-hex" value="#ffffff" />
-                <input type="text" id="edit-secondary-color" placeholder="Optional" />
-              </div>
-            </label>
+          <div class="field">
+            <div class="field-label-row">
+              <span>Colors (Main Mandatory + Optional Extra Colors)</span>
+              <button type="button" id="edit-add-color-btn" class="btn btn-secondary btn-sm">+ Add Color</button>
+            </div>
+            <div id="edit-colors-list" class="color-chips-editor"></div>
           </div>
 
           <div class="three-col">

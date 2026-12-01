@@ -91,7 +91,7 @@ STARTER_PIECES: List[Dict[str, Any]] = [
         "shape": "sweater",
         "name": "Espresso Merino Knit Sweater",
         "category": "tops",
-        "subcategory": "Crewneck Knit",
+        "subcategory": "Crewneck Sweater",
         "primary_color": "Espresso",
         "primary_hex": "#3D2B1F",
         "pattern": "Textured Knit",
@@ -109,7 +109,7 @@ STARTER_PIECES: List[Dict[str, Any]] = [
         "shape": "tee",
         "name": "Heavyweight Crisp White Tee",
         "category": "tops",
-        "subcategory": "Boxy T-Shirt",
+        "subcategory": "T-Shirt",
         "primary_color": "Crisp White",
         "primary_hex": "#FAFAFA",
         "pattern": "Solid",
@@ -199,7 +199,7 @@ STARTER_PIECES: List[Dict[str, Any]] = [
         "shape": "jacket",
         "name": "Olive Weatherproof Utility Jacket",
         "category": "outerwear",
-        "subcategory": "Field / Shell Jacket",
+        "subcategory": "Field / Utility Jacket",
         "primary_color": "Olive",
         "primary_hex": "#556B2F",
         "pattern": "Solid",
@@ -235,7 +235,7 @@ STARTER_PIECES: List[Dict[str, Any]] = [
         "shape": "dress",
         "name": "Midnight Navy Midi Slip Dress",
         "category": "dresses",
-        "subcategory": "Midi Dress",
+        "subcategory": "Slip Dress",
         "primary_color": "Midnight Navy",
         "primary_hex": "#1E293B",
         "pattern": "Solid",
@@ -256,7 +256,8 @@ STARTER_PIECES: List[Dict[str, Any]] = [
         "subcategory": "Low-Top Sneakers",
         "primary_color": "Ivory",
         "primary_hex": "#F5F0E6",
-        "pattern": "Solid",
+        "extra_colors": [{"hex": "#D6C5B3", "name": "Sand"}],
+        "pattern": "Colorblock",
         "fabric": "Calfskin Leather",
         "fit": "Regular",
         "formality": 2,
@@ -265,7 +266,7 @@ STARTER_PIECES: List[Dict[str, Any]] = [
         "temp_max_f": 95,
         "weather_tags": ["water-resistant"],
         "style_tags": ["minimal", "90s", "athleisure", "everyday", "travel"],
-        "notes": "Clean profile links nicely with white/ivory tops (Sandwich Method).",
+        "notes": "Clean profile with subtle sand trim links nicely with white/ivory tops (Sandwich Method).",
     },
     {
         "shape": "boot",
@@ -317,16 +318,18 @@ def build_starter_bundle() -> Dict[str, Any]:
         b64_svg = base64.b64encode(svg.encode("utf-8")).decode("ascii")
         data_url = f"data:image/svg+xml;base64,{b64_svg}"
 
+        colors = [{"hex": piece["primary_hex"], "name": piece["primary_color"]}] + list(
+            piece.get("extra_colors", [])
+        )
         items.append(
             {
                 "id": item_id,
                 "name": piece["name"],
                 "category": piece["category"],
                 "subcategory": piece["subcategory"],
+                "colors": colors,
                 "primary_color": piece["primary_color"],
                 "primary_hex": piece["primary_hex"],
-                "secondary_color": "",
-                "secondary_hex": "",
                 "pattern": piece["pattern"],
                 "fabric": piece["fabric"],
                 "fit": piece["fit"],

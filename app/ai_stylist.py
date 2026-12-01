@@ -10,9 +10,82 @@ import urllib.error
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.color_utils import evaluate_palette_harmony, nearest_fashion_color
+from app.color_utils import (
+    evaluate_palette_harmony,
+    extract_item_colors,
+    nearest_fashion_color,
+    normalize_color_list,
+)
 
 CATEGORIES = ("tops", "bottoms", "outerwear", "dresses", "shoes", "accessories")
+
+DEFAULT_SUBCATEGORIES: Dict[str, List[str]] = {
+    "tops": [
+        "T-Shirt",
+        "Button-Up Shirt",
+        "Crewneck Sweater",
+        "Turtleneck",
+        "Cardigan",
+        "Hoodie / Sweatshirt",
+        "Knit Top",
+        "Polo",
+        "Tank / Camisole",
+        "Blouse",
+    ],
+    "bottoms": [
+        "Straight Jeans",
+        "Wide-Leg Jeans",
+        "Slim Jeans",
+        "Tailored Trousers",
+        "Chinos",
+        "Shorts",
+        "Midi Skirt",
+        "Mini Skirt",
+        "Joggers / Sweatpants",
+        "Cargo Pants",
+    ],
+    "outerwear": [
+        "Overcoat",
+        "Trench Coat",
+        "Blazer",
+        "Field / Utility Jacket",
+        "Bomber Jacket",
+        "Denim Jacket",
+        "Leather Jacket",
+        "Puffer / Parka",
+        "Rain Shell",
+    ],
+    "dresses": [
+        "Midi Dress",
+        "Maxi Dress",
+        "Mini Dress",
+        "Slip Dress",
+        "Shirt Dress",
+        "Jumpsuit / Romper",
+    ],
+    "shoes": [
+        "Low-Top Sneakers",
+        "Running Sneakers",
+        "Chelsea Boots",
+        "Lace-Up Boots",
+        "Loafers",
+        "Dress Shoes / Oxfords",
+        "Heels / Pumps",
+        "Sandals / Slides",
+        "Flats / Mules",
+    ],
+    "accessories": [
+        "Tote Bag",
+        "Crossbody Bag",
+        "Backpack",
+        "Belt",
+        "Scarf",
+        "Hat / Cap",
+        "Beanie",
+        "Watch / Jewelry",
+        "Sunglasses",
+    ],
+}
 
 TREND_PROFILES: Dict[str, Dict[str, Any]] = {
     "balanced": {
@@ -131,6 +204,47 @@ def _call_gemini(
         return None
 
 
+def _normalize_subcategory(cat: str, raw_subcat: str) -> str:
+    """Match against canonical subcategories when equivalent, or clean Title-Case custom ones."""
+    cleaned = (raw_subcat or "").strip()[:50]
+    defaults = DEFAULT_SUBCATEGORIES.get(cat, [])
+    if not cleaned:
+        return defaults[0] if defaults else "Everyday Piece"
+
+    low = cleaned.lower()
+    synonyms = {
+        "boxy t-shirt": "T-Shirt",
+        "t-shirt / top": "T-Shirt",
+        "casual top": "T-Shirt",
+        "tee": "T-Shirt",
+        "crewneck knit": "Crewneck Sweater",
+        "knitwear / sweater": "Crewneck Sweater",
+        "sweater": "Crewneck Sweater",
+        "jeans": "Straight Jeans",
+        "trousers": "Tailored Trousers",
+        "active / lounge pants": "Joggers / Sweatpants",
+        "skirt": "Midi Skirt",
+        "coat": "Overcoat",
+        "field / shell jacket": "Field / Utility Jacket",
+        "jacket": "Field / Utility Jacket",
+        "dress": "Midi Dress",
+        "sneakers": "Low-Top Sneakers",
+        "boots": "Chelsea Boots",
+        "dress shoes / loafers": "Loafers",
+        "sandals": "Sandals / Slides",
+        "accessory": "Tote Bag",
+    }
+    if low in synonyms:
+        return synonyms[low]
+
+    for opt in defaults:
+        if opt.lower() == low:
+            return opt
+
+    # Preserve custom/AI-created subcategory with clean capitalization
+    return " ".join(w.capitalize() if w.islower() else w for w in cleaned.split())
+
+
 def _normalize_garment_fields(raw: Dict[str, Any], fallback_hex: str = "#3F3F46") -> Dict[str, Any]:
     """Sanitize AI or user garment categorization into valid schema values."""
     cat = str(raw.get("category", "tops")).lower().strip()
@@ -151,16 +265,20 @@ def _normalize_garment_fields(raw: Dict[str, Any], fallback_hex: str = "#3F3F46"
         }
         cat = alias.get(cat, "tops")
 
-    primary_hex = str(raw.get("primary_hex") or fallback_hex).strip()
-    if not re.match(r"^#[0-9a-fA-F]{6}$", primary_hex):
-        primary_hex = fallback_hex
-    color_meta = nearest_fashion_color(primary_hex)
-    primary_color = str(raw.get("primary_color") or color_meta["name"]).strip()
+    raw_primary_hex = str(raw.get("primary_hex") or fallback_hex).strip()
+    if not re.match(r"^#[0-9a-fA-F]{6}$", raw_primary_hex):
+        raw_primary_hex = fallback_hex
+    raw_secondary_hex = str(raw.get("secondary_hex") or "").strip()
 
-    secondary_hex = str(raw.get("secondary_hex") or "").strip()
-    secondary_color = str(raw.get("secondary_color") or "").strip()
-    if secondary_hex and not secondary_color:
-        secondary_color = str(nearest_fashion_color(secondary_hex)["name"])
+    colors = normalize_color_list(
+        raw.get("colors"),
+        fallback_hex=raw_primary_hex,
+        legacy_secondary_hex=raw_secondary_hex,
+    )
+    primary_hex = colors[0]["hex"]
+    primary_color = colors[0]["name"]
+
+    subcat = _normalize_subcategory(cat, str(raw.get("subcategory") or ""))
 
     formality = raw.get("formality", 2)
     try:
@@ -192,13 +310,12 @@ def _normalize_garment_fields(raw: Dict[str, Any], fallback_hex: str = "#3F3F46"
         style_tags = [t.strip().lower() for t in style_tags.split(",") if t.strip()]
 
     return {
-        "name": str(raw.get("name") or f"{primary_color} {cat[:-1].title()}").strip()[:80],
+        "name": str(raw.get("name") or f"{primary_color} {subcat}").strip()[:80],
         "category": cat,
-        "subcategory": str(raw.get("subcategory") or "").strip()[:50],
+        "subcategory": subcat,
+        "colors": colors,
         "primary_color": primary_color[:40],
         "primary_hex": primary_hex.upper(),
-        "secondary_color": secondary_color[:40],
-        "secondary_hex": secondary_hex.upper() if re.match(r"^#[0-9a-fA-F]{6}$", secondary_hex) else "",
         "pattern": str(raw.get("pattern") or "Solid").strip()[:40],
         "fabric": str(raw.get("fabric") or "Cotton").strip()[:40],
         "fit": str(raw.get("fit") or "Regular").strip()[:30],
@@ -217,33 +334,59 @@ def _local_smart_scan(
     hint: str = "",
     dominant_hex: str = "#3F3F46",
     secondary_hex: str = "",
+    extracted_hexes: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Heuristic + color-science garment classifier when Gemini API key is not configured."""
     text = f"{filename} {hint}".lower()
-    color_info = nearest_fashion_color(dominant_hex)
-    color_name = str(color_info["name"])
-    sec_name = str(nearest_fashion_color(secondary_hex)["name"]) if secondary_hex else ""
+    raw_hex_list = extracted_hexes if extracted_hexes else [dominant_hex] + ([secondary_hex] if secondary_hex else [])
+    colors = normalize_color_list(raw_hex_list, fallback_hex=dominant_hex, legacy_secondary_hex=secondary_hex)
+    color_name = colors[0]["name"]
 
-    # Keyword rules for category + subcategory + clothing defaults
+    # Keyword rules for category + canonical subcategory + clothing defaults
     rules = [
-        # (keywords, category, subcategory, fabric, formality, seasons, tmin, tmax, weather_tags, style_tags)
-        (("trench", "overcoat", "parka", "puffer", "coat"), "outerwear", "Coat", "Wool Blend", 3, ["fall", "winter"], 20, 58, ["windproof", "insulated"], ["classic", "layered", "tailored"]),
+        (("trench",), "outerwear", "Trench Coat", "Cotton Gabardine", 3, ["spring", "fall"], 42, 66, ["water-resistant", "windproof"], ["classic", "layered", "tailored"]),
+        (("puffer", "parka"), "outerwear", "Puffer / Parka", "Technical Nylon", 2, ["winter", "fall"], 5, 45, ["insulated", "windproof", "water-resistant"], ["utility", "winter", "layered"]),
+        (("overcoat", "coat"), "outerwear", "Overcoat", "Wool Blend", 4, ["fall", "winter"], 18, 58, ["windproof", "insulated"], ["classic", "layered", "tailored"]),
         (("blazer", "suit jacket", "sport coat"), "outerwear", "Blazer", "Wool", 4, ["spring", "fall", "winter"], 45, 72, [], ["tailored", "smart", "minimal"]),
-        (("jacket", "bomber", "windbreaker", "anorak", "denim jacket", "leather"), "outerwear", "Jacket", "Cotton Twill", 2, ["spring", "fall"], 42, 68, ["windproof"], ["casual", "layered", "street"]),
-        (("cardigan", "hoodie", "sweatshirt", "pullover", "sweater", "knit", "crewneck", "turtleneck"), "tops", "Knitwear / Sweater", "Knit Cotton", 2, ["fall", "winter", "spring"], 38, 66, ["insulated"], ["cozy", "layered", "casual"]),
-        (("oxford", "button", "blouse", "dress shirt", "polo"), "tops", "Button-Up Shirt", "Cotton", 3, ["spring", "summer", "fall"], 52, 82, ["breathable"], ["smart", "classic", "tailored"]),
-        (("tee", "t-shirt", "tshirt", "tank", "camisole", "top", "shirt"), "tops", "T-Shirt / Top", "Cotton", 1, ["spring", "summer", "fall"], 60, 95, ["breathable"], ["casual", "minimal", "everyday"]),
-        (("jean", "denim"), "bottoms", "Jeans", "Denim", 2, ["spring", "fall", "winter"], 30, 78, [], ["casual", "denim", "90s", "everyday"]),
-        (("chino", "trouser", "slack", "pleated", "pant"), "bottoms", "Trousers", "Cotton Twill", 3, ["spring", "summer", "fall", "winter"], 40, 82, [], ["tailored", "smart", "minimal"]),
+        (("bomber",), "outerwear", "Bomber Jacket", "Nylon / Twill", 2, ["spring", "fall"], 45, 68, ["windproof"], ["casual", "street", "layered"]),
+        (("denim jacket",), "outerwear", "Denim Jacket", "Denim", 2, ["spring", "fall"], 48, 72, [], ["90s", "casual", "denim"]),
+        (("leather",), "outerwear", "Leather Jacket", "Leather", 3, ["spring", "fall", "winter"], 40, 66, ["windproof"], ["classic", "street", "elevated"]),
+        (("rain", "shell", "windbreaker", "anorak"), "outerwear", "Rain Shell", "Technical Shell", 2, ["spring", "fall"], 42, 70, ["waterproof", "windproof"], ["utility", "gorpcore"]),
+        (("jacket",), "outerwear", "Field / Utility Jacket", "Cotton Twill", 2, ["spring", "fall"], 42, 68, ["windproof"], ["casual", "layered", "utility"]),
+        (("hoodie", "sweatshirt"), "tops", "Hoodie / Sweatshirt", "Cotton Fleece", 1, ["fall", "winter", "spring"], 38, 68, ["insulated"], ["casual", "athleisure", "relaxed"]),
+        (("cardigan",), "tops", "Cardigan", "Knit Wool / Cotton", 3, ["fall", "winter", "spring"], 42, 70, ["insulated"], ["layered", "preppy", "cozy"]),
+        (("turtleneck",), "tops", "Turtleneck", "Merino Knit", 3, ["fall", "winter"], 25, 60, ["insulated"], ["quiet-luxury", "minimal", "tailored"]),
+        (("pullover", "sweater", "knit", "crewneck"), "tops", "Crewneck Sweater", "Knit Cotton", 2, ["fall", "winter", "spring"], 38, 66, ["insulated"], ["cozy", "layered", "casual"]),
+        (("polo",), "tops", "Polo", "Pique Cotton", 3, ["spring", "summer", "fall"], 58, 88, ["breathable"], ["preppy", "smart", "classic"]),
+        (("blouse",), "tops", "Blouse", "Silk / Viscose", 3, ["spring", "summer", "fall"], 55, 85, ["breathable"], ["elevated", "smart"]),
+        (("oxford", "button", "dress shirt"), "tops", "Button-Up Shirt", "Cotton", 3, ["spring", "summer", "fall"], 52, 82, ["breathable"], ["smart", "classic", "tailored"]),
+        (("tank", "camisole"), "tops", "Tank / Camisole", "Ribbed Cotton", 1, ["summer", "spring"], 68, 100, ["breathable"], ["summer", "minimal", "layered"]),
+        (("tee", "t-shirt", "tshirt", "top", "shirt"), "tops", "T-Shirt", "Cotton", 1, ["spring", "summer", "fall"], 60, 95, ["breathable"], ["casual", "minimal", "everyday"]),
+        (("wide",), "bottoms", "Wide-Leg Jeans", "Denim", 2, ["spring", "fall", "winter"], 32, 78, [], ["90s", "relaxed", "denim"]),
+        (("jean", "denim"), "bottoms", "Straight Jeans", "Denim", 2, ["spring", "fall", "winter"], 30, 78, [], ["casual", "denim", "90s", "everyday"]),
+        (("cargo",), "bottoms", "Cargo Pants", "Cotton Ripstop", 2, ["spring", "fall"], 45, 78, [], ["utility", "gorpcore", "street"]),
+        (("chino",), "bottoms", "Chinos", "Cotton Twill", 3, ["spring", "summer", "fall"], 48, 84, [], ["preppy", "smart", "classic"]),
+        (("trouser", "slack", "pleated", "pant"), "bottoms", "Tailored Trousers", "Wool / Twill", 4, ["spring", "summer", "fall", "winter"], 40, 82, [], ["tailored", "smart", "minimal"]),
         (("short", "bermuda"), "bottoms", "Shorts", "Cotton / Linen", 1, ["summer", "spring"], 70, 105, ["breathable"], ["casual", "summer"]),
-        (("skirt", "midi", "maxi"), "bottoms", "Skirt", "Viscose / Cotton", 3, ["spring", "summer", "fall"], 55, 88, ["breathable"], ["elevated", "chic"]),
-        (("jogger", "sweatpant", "legging", "track"), "bottoms", "Active / Lounge Pants", "Fleece / Tech", 1, ["fall", "winter", "spring"], 35, 72, [], ["athleisure", "comfort", "sporty"]),
-        (("dress", "jumpsuit", "romper", "gown"), "dresses", "Dress", "Cotton / Silk Blend", 3, ["spring", "summer", "fall"], 58, 90, ["breathable"], ["elevated", "chic"]),
-        (("sneaker", "trainer", "runner"), "shoes", "Sneakers", "Leather / Mesh", 1, ["spring", "summer", "fall", "winter"], 30, 95, [], ["casual", "athleisure", "everyday"]),
-        (("boot", "chelsea", "combat"), "shoes", "Boots", "Leather", 3, ["fall", "winter", "spring"], 15, 65, ["water-resistant"], ["classic", "utility", "layered"]),
-        (("loafer", "oxford shoe", "derby", "heel", "flat", "pump", "mule"), "shoes", "Dress Shoes / Loafers", "Leather", 4, ["spring", "summer", "fall"], 42, 85, [], ["tailored", "smart", "quiet-luxury"]),
-        (("sandal", "slide", "flip"), "shoes", "Sandals", "Leather / Rubber", 1, ["summer"], 72, 105, ["breathable"], ["summer", "casual"]),
-        (("scarf", "beanie", "hat", "cap", "belt", "bag", "tote", "watch", "sunglass"), "accessories", "Accessory", "Mixed", 2, ["spring", "summer", "fall", "winter"], 15, 100, [], ["finishing-touch", "minimal"]),
+        (("skirt", "midi", "maxi"), "bottoms", "Midi Skirt", "Viscose / Cotton", 3, ["spring", "summer", "fall"], 55, 88, ["breathable"], ["elevated", "chic"]),
+        (("jogger", "sweatpant", "legging", "track"), "bottoms", "Joggers / Sweatpants", "Fleece / Tech", 1, ["fall", "winter", "spring"], 35, 72, [], ["athleisure", "comfort", "sporty"]),
+        (("jumpsuit", "romper"), "dresses", "Jumpsuit / Romper", "Cotton / Linen", 3, ["spring", "summer", "fall"], 58, 88, ["breathable"], ["elevated", "chic"]),
+        (("slip",), "dresses", "Slip Dress", "Silk Blend", 4, ["spring", "summer", "fall"], 58, 90, ["breathable"], ["elevated", "date", "quiet-luxury"]),
+        (("dress", "gown"), "dresses", "Midi Dress", "Cotton / Silk Blend", 3, ["spring", "summer", "fall"], 58, 90, ["breathable"], ["elevated", "chic"]),
+        (("runner", "running"), "shoes", "Running Sneakers", "Mesh", 1, ["spring", "summer", "fall"], 40, 95, ["breathable"], ["athleisure", "sporty"]),
+        (("sneaker", "trainer"), "shoes", "Low-Top Sneakers", "Leather / Mesh", 2, ["spring", "summer", "fall", "winter"], 30, 95, [], ["casual", "minimal", "everyday"]),
+        (("chelsea", "boot", "combat"), "shoes", "Chelsea Boots", "Leather", 3, ["fall", "winter", "spring"], 15, 65, ["water-resistant"], ["classic", "utility", "layered"]),
+        (("loafer", "oxford shoe", "derby"), "shoes", "Loafers", "Leather", 4, ["spring", "summer", "fall"], 42, 85, [], ["tailored", "smart", "quiet-luxury"]),
+        (("heel", "pump"), "shoes", "Heels / Pumps", "Leather", 4, ["spring", "summer", "fall"], 50, 88, [], ["elevated", "date", "formal"]),
+        (("flat", "mule"), "shoes", "Flats / Mules", "Leather", 3, ["spring", "summer", "fall"], 52, 88, [], ["minimal", "chic"]),
+        (("sandal", "slide", "flip"), "shoes", "Sandals / Slides", "Leather / Rubber", 1, ["summer"], 72, 105, ["breathable"], ["summer", "casual"]),
+        (("scarf",), "accessories", "Scarf", "Wool / Silk", 3, ["fall", "winter", "spring"], 15, 65, ["insulated"], ["layered", "classic"]),
+        (("beanie",), "accessories", "Beanie", "Knit Wool", 1, ["winter", "fall"], 10, 50, ["insulated"], ["casual", "winter"]),
+        (("hat", "cap"), "accessories", "Hat / Cap", "Cotton Twill", 1, ["spring", "summer", "fall"], 45, 98, [], ["casual", "sporty"]),
+        (("belt",), "accessories", "Belt", "Leather", 3, ["spring", "summer", "fall", "winter"], 10, 100, [], ["classic", "tailored"]),
+        (("watch", "ring", "necklace", "jewelry"), "accessories", "Watch / Jewelry", "Metal / Leather", 3, ["spring", "summer", "fall", "winter"], 10, 100, [], ["minimal", "elevated"]),
+        (("sunglass",), "accessories", "Sunglasses", "Acetate", 2, ["spring", "summer", "fall"], 40, 105, [], ["summer", "classic"]),
+        (("bag", "tote", "crossbody", "backpack"), "accessories", "Tote Bag", "Leather / Canvas", 2, ["spring", "summer", "fall", "winter"], 15, 100, [], ["everyday", "minimal"]),
     ]
 
     matched = None
@@ -275,7 +418,7 @@ def _local_smart_scan(
         name = f"{color_name} {subcat}"
     else:
         cat = "tops"
-        subcat = "Casual Top"
+        subcat = "T-Shirt"
         fabric = "Cotton"
         formality = 2
         seasons = ["spring", "summer", "fall"]
@@ -283,9 +426,9 @@ def _local_smart_scan(
         wtags = ["breathable"]
         stags = ["everyday", "minimal"]
         fit = "Regular"
-        name = f"{color_name} Everyday Piece"
+        name = f"{color_name} {subcat}"
 
-    pattern = "Solid"
+    pattern = "Striped" if len(colors) >= 2 and "stripe" in text else ("Multi-Tone" if len(colors) >= 3 else "Solid")
     for p_kw, p_name in (
         ("stripe", "Striped"),
         ("plaid", "Plaid"),
@@ -295,6 +438,7 @@ def _local_smart_scan(
         ("knit", "Textured Knit"),
         ("rib", "Ribbed"),
         ("camo", "Camo"),
+        ("colorblock", "Colorblock"),
     ):
         if p_kw in text:
             pattern = p_name
@@ -305,10 +449,7 @@ def _local_smart_scan(
             "name": name,
             "category": cat,
             "subcategory": subcat,
-            "primary_color": color_name,
-            "primary_hex": color_info["canonical_hex"],
-            "secondary_color": sec_name,
-            "secondary_hex": secondary_hex,
+            "colors": colors,
             "pattern": pattern,
             "fabric": fabric,
             "fit": fit,
@@ -323,7 +464,7 @@ def _local_smart_scan(
         fallback_hex=dominant_hex,
     )
     normalized["ai_source"] = "local-smart-scan"
-    normalized["ai_confidence"] = 0.72 if matched else 0.55
+    normalized["ai_confidence"] = 0.75 if matched else 0.58
     return normalized
 
 
@@ -334,6 +475,8 @@ def analyze_garment(
     hint: str = "",
     dominant_hex: str = "#3F3F46",
     secondary_hex: str = "",
+    extracted_hexes: Optional[List[str]] = None,
+    existing_subcategories: Optional[Dict[str, List[str]]] = None,
     gemini_api_key: str = "",
 ) -> Dict[str, Any]:
     """
@@ -344,20 +487,26 @@ def analyze_garment(
     """
     api_key = (gemini_api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
     if api_key and image_b64:
+        merged_subcats: Dict[str, List[str]] = {}
+        for c in CATEGORIES:
+            base = list(DEFAULT_SUBCATEGORIES.get(c, []))
+            extra = (existing_subcategories or {}).get(c, []) if isinstance(existing_subcategories, dict) else []
+            for item_sc in extra:
+                if isinstance(item_sc, str) and item_sc.strip() and item_sc.strip() not in base:
+                    base.append(item_sc.strip())
+            merged_subcats[c] = base
+
         prompt = (
             "You are an expert fashion archivist and wardrobe stylist. "
             "Analyze the clothing item in this photo and return ONLY a JSON object with these exact keys:\n"
             '{\n'
             '  "name": "concise 2-5 word item title e.g. Navy Merino Crewneck Sweater",\n'
             '  "category": "one of: tops, bottoms, outerwear, dresses, shoes, accessories",\n'
-            '  "subcategory": "specific type e.g. Crewneck Sweater, Straight Jeans, Trench Coat, Loafers",\n'
-            '  "primary_color": "refined fashion color name e.g. Midnight Navy, Ivory, Camel, Charcoal",\n'
-            '  "primary_hex": "#RRGGBB hex of main garment color",\n'
-            '  "secondary_color": "secondary color name or empty string",\n'
-            '  "secondary_hex": "#RRGGBB or empty string",\n'
-            '  "pattern": "Solid, Striped, Plaid, Floral, Textured Knit, Graphic, etc.",\n'
+            '  "subcategory": "prefer choosing an exact match from Existing Subcategories below when accurate, or create a concise 1-3 word Title-Case subcategory",\n'
+            '  "colors": ["#RRGGBB main color first", "#RRGGBB optional 2nd color", "#RRGGBB optional 3rd+ colors if multi-colored"],\n'
+            '  "pattern": "Solid, Striped, Plaid, Floral, Textured Knit, Colorblock, Graphic, etc.",\n'
             '  "fabric": "likely material e.g. Cotton, Denim, Wool, Linen, Leather, Technical Nylon",\n'
-            '  "fit": "one of: Slim, Regular, Relaxed, Oversized, Tailored, Boxy",\n'
+            '  "fit": "one of: Slim, Regular, Relaxed, Oversized, Tailored, Boxy, Straight, Wide",\n'
             '  "formality": 1 to 5 integer (1=athletic/lounge, 2=casual, 3=smart-casual, 4=business/dressy, 5=formal),\n'
             '  "seasons": ["subset of spring, summer, fall, winter"],\n'
             '  "temp_min_f": integer minimum comfortable Fahrenheit temperature,\n'
@@ -366,6 +515,7 @@ def analyze_garment(
             '  "style_tags": ["3 to 5 style keywords e.g. minimal, quiet-luxury, 90s, tailored, utility, preppy"],\n'
             '  "notes": "one short styling tip for wearing this piece"\n'
             '}\n'
+            f"Existing Subcategories by category: {json.dumps(merged_subcats)}\n"
             + (f"User hint/label: {hint}\n" if hint else "")
         )
         ai_raw = _call_gemini(api_key, prompt, image_b64=image_b64, mime_type=mime_type)
@@ -380,6 +530,7 @@ def analyze_garment(
         hint=hint,
         dominant_hex=dominant_hex,
         secondary_hex=secondary_hex,
+        extracted_hexes=extracted_hexes,
     )
 
 
@@ -531,10 +682,11 @@ def _score_trend_fit(items: List[Dict[str, Any]], trend_key: str) -> Tuple[float
     profile = TREND_PROFILES.get(trend_key, TREND_PROFILES["balanced"])
     score = 4.5
     for it in items:
-        cname = str(it.get("primary_color", "")).lower()
+        c_list = extract_item_colors(it)
+        cnames = " ".join(c["name"].lower() for c in c_list)
         fit = str(it.get("fit", "")).lower()
         tags = [str(t).lower() for t in (it.get("style_tags") or [])]
-        if any(pc in cname for pc in profile["preferred_colors"]):
+        if any(pc in cnames for pc in profile["preferred_colors"]):
             score += 1.0
         if fit in profile["preferred_fits"]:
             score += 0.6
@@ -557,8 +709,9 @@ def _build_swap_options(
             {
                 "id": a["id"],
                 "name": a["name"],
-                "primary_color": a["primary_color"],
-                "primary_hex": a["primary_hex"],
+                "colors": extract_item_colors(a),
+                "primary_color": a.get("primary_color", ""),
+                "primary_hex": a.get("primary_hex", "#3F3F46"),
                 "image_data": a.get("image_data") or a.get("image_path") or "",
             }
             for a in alts[:8]
