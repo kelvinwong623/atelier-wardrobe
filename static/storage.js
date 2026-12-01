@@ -1,0 +1,315 @@
+/* Client-owned storage layer: Browser IndexedDB + Personal Google Drive (Zero Server Storage) */
+
+const DB_NAME = "atelier_wardrobe_v2";
+const DB_VERSION = 1;
+const DRIVE_FOLDER_NAME = "Atelier Wardrobe";
+const DRIVE_DATA_FILENAME = "atelier-wardrobe.json";
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+
+function openIdb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("items")) {
+        db.createObjectStore("items", { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains("outfits")) {
+        db.createObjectStore("outfits", { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains("meta")) {
+        db.createObjectStore("meta", { keyPath: "key" });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error("Failed to open IndexedDB"));
+  });
+}
+
+function idbReq(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export const LocalBrowserStore = {
+  async loadAll() {
+    const db = await openIdb();
+    const tx = db.transaction(["items", "outfits", "meta"], "readonly");
+    const [items, outfits, settingsRow] = await Promise.all([
+      idbReq(tx.objectStore("items").getAll()),
+      idbReq(tx.objectStore("outfits").getAll()),
+      idbReq(tx.objectStore("meta").get("settings")),
+    ]);
+    items.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+    outfits.sort((a, b) => {
+      const favDiff = (b.is_favorite ? 1 : 0) - (a.is_favorite ? 1 : 0);
+      return favDiff !== 0 ? favDiff : (b.created_at || "").localeCompare(a.created_at || "");
+    });
+    return {
+      items,
+      outfits,
+      settings: settingsRow?.value || null,
+    };
+  },
+
+  async saveItem(item) {
+    const db = await openIdb();
+    const tx = db.transaction("items", "readwrite");
+    await idbReq(tx.objectStore("items").put(item));
+  },
+
+  async deleteItem(itemId) {
+    const db = await openIdb();
+    const tx = db.transaction("items", "readwrite");
+    await idbReq(tx.objectStore("items").delete(itemId));
+  },
+
+  async saveOutfit(outfit) {
+    const db = await openIdb();
+    const tx = db.transaction("outfits", "readwrite");
+    await idbReq(tx.objectStore("outfits").put(outfit));
+  },
+
+  async deleteOutfit(outfitId) {
+    const db = await openIdb();
+    const tx = db.transaction("outfits", "readwrite");
+    await idbReq(tx.objectStore("outfits").delete(outfitId));
+  },
+
+  async saveSettings(settings) {
+    const db = await openIdb();
+    const tx = db.transaction("meta", "readwrite");
+    await idbReq(tx.objectStore("meta").put({ key: "settings", value: settings }));
+  },
+
+  async replaceAll({ items = [], outfits = [], settings = null }) {
+    const db = await openIdb();
+    const tx = db.transaction(["items", "outfits", "meta"], "readwrite");
+    const itemStore = tx.objectStore("items");
+    const outfitStore = tx.objectStore("outfits");
+    const metaStore = tx.objectStore("meta");
+    itemStore.clear();
+    outfitStore.clear();
+    items.forEach((i) => itemStore.put(i));
+    outfits.forEach((o) => outfitStore.put(o));
+    if (settings) {
+      metaStore.put({ key: "settings", value: settings });
+    }
+    return new Promise((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  },
+
+  async clearAll() {
+    const db = await openIdb();
+    const tx = db.transaction(["items", "outfits", "meta"], "readwrite");
+    tx.objectStore("items").clear();
+    tx.objectStore("outfits").clear();
+    tx.objectStore("meta").clear();
+    return new Promise((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  },
+};
+
+/* ---------- GOOGLE DRIVE CLOUD STORAGE ADAPTER ---------- */
+
+let gisScriptPromise = null;
+
+function loadGoogleIdentityScript() {
+  if (window.google?.accounts?.oauth2) {
+    return Promise.resolve();
+  }
+  if (gisScriptPromise) return gisScriptPromise;
+  gisScriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Could not load Google Identity Services script."));
+    document.head.appendChild(script);
+  });
+  return gisScriptPromise;
+}
+
+export class GoogleDriveStore {
+  constructor(clientId) {
+    this.clientId = (clientId || "").trim();
+    this.accessToken = null;
+    this.userProfile = null;
+    this.folderId = null;
+    this.fileId = null;
+    this.lastSyncedAt = null;
+  }
+
+  async connect(promptMode = "consent") {
+    if (!this.clientId) {
+      throw new Error("A Google OAuth Client ID is required to connect Google Drive.");
+    }
+    await loadGoogleIdentityScript();
+    const token = await new Promise((resolve, reject) => {
+      const tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: this.clientId,
+        scope: DRIVE_SCOPE,
+        callback: (resp) => {
+          if (resp.error) {
+            reject(new Error(resp.error_description || resp.error));
+          } else {
+            resolve(resp.access_token);
+          }
+        },
+      });
+      tokenClient.requestAccessToken({ prompt: promptMode });
+    });
+
+    this.accessToken = token;
+    await this._fetchDriveUser();
+    await this._ensureFolderAndFile();
+    return this.userProfile;
+  }
+
+  disconnect() {
+    if (this.accessToken && window.google?.accounts?.oauth2) {
+      try {
+        window.google.accounts.oauth2.revoke(this.accessToken, () => {});
+      } catch {
+        // Ignore revoke errors on sign-out
+      }
+    }
+    this.accessToken = null;
+    this.userProfile = null;
+    this.folderId = null;
+    this.fileId = null;
+  }
+
+  async _driveFetch(url, options = {}) {
+    if (!this.accessToken) {
+      throw new Error("Google Drive is not connected.");
+    }
+    const res = await fetch(url, {
+      ...options,
+      headers: {
+        Authorization: `Bearer ${this.accessToken}`,
+        ...(options.headers || {}),
+      },
+    });
+    if (res.status === 401) {
+      this.accessToken = null;
+      throw new Error("Google Drive session expired. Please reconnect Google Drive.");
+    }
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(errBody.error?.message || `Google Drive error (${res.status})`);
+    }
+    return res;
+  }
+
+  async _fetchDriveUser() {
+    const res = await this._driveFetch(
+      "https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress,photoLink)"
+    );
+    const data = await res.json();
+    this.userProfile = {
+      name: data.user?.displayName || "Google Drive User",
+      email: data.user?.emailAddress || "",
+      photo: data.user?.photoLink || "",
+    };
+  }
+
+  async _ensureFolderAndFile() {
+    // 1. Locate or create "Atelier Wardrobe" folder
+    const folderQuery = encodeURIComponent(
+      `name='${DRIVE_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`
+    );
+    const fRes = await this._driveFetch(
+      `https://www.googleapis.com/drive/v3/files?q=${folderQuery}&fields=files(id,name)`
+    );
+    const fData = await fRes.json();
+    if (fData.files?.length) {
+      this.folderId = fData.files[0].id;
+    } else {
+      const createRes = await this._driveFetch("https://www.googleapis.com/drive/v3/files", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: DRIVE_FOLDER_NAME,
+          mimeType: "application/vnd.google-apps.folder",
+        }),
+      });
+      const created = await createRes.json();
+      this.folderId = created.id;
+    }
+
+    // 2. Locate atelier-wardrobe.json inside folder
+    const fileQuery = encodeURIComponent(
+      `name='${DRIVE_DATA_FILENAME}' and '${this.folderId}' in parents and trashed=false`
+    );
+    const dataRes = await this._driveFetch(
+      `https://www.googleapis.com/drive/v3/files?q=${fileQuery}&fields=files(id,name,modifiedTime,size)`
+    );
+    const dataFiles = await dataRes.json();
+    if (dataFiles.files?.length) {
+      this.fileId = dataFiles.files[0].id;
+    } else {
+      this.fileId = null;
+    }
+  }
+
+  async loadAll() {
+    if (!this.fileId) {
+      return { items: [], outfits: [], settings: null };
+    }
+    const res = await this._driveFetch(
+      `https://www.googleapis.com/drive/v3/files/${this.fileId}?alt=media`
+    );
+    const payload = await res.json();
+    this.lastSyncedAt = new Date().toISOString();
+    return {
+      items: Array.isArray(payload.items) ? payload.items : [],
+      outfits: Array.isArray(payload.outfits) ? payload.outfits : [],
+      settings: payload.settings || null,
+    };
+  }
+
+  async saveAll({ items = [], outfits = [], settings = null }) {
+    const content = JSON.stringify({
+      version: 2,
+      updated_at: new Date().toISOString(),
+      settings,
+      items,
+      outfits,
+    });
+
+    const boundary = `atelier_sync_${Math.random().toString(36).slice(2)}`;
+    const metadata = this.fileId
+      ? { name: DRIVE_DATA_FILENAME, mimeType: "application/json" }
+      : { name: DRIVE_DATA_FILENAME, mimeType: "application/json", parents: [this.folderId] };
+
+    const multipartBody =
+      `--${boundary}\r\n` +
+      "Content-Type: application/json; charset=UTF-8\r\n\r\n" +
+      JSON.stringify(metadata) +
+      `\r\n--${boundary}\r\n` +
+      "Content-Type: application/json\r\n\r\n" +
+      content +
+      `\r\n--${boundary}--`;
+
+    const url = this.fileId
+      ? `https://www.googleapis.com/upload/drive/v3/files/${this.fileId}?uploadType=multipart`
+      : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";
+
+    const res = await this._driveFetch(url, {
+      method: this.fileId ? "PATCH" : "POST",
+      headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
+      body: multipartBody,
+    });
+    const saved = await res.json();
+    this.fileId = saved.id;
+    this.lastSyncedAt = new Date().toISOString();
+  }
+}

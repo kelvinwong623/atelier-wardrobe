@@ -1,0 +1,220 @@
+"""Stateless HTTP server and compute-only API for Atelier Wardrobe.
+
+Zero user data, photos, or accounts are stored on the server.
+All user wardrobe items, images, and saved outfits reside exclusively
+in the user's browser (IndexedDB) or the user's own Google Drive.
+"""
+
+from __future__ import annotations
+
+import json
+import mimetypes
+import os
+import re
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from app.ai_stylist import TREND_PROFILES, analyze_garment, recommend_outfits
+from app.starter_wardrobe import build_starter_bundle
+from app.weather import fetch_weather_for_city
+
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
+MAX_BODY_BYTES = 20 * 1024 * 1024  # 20 MB in-memory payload for wardrobe recommendations/scans
+
+
+class AtelierStatelessHandler(BaseHTTPRequestHandler):
+    """Thread-safe stateless HTTP request handler."""
+
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, format: str, *args: Any) -> None:
+        if os.environ.get("ATELIER_QUIET") != "1":
+            super().log_message(format, *args)
+
+    def _send_json(self, status: int, payload: Any) -> None:
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_file(self, path: Path, cache_control: str = "no-cache") -> None:
+        if not path.is_file():
+            self._send_json(404, {"error": "File not found."})
+            return
+        mime, _ = mimetypes.guess_type(str(path))
+        if path.suffix.lower() == ".svg":
+            mime = "image/svg+xml"
+        elif path.suffix.lower() == ".js":
+            mime = "application/javascript; charset=utf-8"
+        elif path.suffix.lower() == ".css":
+            mime = "text/css; charset=utf-8"
+        elif path.suffix.lower() == ".html":
+            mime = "text/html; charset=utf-8"
+        data = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", mime or "application/octet-stream")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", cache_control)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _read_json_body(self) -> Dict[str, Any]:
+        length = int(self.headers.get("Content-Length", "0") or "0")
+        if length <= 0:
+            return {}
+        if length > MAX_BODY_BYTES:
+            raise ValueError("Request payload exceeds 20 MB limit.")
+        raw = self.rfile.read(length)
+        return json.loads(raw.decode("utf-8"))
+
+    def do_GET(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        query = urllib.parse.parse_qs(parsed.query)
+
+        try:
+            if path == "/api/health":
+                self._send_json(
+                    200,
+                    {
+                        "status": "ok",
+                        "storage_mode": "zero-server-storage",
+                        "has_server_gemini_key": bool(os.environ.get("GEMINI_API_KEY", "").strip()),
+                    },
+                )
+                return
+
+            if path == "/api/config":
+                self._send_json(
+                    200,
+                    {
+                        "google_client_id": os.environ.get("GOOGLE_CLIENT_ID", "").strip(),
+                        "has_server_gemini_key": bool(os.environ.get("GEMINI_API_KEY", "").strip()),
+                        "storage_policy": "zero-server-storage",
+                    },
+                )
+                return
+
+            if path == "/api/trends":
+                self._send_json(
+                    200,
+                    {
+                        "trends": [
+                            {"key": k, "label": v["label"], "description": v["description"]}
+                            for k, v in TREND_PROFILES.items()
+                        ]
+                    },
+                )
+                return
+
+            if path == "/api/starter-wardrobe":
+                self._send_json(200, build_starter_bundle())
+                return
+
+            if path == "/api/weather":
+                city = (query.get("city") or [""])[0]
+                try:
+                    wx = fetch_weather_for_city(city)
+                    self._send_json(200, wx)
+                except Exception as exc:
+                    self._send_json(400, {"error": str(exc)})
+                return
+
+            if path.startswith("/static/"):
+                rel = path[len("/static/") :]
+                static_root = STATIC_DIR.resolve()
+                target = (static_root / rel).resolve()
+                if not str(target).startswith(str(static_root)):
+                    self._send_json(403, {"error": "Invalid path."})
+                    return
+                self._send_file(target, cache_control="no-cache")
+                return
+
+            self._send_file(STATIC_DIR / "index.html", cache_control="no-cache")
+        except Exception as exc:
+            self._send_json(500, {"error": f"Server error: {exc}"})
+
+    def do_POST(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        try:
+            body = self._read_json_body()
+        except ValueError as exc:
+            self._send_json(400, {"error": str(exc)})
+            return
+        except json.JSONDecodeError:
+            self._send_json(400, {"error": "Invalid JSON body."})
+            return
+
+        try:
+            if path == "/api/analyze":
+                image_data = str(body.get("image_data", ""))
+                image_b64 = ""
+                mime = "image/jpeg"
+                if image_data:
+                    if image_data.startswith("data:"):
+                        header, _, enc = image_data.partition(",")
+                        m = re.match(r"data:([^;]+)", header)
+                        mime = m.group(1) if m else "image/jpeg"
+                        image_b64 = enc
+                    else:
+                        image_b64 = image_data
+                result = analyze_garment(
+                    image_b64=image_b64 or None,
+                    mime_type=mime,
+                    filename=str(body.get("filename", "")),
+                    hint=str(body.get("hint", "")),
+                    dominant_hex=str(body.get("dominant_hex", "#3F3F46")),
+                    secondary_hex=str(body.get("secondary_hex", "")),
+                    gemini_api_key=str(body.get("gemini_api_key", "")),
+                )
+                self._send_json(200, {"analysis": result})
+                return
+
+            if path == "/api/recommend":
+                wardrobe = body.get("wardrobe") or []
+                if not isinstance(wardrobe, list):
+                    self._send_json(400, {"error": "Wardrobe must be a list of items."})
+                    return
+                # Strip base64 image payloads if client accidentally included them; keep light metadata
+                result = recommend_outfits(
+                    wardrobe=wardrobe,
+                    occasion=str(body.get("occasion", "")),
+                    temp_f=int(body.get("temp_f", 68)),
+                    condition=str(body.get("condition", "mild")),
+                    trend=str(body.get("trend", "balanced")),
+                    anchor_item_id=body.get("anchor_item_id") or None,
+                    limit=int(body.get("limit", 3)),
+                    gemini_api_key=str(body.get("gemini_api_key", "")),
+                )
+                self._send_json(200, result)
+                return
+
+            self._send_json(404, {"error": "Endpoint not found."})
+        except Exception as exc:
+            self._send_json(500, {"error": f"Server error: {exc}"})
+
+
+def run_server(host: str = "0.0.0.0", port: int = 8080) -> None:
+    """Start the stateless HTTP server."""
+    server = ThreadingHTTPServer((host, port), AtelierStatelessHandler)
+    print(f"Atelier Wardrobe (Zero-Server-Storage) running on http://{host}:{port}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    bind_host = os.environ.get("HOST", "0.0.0.0")
+    bind_port = int(os.environ.get("PORT", "8080"))
+    run_server(bind_host, bind_port)

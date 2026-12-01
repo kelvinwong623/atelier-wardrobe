@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Atelier — Smart Wardrobe &amp; Outfit Stylist</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <!-- STORAGE / LAUNCH SCREEN (Zero Server Data) -->
+  <main id="auth-screen" class="auth-screen hidden">
+    <div class="auth-shell">
+      <section class="auth-hero">
+        <div class="brand-mark">
+          <span class="brand-dot"></span>
+          <span>ATELIER WARDROBE</span>
+        </div>
+        <h1>Your wardrobe belongs to you — never stored on our servers.</h1>
+        <p class="auth-lead">
+          Snap photos of your clothes, categorize them with AI, and get weather-, occasion-, and trend-aware outfits. Keep your closet privately in your browser or synced to your own Google Drive.
+        </p>
+        <ul class="auth-features">
+          <li><strong>Zero Server Storage</strong> — Photos, wardrobe items, and saved outfits never reside on the website server.</li>
+          <li><strong>AI Photo Cataloging</strong> — Automatic category, color, fabric &amp; season tagging with instant manual edits.</li>
+          <li><strong>Fashion &amp; Color Science</strong> — 60-30-10 balance, complementary palettes, silhouette contrast &amp; 2026 trends.</li>
+          <li><strong>Sync Anywhere via Google Drive</strong> — Sign in with Google on mobile or PC to access your exact closet worldwide.</li>
+        </ul>
+      </section>
+
+      <section class="auth-card">
+        <div class="auth-tabs" role="tablist">
+          <button type="button" id="tab-local" class="auth-tab active" data-storage-tab="local">Local Browser</button>
+          <button type="button" id="tab-gdrive" class="auth-tab" data-storage-tab="gdrive">Google Drive</button>
+        </div>
+
+        <!-- LOCAL BROWSER STORAGE PANEL -->
+        <div id="panel-local" class="auth-form">
+          <p class="muted" style="margin:0;font-size:0.9rem;">
+            Stores all photos and outfits privately on this device using browser <strong>IndexedDB</strong>. Nothing is uploaded to a server database.
+          </p>
+          <div id="existing-local-banner" class="info-banner hidden"></div>
+          <label class="field">
+            <span>Display Name</span>
+            <input type="text" id="local-name" value="My Wardrobe" placeholder="Alex" />
+          </label>
+          <label id="local-starter-wrap" class="checkbox-row">
+            <input type="checkbox" id="local-starter" checked />
+            <span>Include 13 starter wardrobe pieces so I can test outfit matching right away</span>
+          </label>
+          <button type="button" id="enter-local-btn" class="btn btn-primary btn-full">
+            Open Local Wardrobe
+          </button>
+        </div>
+
+        <!-- GOOGLE DRIVE CLOUD STORAGE PANEL -->
+        <div id="panel-gdrive" class="auth-form hidden">
+          <p class="muted" style="margin:0;font-size:0.9rem;">
+            Stores your closet in an <strong>Atelier Wardrobe</strong> folder inside your own Google Drive. Access your clothes &amp; saved looks from any phone or PC.
+          </p>
+          <label class="field">
+            <span>Google OAuth Client ID</span>
+            <input type="text" id="gdrive-client-id" placeholder="1234567890-abc....apps.googleusercontent.com" />
+            <small class="field-hint">Saved only in your browser. Needed if the host hasn't configured a default Client ID.</small>
+          </label>
+          <details class="setup-details">
+            <summary>How to get a free Google OAuth Client ID (one-time setup)</summary>
+            <ol>
+              <li>Open Google Cloud Console → <em>APIs &amp; Services → Library</em> and enable <strong>Google Drive API</strong>.</li>
+              <li>Go to <em>Credentials → Create Credentials → OAuth client ID → Web application</em>.</li>
+              <li>Add this site's origin (e.g. <code>http://localhost:8080</code>) under <em>Authorized JavaScript origins</em>, then paste the Client ID above.</li>
+            </ol>
+          </details>
+          <p id="gdrive-error" class="form-error hidden"></p>
+          <button type="button" id="connect-gdrive-btn" class="btn btn-primary btn-full">
+            Sign In &amp; Sync with Google Drive
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-top">
+        <div class="brand-mark">
+          <span class="brand-dot"></span>
+          <span>ATELIER</span>
+        </div>
+        <p class="brand-sub">Client-Owned Wardrobe</p>
+      </div>
+
+      <nav class="side-nav">
+        <button type="button" class="nav-btn active" data-view="wardrobe">
+          <svg viewBox="0 0 24 24" class="nav-icon"><path d="M4 7h16v13H4zM9 7V5a3 3 0 0 1 6 0v2"/></svg>
+          <span>Wardrobe</span>
+          <span id="nav-wardrobe-count" class="nav-badge">0</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="upload">
+          <svg viewBox="0 0 24 24" class="nav-icon"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Add &amp; Scan</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="stylist">
+          <svg viewBox="0 0 24 24" class="nav-icon"><path d="M12 3l2.2 5.3L20 10l-4.5 3.7L17 20l-5-3.2L7 20l1.5-6.3L4 10l5.8-1.7z"/></svg>
+          <span>Outfit Stylist</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="saved">
+          <svg viewBox="0 0 24 24" class="nav-icon"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
+          <span>Saved Looks</span>
+          <span id="nav-saved-count" class="nav-badge">0</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="account">
+          <svg viewBox="0 0 24 24" class="nav-icon"><path d="M4 17a4 4 0 0 1 2-7.5A5.5 5.5 0 0 1 17 8a4 4 0 0 1 1 7.8"/><path d="M12 12v8m-3-3 3 3 3-3"/></svg>
+          <span>Storage &amp; AI</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="storage-status-pill" id="sidebar-storage-pill">Local Browser</div>
+        <div class="user-pill">
+          <div id="sidebar-avatar" class="avatar-circle">A</div>
+          <div class="user-pill-meta">
+            <strong id="sidebar-user-name">User</strong>
+            <span id="sidebar-ai-mode">Smart Scan Ready</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile Top Header -->
+    <header class="mobile-header">
+      <div class="brand-mark">
+        <span class="brand-dot"></span>
+        <span>ATELIER</span>
+      </div>
+      <div class="mobile-header-actions">
+        <span id="mobile-storage-badge" class="storage-mini-badge">Local</span>
+        <button type="button" class="btn btn-sm btn-primary" data-view-jump="upload">+ Add</button>
+      </div>
+    </header>
+
+    <!-- Main Content Views -->
+    <main class="main-content">
+      <!-- 1. WARDROBE CATALOG -->
+      <section id="view-wardrobe" class="view active">
+        <div class="view-header">
+          <div>
+            <h2>Your Wardrobe</h2>
+            <p class="view-sub">Stored privately in <strong id="wardrobe-storage-label">your browser</strong> — tap any piece to edit details.</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-primary" data-view-jump="upload">+ Scan New Piece</button>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" class="search-icon"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input type="search" id="wardrobe-search" placeholder="Search navy, linen, jeans, quiet-luxury..." />
+          </div>
+          <div class="filter-selects">
+            <select id="wardrobe-season" aria-label="Filter by season">
+              <option value="all">All Seasons</option>
+              <option value="spring">Spring</option>
+              <option value="summer">Summer</option>
+              <option value="fall">Fall</option>
+              <option value="winter">Winter</option>
+            </select>
+            <select id="wardrobe-sort" aria-label="Sort wardrobe">
+              <option value="newest">Newest Added</option>
+              <option value="color">By Color</option>
+              <option value="worn">Most Worn</option>
+              <option value="name">A – Z</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="category-chips" class="chip-row" role="tablist" aria-label="Category filter">
+          <button type="button" class="chip active" data-cat="all">All</button>
+          <button type="button" class="chip" data-cat="tops">Tops</button>
+          <button type="button" class="chip" data-cat="bottoms">Bottoms</button>
+          <button type="button" class="chip" data-cat="outerwear">Outerwear</button>
+          <button type="button" class="chip" data-cat="dresses">Dresses</button>
+          <button type="button" class="chip" data-cat="shoes">Shoes</button>
+          <button type="button" class="chip" data-cat="accessories">Accessories</button>
+        </div>
+
+        <div id="wardrobe-summary" class="summary-strip"></div>
+
+        <div id="wardrobe-grid" class="wardrobe-grid"></div>
+        <div id="wardrobe-empty" class="empty-state hidden">
+          <h3>No matching pieces yet</h3>
+          <p>Upload photos of your clothes for AI scanning, or adjust your search filters.</p>
+          <div class="empty-actions">
+            <button type="button" class="btn btn-primary" data-view-jump="upload">Upload Clothing Photos</button>
+            <button type="button" id="empty-seed-btn" class="btn btn-secondary">Load 13 Starter Pieces</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. ADD & AI SCAN -->
+      <section id="view-upload" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h2>Add &amp; AI Scan Pieces</h2>
+            <p class="view-sub">Upload one or multiple photos. AI categorizes each piece in memory without storing photos on the website, then saves directly to your chosen storage.</p>
+          </div>
+        </div>
+
+        <div class="upload-panel">
+          <div id="drop-zone" class="drop-zone">
+            <input type="file" id="photo-input" accept="image/*" multiple class="file-input-hidden" />
+            <div class="drop-zone-inner">
+              <div class="upload-badge">AI Vision + Color Scan</div>
+              <h3>Drop clothing photos here or tap to choose</h3>
+              <p>Works with phone camera photos, flat-lays, or product screenshots. Photos are compressed cleanly before saving to your browser or Google Drive.</p>
+              <div class="upload-controls">
+                <input type="text" id="upload-hint" placeholder="Optional quick hint (e.g. 'navy linen blazer' or 'white sneakers')" />
+                <button type="button" id="pick-photos-btn" class="btn btn-primary">Choose Photos / Camera</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="ai-status-banner" class="info-banner"></div>
+        </div>
+
+        <div id="scan-queue-section" class="scan-queue-section hidden">
+          <div class="queue-header">
+            <h3>Review Scanned Pieces (<span id="queue-count">0</span>)</h3>
+            <button type="button" id="save-all-queue-btn" class="btn btn-primary">Save All to Wardrobe</button>
+          </div>
+          <div id="scan-queue" class="scan-queue"></div>
+        </div>
+      </section>
+
+      <!-- 3. OUTFIT STYLIST -->
+      <section id="view-stylist" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h2>Outfit Stylist</h2>
+            <p class="view-sub">Matched using color theory, weather &amp; temperature, current trends, and where you're going.</p>
+          </div>
+        </div>
+
+        <div class="stylist-controls card">
+          <div class="stylist-grid">
+            <div class="control-block">
+              <label class="field">
+                <span>What are you going out for?</span>
+                <input type="text" id="occ-input" placeholder="e.g. Gallery date &amp; dinner, client presentation, coffee run..." />
+              </label>
+              <div class="quick-pills" id="occasion-pills">
+                <button type="button" class="pill" data-occ="Casual Coffee / Weekend">Coffee / Weekend</button>
+                <button type="button" class="pill" data-occ="Work / Office Presentation">Work / Office</button>
+                <button type="button" class="pill" data-occ="Dinner / Date Night">Date Night</button>
+                <button type="button" class="pill" data-occ="Wedding / Formal Event">Formal</button>
+                <button type="button" class="pill" data-occ="Travel / Errands">Travel / Active</button>
+              </div>
+            </div>
+
+            <div class="control-block">
+              <div class="weather-row">
+                <label class="field flex-1">
+                  <span>City (Live Weather)</span>
+                  <div class="inline-input-group">
+                    <input type="text" id="wx-city" placeholder="New York, Tokyo, London..." />
+                    <button type="button" id="fetch-wx-btn" class="btn btn-secondary btn-sm">Fetch</button>
+                  </div>
+                </label>
+                <label class="field temp-field">
+                  <span>Temp (<span id="temp-unit-label">°F</span>)</span>
+                  <input type="number" id="wx-temp" value="65" min="-20" max="120" />
+                </label>
+              </div>
+              <div class="quick-pills" id="weather-pills">
+                <button type="button" class="pill active" data-wx="sunny">Sunny</button>
+                <button type="button" class="pill" data-wx="cloudy">Mild / Cloudy</button>
+                <button type="button" class="pill" data-wx="rainy">Rainy</button>
+                <button type="button" class="pill" data-wx="windy">Windy</button>
+                <button type="button" class="pill" data-wx="snowy">Snowy</button>
+                <button type="button" class="pill" data-wx="hot">Hot / Humid</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="stylist-row-2">
+            <label class="field flex-1">
+              <span>Current Fashion Trend Direction</span>
+              <select id="trend-select"></select>
+            </label>
+            <label class="field flex-1">
+              <span>Anchor Around Specific Piece (Optional)</span>
+              <select id="anchor-select">
+                <option value="">Any piece in wardrobe</option>
+              </select>
+            </label>
+            <div class="stylist-cta-wrap">
+              <button type="button" id="generate-outfits-btn" class="btn btn-primary btn-lg">
+                Style My Outfits
+              </button>
+            </div>
+          </div>
+          <p id="trend-desc" class="trend-desc"></p>
+        </div>
+
+        <div id="stylist-results" class="stylist-results"></div>
+      </section>
+
+      <!-- 4. SAVED LOOKS -->
+      <section id="view-saved" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h2>Saved Looks</h2>
+            <p class="view-sub">Your favorite verified outfits stored privately in your chosen storage.</p>
+          </div>
+          <div class="saved-filters">
+            <button type="button" id="fav-filter-btn" class="btn btn-secondary btn-sm">★ Favorites Only</button>
+          </div>
+        </div>
+
+        <div id="saved-grid" class="saved-grid"></div>
+        <div id="saved-empty" class="empty-state hidden">
+          <h3>No saved outfits yet</h3>
+          <p>Use the Outfit Stylist to generate pairings and save the combinations that work best for you.</p>
+          <button type="button" class="btn btn-primary" data-view-jump="stylist">Open Outfit Stylist</button>
+        </div>
+      </section>
+
+      <!-- 5. STORAGE, CLOUD SYNC & AI SETTINGS -->
+      <section id="view-account" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h2>Storage, Cloud Sync &amp; AI</h2>
+            <p class="view-sub">Zero user data is stored on the website server. Manage local browser storage, Google Drive sync, and your Gemini API key.</p>
+          </div>
+        </div>
+
+        <div class="account-grid">
+          <form id="settings-form" class="card stack-form">
+            <h3>Preferences &amp; AI Key</h3>
+            <label class="field">
+              <span>Display Name</span>
+              <input type="text" id="set-name" required />
+            </label>
+            <div class="two-col">
+              <label class="field">
+                <span>Temperature Unit</span>
+                <select id="set-unit">
+                  <option value="F">Fahrenheit (°F)</option>
+                  <option value="C">Celsius (°C)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Default City</span>
+                <input type="text" id="set-city" placeholder="e.g. Seattle" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Gemini API Key (Optional — Stored Only With Your Data)</span>
+              <input type="password" id="set-gemini-key" placeholder="Paste Gemini API key (leave blank to keep current)" autocomplete="off" />
+              <small id="gemini-key-status" class="field-hint"></small>
+            </label>
+            <button type="submit" class="btn btn-primary">Save Preferences</button>
+          </form>
+
+          <div class="card stack-form">
+            <h3>Where Your Data Lives</h3>
+            <div id="storage-detail-box" class="info-banner"></div>
+
+            <div id="gdrive-upgrade-box" class="stack-form hidden">
+              <label class="field">
+                <span>Google OAuth Client ID (for Google Drive Sync)</span>
+                <input type="text" id="settings-gdrive-client-id" placeholder="1234567890-abc....apps.googleusercontent.com" />
+              </label>
+              <button type="button" id="migrate-to-gdrive-btn" class="btn btn-primary">
+                Connect Google Drive &amp; Sync Current Closet
+              </button>
+            </div>
+
+            <div id="gdrive-connected-box" class="action-stack hidden">
+              <button type="button" id="force-gdrive-sync-btn" class="btn btn-primary">↻ Sync Now with Google Drive</button>
+              <button type="button" id="copy-gdrive-to-local-btn" class="btn btn-secondary">Save Backup Copy to Local Browser</button>
+            </div>
+
+            <div class="action-stack">
+              <button type="button" id="account-seed-btn" class="btn btn-secondary">Load 13 Starter Pieces</button>
+              <button type="button" id="export-btn" class="btn btn-secondary">Export Wardrobe Backup (JSON)</button>
+              <label class="btn btn-secondary file-btn">
+                Import Wardrobe Backup (JSON)
+                <input type="file" id="import-input" accept="application/json" class="file-input-hidden" />
+              </label>
+              <button type="button" id="switch-storage-btn" class="btn btn-secondary">Switch Storage / Sign Out</button>
+              <button type="button" id="wipe-local-btn" class="btn btn-danger">Wipe Local Browser Data</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="mobile-nav" aria-label="Mobile navigation">
+      <button type="button" class="mnav-btn active" data-view="wardrobe">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16v13H4zM9 7V5a3 3 0 0 1 6 0v2"/></svg>
+        <span>Closet</span>
+      </button>
+      <button type="button" class="mnav-btn" data-view="upload">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Scan</span>
+      </button>
+      <button type="button" class="mnav-btn" data-view="stylist">
+        <svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.3L20 10l-4.5 3.7L17 20l-5-3.2L7 20l1.5-6.3L4 10l5.8-1.7z"/></svg>
+        <span>Stylist</span>
+      </button>
+      <button type="button" class="mnav-btn" data-view="saved">
+        <svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
+        <span>Saved</span>
+      </button>
+      <button type="button" class="mnav-btn" data-view="account">
+        <svg viewBox="0 0 24 24"><path d="M4 17a4 4 0 0 1 2-7.5A5.5 5.5 0 0 1 17 8a4 4 0 0 1 1 7.8"/><path d="M12 12v8m-3-3 3 3 3-3"/></svg>
+        <span>Storage</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: EDIT / INSPECT GARMENT -->
+  <div id="item-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="item-modal-title">
+    <div class="modal-backdrop" data-close-modal="item-modal"></div>
+    <div class="modal-sheet modal-lg">
+      <div class="modal-header">
+        <h3 id="item-modal-title">Edit Wardrobe Piece</h3>
+        <button type="button" class="icon-close" data-close-modal="item-modal" aria-label="Close">✕</button>
+      </div>
+      <form id="edit-item-form" class="modal-body edit-item-layout">
+        <div class="edit-photo-col">
+          <div class="edit-photo-frame">
+            <img id="edit-img" src="" alt="Garment preview" />
+          </div>
+          <div class="edit-photo-actions">
+            <button type="button" id="rescan-item-btn" class="btn btn-secondary btn-sm btn-full">↻ Re-scan with AI</button>
+            <button type="button" id="wear-item-btn" class="btn btn-secondary btn-sm btn-full">✓ Log Wear (<span id="edit-wear-count">0</span>)</button>
+            <button type="button" id="delete-item-btn" class="btn btn-danger btn-sm btn-full">Delete Piece</button>
+          </div>
+        </div>
+
+        <div class="edit-fields-col">
+          <input type="hidden" id="edit-id" />
+          <label class="field">
+            <span>Piece Name</span>
+            <input type="text" id="edit-name" required />
+          </label>
+          <div class="two-col">
+            <label class="field">
+              <span>Category</span>
+              <select id="edit-category">
+                <option value="tops">Tops</option>
+                <option value="bottoms">Bottoms</option>
+                <option value="outerwear">Outerwear</option>
+                <option value="dresses">Dresses</option>
+                <option value="shoes">Shoes</option>
+                <option value="accessories">Accessories</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Subcategory</span>
+              <input type="text" id="edit-subcategory" placeholder="e.g. Oxford Shirt, Jeans" />
+            </label>
+          </div>
+
+          <div class="two-col">
+            <label class="field">
+              <span>Primary Color</span>
+              <div class="color-input-row">
+                <input type="color" id="edit-primary-hex" />
+                <input type="text" id="edit-primary-color" placeholder="e.g. Midnight Navy" />
+              </div>
+            </label>
+            <label class="field">
+              <span>Secondary Color (Optional)</span>
+              <div class="color-input-row">
+                <input type="color" id="edit-secondary-hex" value="#ffffff" />
+                <input type="text" id="edit-secondary-color" placeholder="Optional" />
+              </div>
+            </label>
+          </div>
+
+          <div class="three-col">
+            <label class="field">
+              <span>Pattern</span>
+              <input type="text" id="edit-pattern" />
+            </label>
+            <label class="field">
+              <span>Fabric</span>
+              <input type="text" id="edit-fabric" />
+            </label>
+            <label class="field">
+              <span>Fit / Cut</span>
+              <select id="edit-fit">
+                <option value="Slim">Slim</option>
+                <option value="Regular">Regular</option>
+                <option value="Relaxed">Relaxed</option>
+                <option value="Oversized">Oversized</option>
+                <option value="Tailored">Tailored</option>
+                <option value="Boxy">Boxy</option>
+                <option value="Straight">Straight</option>
+                <option value="Wide">Wide</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="two-col">
+            <label class="field">
+              <span>Formality (1 Casual – 5 Formal)</span>
+              <select id="edit-formality">
+                <option value="1">1 — Lounge / Athletic</option>
+                <option value="2">2 — Casual Everyday</option>
+                <option value="3">3 — Smart Casual</option>
+                <option value="4">4 — Business / Dressy</option>
+                <option value="5">5 — Formal Event</option>
+              </select>
+            </label>
+            <div class="two-col">
+              <label class="field">
+                <span>Min °F</span>
+                <input type="number" id="edit-tmin" min="-10" max="110" />
+              </label>
+              <label class="field">
+                <span>Max °F</span>
+                <input type="number" id="edit-tmax" min="-10" max="115" />
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>Seasons</span>
+            <div class="toggle-group" id="edit-seasons">
+              <label class="toggle-pill"><input type="checkbox" value="spring" /><span>Spring</span></label>
+              <label class="toggle-pill"><input type="checkbox" value="summer" /><span>Summer</span></label>
+              <label class="toggle-pill"><input type="checkbox" value="fall" /><span>Fall</span></label>
+              <label class="toggle-pill"><input type="checkbox" value="winter" /><span>Winter</span></label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>Weather Capabilities</span>
+            <div class="toggle-group" id="edit-weather-tags">
+              <label class="toggle-pill"><input type="checkbox" value="breathable" /><span>Breathable</span></label>
+              <label class="toggle-pill"><input type="checkbox" value="waterproof" /><span>Waterproof</span></label>
+              <label class="toggle-pill"><input type="checkbox" value="water-resistant" /><span>Water-Resistant</span></label>
+              <label class="toggle-pill"><input type="checkbox" value="windproof" /><span>Windproof</span></label>
+              <label class="toggle-pill"><input type="checkbox" value="insulated" /><span>Insulated</span></label>
+            </div>
+          </div>
+
+          <label class="field">
+            <span>Style Tags (comma-separated)</span>
+            <input type="text" id="edit-style-tags" placeholder="minimal, 90s, tailored, quiet-luxury" />
+          </label>
+
+          <label class="field">
+            <span>Notes</span>
+            <textarea id="edit-notes" rows="2"></textarea>
+          </label>
+
+          <div class="modal-footer-actions">
+            <button type="button" class="btn btn-secondary" data-close-modal="item-modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SAVE OUTFIT -->
+  <div id="save-outfit-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="save-outfit-title">
+    <div class="modal-backdrop" data-close-modal="save-outfit-modal"></div>
+    <div class="modal-sheet modal-sm">
+      <div class="modal-header">
+        <h3 id="save-outfit-title">Save This Outfit</h3>
+        <button type="button" class="icon-close" data-close-modal="save-outfit-modal" aria-label="Close">✕</button>
+      </div>
+      <form id="save-outfit-form" class="modal-body stack-form">
+        <label class="field">
+          <span>Look Name</span>
+          <input type="text" id="save-outfit-name" required placeholder="e.g. Rainy Friday Office Look" />
+        </label>
+        <label class="field">
+          <span>Occasion</span>
+          <input type="text" id="save-outfit-occasion" placeholder="Work, Coffee Date, Casual..." />
+        </label>
+        <label class="field">
+          <span>Styling Notes</span>
+          <textarea id="save-outfit-notes" rows="3"></textarea>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="save-outfit-fav" checked />
+          <span>Mark as Favorite Look ★</span>
+        </label>
+        <div class="modal-footer-actions">
+          <button type="button" class="btn btn-secondary" data-close-modal="save-outfit-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Outfit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SWAP PIECE -->
+  <div id="swap-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="swap-modal-title">
+    <div class="modal-backdrop" data-close-modal="swap-modal"></div>
+    <div class="modal-sheet modal-sm">
+      <div class="modal-header">
+        <h3 id="swap-modal-title">Swap Piece</h3>
+        <button type="button" class="icon-close" data-close-modal="swap-modal" aria-label="Close">✕</button>
+      </div>
+      <div id="swap-options-list" class="modal-body swap-list"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
