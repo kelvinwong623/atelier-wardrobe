@@ -293,13 +293,16 @@
 
             <div class="control-block">
               <div class="weather-row">
-                <label class="field flex-1">
+                <div class="field flex-1">
                   <span>City (Live Weather)</span>
                   <div class="inline-input-group">
-                    <input type="text" id="wx-city" placeholder="New York, Tokyo, London..." />
+                    <div class="city-autocomplete">
+                      <input type="text" id="wx-city" placeholder="Type a city (e.g. tok → Tokyo)..." autocomplete="off" aria-autocomplete="list" aria-controls="wx-city-suggestions" />
+                      <div id="wx-city-suggestions" class="city-suggestions hidden" role="listbox"></div>
+                    </div>
                     <button type="button" id="fetch-wx-btn" class="btn btn-secondary btn-sm">Fetch</button>
                   </div>
-                </label>
+                </div>
                 <label class="field temp-field">
                   <span>Temp (<span id="temp-unit-label">°F</span>)</span>
                   <input type="number" id="wx-temp" value="65" min="-20" max="120" />
@@ -434,10 +437,13 @@
                     <option value="C">Celsius (°C)</option>
                   </select>
                 </label>
-                <label class="field">
+                <div class="field">
                   <span>Default City</span>
-                  <input type="text" id="set-city" placeholder="e.g. Seattle" />
-                </label>
+                  <div class="city-autocomplete">
+                    <input type="text" id="set-city" placeholder="Type a city (e.g. sea → Seattle)..." autocomplete="off" aria-autocomplete="list" aria-controls="set-city-suggestions" />
+                    <div id="set-city-suggestions" class="city-suggestions hidden" role="listbox"></div>
+                  </div>
+                </div>
               </div>
               <label class="field">
                 <span>Gemini API Key (Optional — Stored Only With Your Data)</span>

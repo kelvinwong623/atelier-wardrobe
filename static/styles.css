@@ -1738,6 +1738,55 @@ button, input, select, textarea {
   font-size: 0.88rem;
 }
 
+/* CITY AUTOCOMPLETE DROPDOWN */
+.city-autocomplete {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.city-autocomplete input {
+  width: 100%;
+}
+.city-suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  max-height: 240px;
+  overflow-y: auto;
+}
+.city-option {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.city-option:last-child {
+  border-bottom: none;
+}
+.city-option:hover,
+.city-option.active {
+  background: var(--surface-alt);
+}
+.city-option strong {
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+.city-option span {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
 [data-compact="true"] .wardrobe-grid {
   grid-template-columns: repeat(auto-fill, minmax(162px, 1fr));
   gap: 12px;
@@ -1757,6 +1806,55 @@ button, input, select, textarea {
   justify-content: space-between;
   align-items: center;
   font-size: 0.88rem;
+}
+
+/* CITY AUTOCOMPLETE DROPDOWN */
+.city-autocomplete {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.city-autocomplete input {
+  width: 100%;
+}
+.city-suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  max-height: 240px;
+  overflow-y: auto;
+}
+.city-option {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.city-option:last-child {
+  border-bottom: none;
+}
+.city-option:hover,
+.city-option.active {
+  background: var(--surface-alt);
+}
+.city-option strong {
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+.city-option span {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
 }
 
 [data-compact="true"] .wardrobe-grid {

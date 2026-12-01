@@ -19,7 +19,7 @@ from typing import Any, Dict, Optional
 from app.ai_stylist import DEFAULT_SUBCATEGORIES, TREND_PROFILES, analyze_garment, recommend_outfits
 from app.color_utils import FASHION_COLORS
 from app.starter_wardrobe import build_starter_bundle
-from app.weather import fetch_weather_for_city
+from app.weather import fetch_weather_for_city, fetch_weather_for_coords, search_cities
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -123,10 +123,21 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                 self._send_json(200, build_starter_bundle())
                 return
 
+            if path == "/api/cities":
+                q = (query.get("q") or [""])[0]
+                self._send_json(200, {"cities": search_cities(q, limit=8)})
+                return
+
             if path == "/api/weather":
                 city = (query.get("city") or [""])[0]
+                lat_str = (query.get("lat") or [""])[0]
+                lon_str = (query.get("lon") or [""])[0]
+                label = (query.get("label") or [city])[0]
                 try:
-                    wx = fetch_weather_for_city(city)
+                    if lat_str and lon_str:
+                        wx = fetch_weather_for_coords(float(lat_str), float(lon_str), label)
+                    else:
+                        wx = fetch_weather_for_city(city)
                     self._send_json(200, wx)
                 except Exception as exc:
                     self._send_json(400, {"error": str(exc)})

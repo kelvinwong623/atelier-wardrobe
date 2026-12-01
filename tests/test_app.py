@@ -103,7 +103,13 @@ class AtelierStatelessTest(unittest.TestCase):
         self.assertGreaterEqual(len(rec["outfits"]), 1)
         self.assertIn("multi-rugby-1", rec["outfits"][0]["item_ids"])
 
-        # 5. Verify no data/ directory or database was created on server
+        # 5. City autocomplete search
+        status, cities = api_req(self.base_url, "GET", "/api/cities?q=tok")
+        self.assertEqual(status, 200)
+        self.assertGreaterEqual(len(cities["cities"]), 1)
+        self.assertTrue(any("Tokyo" in c["name"] for c in cities["cities"]))
+
+        # 6. Verify no data/ directory or database was created on server
         self.assertFalse((ROOT / "data").exists())
 
 

@@ -2284,11 +2284,14 @@ function bindEvents() {
     $$("#weather-pills .pill").forEach((p) => p.classList.toggle("active", p === pill));
   });
 
-  $("#fetch-wx-btn").addEventListener("click", async () => {
+  async function fetchWeatherForCityInput(coords = null) {
     const city = $("#wx-city").value.trim();
-    if (!city) return toast("Enter a city name first.", true);
+    if (!city && !coords) return toast("Enter a city name first.", true);
     try {
-      const wx = await api(`/api/weather?city=${encodeURIComponent(city)}`);
+      const qs = coords
+        ? `lat=${encodeURIComponent(coords.latitude)}&lon=${encodeURIComponent(coords.longitude)}&label=${encodeURIComponent(coords.label)}`
+        : `city=${encodeURIComponent(city)}`;
+      const wx = await api(`/api/weather?${qs}`);
       $("#wx-city").value = wx.city;
       $("#wx-temp").value = fToInputTemp(wx.temp_f);
       state.weatherCondition = wx.condition;
@@ -2299,7 +2302,111 @@ function bindEvents() {
     } catch (err) {
       toast(err.message, true);
     }
+  }
+
+  function attachCityAutocomplete(inputEl, listEl, onSelected) {
+    let timer = null;
+    let currentItems = [];
+    let activeIdx = -1;
+
+    const closeList = () => {
+      listEl.classList.add("hidden");
+      listEl.innerHTML = "";
+      currentItems = [];
+      activeIdx = -1;
+    };
+
+    const renderList = (items) => {
+      currentItems = items;
+      activeIdx = -1;
+      if (!items.length) {
+        closeList();
+        return;
+      }
+      listEl.innerHTML = items
+        .map(
+          (c, i) => `
+          <button type="button" class="city-option" role="option" data-city-idx="${i}">
+            <strong>${esc(c.name)}</strong>
+            <span>${esc(c.subtitle || c.label)}</span>
+          </button>
+        `
+        )
+        .join("");
+      listEl.classList.remove("hidden");
+    };
+
+    const pickItem = (idx) => {
+      const chosen = currentItems[idx];
+      if (!chosen) return;
+      inputEl.value = chosen.label;
+      closeList();
+      if (onSelected) onSelected(chosen);
+    };
+
+    inputEl.addEventListener("input", () => {
+      const q = inputEl.value.trim();
+      clearTimeout(timer);
+      if (q.length < 2) {
+        closeList();
+        return;
+      }
+      timer = setTimeout(async () => {
+        try {
+          const data = await api(`/api/cities?q=${encodeURIComponent(q)}`);
+          if (document.activeElement === inputEl) {
+            renderList(data.cities || []);
+          }
+        } catch {
+          closeList();
+        }
+      }, 200);
+    });
+
+    inputEl.addEventListener("keydown", (e) => {
+      if (listEl.classList.contains("hidden") || !currentItems.length) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        activeIdx = (activeIdx + 1) % currentItems.length;
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        activeIdx = activeIdx <= 0 ? currentItems.length - 1 : activeIdx - 1;
+      } else if (e.key === "Enter" && activeIdx >= 0) {
+        e.preventDefault();
+        pickItem(activeIdx);
+        return;
+      } else if (e.key === "Escape") {
+        closeList();
+        return;
+      } else {
+        return;
+      }
+      Array.from(listEl.querySelectorAll(".city-option")).forEach((el, idx) => {
+        el.classList.toggle("active", idx === activeIdx);
+      });
+    });
+
+    listEl.addEventListener("mousedown", (e) => {
+      const opt = e.target.closest("[data-city-idx]");
+      if (opt) {
+        e.preventDefault();
+        pickItem(Number(opt.dataset.cityIdx));
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!inputEl.contains(e.target) && !listEl.contains(e.target)) {
+        closeList();
+      }
+    });
+  }
+
+  attachCityAutocomplete($("#wx-city"), $("#wx-city-suggestions"), (chosen) => {
+    fetchWeatherForCityInput(chosen);
   });
+  attachCityAutocomplete($("#set-city"), $("#set-city-suggestions"));
+
+  $("#fetch-wx-btn").addEventListener("click", () => fetchWeatherForCityInput());
 
   $("#trend-select").addEventListener("change", updateTrendDesc);
   $("#generate-outfits-btn").addEventListener("click", generateOutfits);
