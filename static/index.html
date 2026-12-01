@@ -117,8 +117,8 @@
           <span>Wardrobe Stats</span>
         </button>
         <button type="button" class="nav-btn" data-view="account">
-          <svg viewBox="0 0 24 24" class="nav-icon"><path d="M4 17a4 4 0 0 1 2-7.5A5.5 5.5 0 0 1 17 8a4 4 0 0 1 1 7.8"/><path d="M12 12v8m-3-3 3 3 3-3"/></svg>
-          <span>Storage &amp; AI</span>
+          <svg viewBox="0 0 24 24" class="nav-icon"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09c-.74.02-1.25.4-1.51 1z"/></svg>
+          <span>Settings</span>
         </button>
       </nav>
 
@@ -351,42 +351,79 @@
         <div id="stats-content" class="stats-layout"></div>
       </section>
 
-      <!-- 6. STORAGE, CLOUD SYNC & AI SETTINGS -->
+      <!-- 6. GENERAL SETTINGS -->
       <section id="view-account" class="view hidden">
         <div class="view-header">
           <div>
-            <h2>Storage, Cloud Sync &amp; AI</h2>
-            <p class="view-sub">Zero user data is stored on the website server. Manage local browser storage, Google Drive sync, and your Gemini API key.</p>
+            <h2>Settings</h2>
+            <p class="view-sub">Customize appearance, general preferences, AI vision, and client-owned storage. Zero user data is kept on the server.</p>
           </div>
         </div>
 
         <div class="account-grid">
-          <form id="settings-form" class="card stack-form">
-            <h3>Preferences &amp; AI Key</h3>
-            <label class="field">
-              <span>Display Name</span>
-              <input type="text" id="set-name" required />
-            </label>
-            <div class="two-col">
-              <label class="field">
-                <span>Temperature Unit</span>
-                <select id="set-unit">
-                  <option value="F">Fahrenheit (°F)</option>
-                  <option value="C">Celsius (°C)</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>Default City</span>
-                <input type="text" id="set-city" placeholder="e.g. Seattle" />
+          <div class="stack-form">
+            <div class="card stack-form">
+              <h3>Appearance &amp; General</h3>
+              <div class="field">
+                <span>Theme</span>
+                <div class="quick-pills" id="theme-pills">
+                  <button type="button" class="pill active" data-theme-choice="light">☀ Light</button>
+                  <button type="button" class="pill" data-theme-choice="dark">☾ Dark</button>
+                  <button type="button" class="pill" data-theme-choice="system">System</button>
+                </div>
+              </div>
+              <div class="two-col">
+                <label class="field">
+                  <span>Font Size</span>
+                  <select id="set-font-size">
+                    <option value="sm">Small (14px)</option>
+                    <option value="md" selected>Medium (15px)</option>
+                    <option value="lg">Large (17px)</option>
+                    <option value="xl">Extra Large (19px)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Default Starting Tab</span>
+                  <select id="set-default-view">
+                    <option value="wardrobe">Wardrobe</option>
+                    <option value="stylist">Outfit Stylist</option>
+                    <option value="stats">Wardrobe Stats</option>
+                  </select>
+                </label>
+              </div>
+              <label class="checkbox-row">
+                <input type="checkbox" id="set-compact-grid" />
+                <span>Compact wardrobe grid (fit more pieces per row)</span>
               </label>
             </div>
-            <label class="field">
-              <span>Gemini API Key (Optional — Stored Only With Your Data)</span>
-              <input type="password" id="set-gemini-key" placeholder="Paste Gemini API key (leave blank to keep current)" autocomplete="off" />
-              <small id="gemini-key-status" class="field-hint"></small>
-            </label>
-            <button type="submit" class="btn btn-primary">Save Preferences</button>
-          </form>
+
+            <form id="settings-form" class="card stack-form">
+              <h3>Profile, Weather &amp; AI Key</h3>
+              <label class="field">
+                <span>Display Name</span>
+                <input type="text" id="set-name" required />
+              </label>
+              <div class="two-col">
+                <label class="field">
+                  <span>Temperature Unit</span>
+                  <select id="set-unit">
+                    <option value="F">Fahrenheit (°F)</option>
+                    <option value="C">Celsius (°C)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Default City</span>
+                  <input type="text" id="set-city" placeholder="e.g. Seattle" />
+                </label>
+              </div>
+              <label class="field">
+                <span>Gemini API Key (Optional — Stored Only With Your Data)</span>
+                <input type="password" id="set-gemini-key" placeholder="Paste Gemini API key (leave blank to keep current)" autocomplete="off" />
+                <small id="gemini-key-status" class="field-hint"></small>
+              </label>
+              <button type="submit" class="btn btn-primary">Save Preferences</button>
+            </form>
+          </div>
 
           <div class="card stack-form">
             <h3>Where Your Data Lives</h3>
@@ -445,8 +482,8 @@
         <span>Stats</span>
       </button>
       <button type="button" class="mnav-btn" data-view="account">
-        <svg viewBox="0 0 24 24"><path d="M4 17a4 4 0 0 1 2-7.5A5.5 5.5 0 0 1 17 8a4 4 0 0 1 1 7.8"/><path d="M12 12v8m-3-3 3 3 3-3"/></svg>
-        <span>Storage</span>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09c-.74.02-1.25.4-1.51 1z"/></svg>
+        <span>Settings</span>
       </button>
     </nav>
   </div>

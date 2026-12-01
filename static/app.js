@@ -69,6 +69,10 @@ const state = {
     default_city: "",
     gemini_api_key: "",
     custom_subcategories: {},
+    theme: localStorage.getItem("atelier_theme") || "light",
+    font_size: localStorage.getItem("atelier_font_size") || "md",
+    compact_grid: localStorage.getItem("atelier_compact_grid") === "true",
+    default_view: "wardrobe",
   },
   wardrobe: [],
   outfits: [],
@@ -509,9 +513,45 @@ function processImageFile(file) {
   });
 }
 
+const FONT_SIZE_MAP = {
+  sm: "14px",
+  md: "15px",
+  lg: "17px",
+  xl: "19px",
+};
+
+function applyAppearanceSettings() {
+  const theme = state.settings.theme || "light";
+  const fontSize = state.settings.font_size || "md";
+  const compact = Boolean(state.settings.compact_grid);
+
+  let resolvedTheme = theme;
+  if (theme === "system") {
+    resolvedTheme = window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  document.documentElement.dataset.theme = resolvedTheme;
+  document.documentElement.style.setProperty("--base-font-size", FONT_SIZE_MAP[fontSize] || "15px");
+  document.documentElement.dataset.compact = compact ? "true" : "false";
+
+  localStorage.setItem("atelier_theme", theme);
+  localStorage.setItem("atelier_font_size", fontSize);
+  localStorage.setItem("atelier_compact_grid", compact ? "true" : "false");
+
+  $$("#theme-pills [data-theme-choice]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.themeChoice === theme);
+  });
+  if ($("#set-font-size")) $("#set-font-size").value = fontSize;
+  if ($("#set-default-view")) $("#set-default-view").value = state.settings.default_view || "wardrobe";
+  if ($("#set-compact-grid")) $("#set-compact-grid").checked = compact;
+}
+
 /* ---------- LAUNCH & STORAGE BOOTSTRAP ---------- */
 
 async function bootstrap() {
+  applyAppearanceSettings();
+  window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (state.settings.theme === "system") applyAppearanceSettings();
+  });
   try {
     const cfg = await api("/api/config");
     state.serverConfig = {
@@ -572,6 +612,10 @@ async function enterLocalStorage(seedIfChecked = true) {
     default_city: existing.settings?.default_city || "",
     gemini_api_key: existing.settings?.gemini_api_key || "",
     custom_subcategories: existing.settings?.custom_subcategories || {},
+    theme: existing.settings?.theme || localStorage.getItem("atelier_theme") || "light",
+    font_size: existing.settings?.font_size || localStorage.getItem("atelier_font_size") || "md",
+    compact_grid: existing.settings?.compact_grid ?? (localStorage.getItem("atelier_compact_grid") === "true"),
+    default_view: existing.settings?.default_view || "wardrobe",
   };
   state.wardrobe = (existing.items || []).map(upgradeWardrobeItem);
   state.outfits = existing.outfits || [];
@@ -606,6 +650,10 @@ async function enterGoogleDriveStorage(clientId) {
     default_city: loaded.settings?.default_city || "",
     gemini_api_key: loaded.settings?.gemini_api_key || "",
     custom_subcategories: loaded.settings?.custom_subcategories || {},
+    theme: loaded.settings?.theme || localStorage.getItem("atelier_theme") || "light",
+    font_size: loaded.settings?.font_size || localStorage.getItem("atelier_font_size") || "md",
+    compact_grid: loaded.settings?.compact_grid ?? (localStorage.getItem("atelier_compact_grid") === "true"),
+    default_view: loaded.settings?.default_view || "wardrobe",
   };
   state.wardrobe = (loaded.items || []).map(upgradeWardrobeItem);
   state.outfits = loaded.outfits || [];
@@ -623,7 +671,7 @@ async function enterApp() {
   renderWardrobe();
   renderSavedOutfits();
   renderStats();
-  switchView(state.activeView || "wardrobe");
+  switchView(state.settings.default_view || state.activeView || "wardrobe");
 }
 
 function updateStorageIndicators() {
@@ -670,8 +718,9 @@ function syncUserUI() {
 
   $("#ai-status-banner").innerHTML = hasGemini
     ? "<strong>Gemini AI Vision Ready:</strong> Photos are analyzed in memory by Gemini and saved straight to your browser or Google Drive (nothing stored on server)."
-    : "<strong>Local Color &amp; Smart Scan Active:</strong> Photos are analyzed in memory using color extraction and garment rules. Add a free Gemini API key in <em>Storage &amp; AI</em> anytime for full multimodal photo vision.";
+    : "<strong>Local Color &amp; Smart Scan Active:</strong> Photos are analyzed in memory using color extraction and garment rules. Add a free Gemini API key in <em>Settings</em> anytime for full multimodal photo vision.";
 
+  applyAppearanceSettings();
   updateStorageIndicators();
 }
 
@@ -2262,6 +2311,33 @@ function bindEvents() {
       updateStorageIndicators();
       toast("Saved outfit deleted.");
     }
+  });
+
+  // Appearance & General Settings (instant live apply + persist)
+  $("#theme-pills").addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-theme-choice]");
+    if (!btn) return;
+    state.settings.theme = btn.dataset.themeChoice;
+    applyAppearanceSettings();
+    await persistSettingsOnly();
+  });
+
+  $("#set-font-size").addEventListener("change", async (e) => {
+    state.settings.font_size = e.target.value;
+    applyAppearanceSettings();
+    await persistSettingsOnly();
+  });
+
+  $("#set-default-view").addEventListener("change", async (e) => {
+    state.settings.default_view = e.target.value;
+    await persistSettingsOnly();
+    toast("Default starting tab updated.");
+  });
+
+  $("#set-compact-grid").addEventListener("change", async (e) => {
+    state.settings.compact_grid = e.target.checked;
+    applyAppearanceSettings();
+    await persistSettingsOnly();
   });
 
   // Preferences & Storage Management
