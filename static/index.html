@@ -176,6 +176,14 @@
               <option value="fall">Fall</option>
               <option value="winter">Winter</option>
             </select>
+            <select id="wardrobe-weather" aria-label="Filter by weather">
+              <option value="all">All Weather</option>
+              <option value="breathable">Breathable (Hot)</option>
+              <option value="waterproof">Waterproof</option>
+              <option value="water-resistant">Water-Resistant</option>
+              <option value="windproof">Windproof</option>
+              <option value="insulated">Insulated (Cold)</option>
+            </select>
             <select id="wardrobe-sort" aria-label="Sort wardrobe">
               <option value="newest">Newest Added</option>
               <option value="color">By Color</option>
@@ -232,12 +240,27 @@
           </div>
 
           <div id="ai-status-banner" class="info-banner"></div>
+          <div id="batch-progress-banner" class="batch-progress hidden" aria-live="polite">
+            <div class="batch-progress-top">
+              <strong id="batch-progress-text">Scanning photos...</strong>
+              <span id="batch-progress-pct">0%</span>
+            </div>
+            <div class="stat-bar-track">
+              <div id="batch-progress-fill" class="stat-bar-fill" style="width:0%"></div>
+            </div>
+          </div>
         </div>
 
         <div id="scan-queue-section" class="scan-queue-section hidden">
           <div class="queue-header">
-            <h3>Review Scanned Pieces (<span id="queue-count">0</span>)</h3>
-            <button type="button" id="save-all-queue-btn" class="btn btn-primary">Save All to Wardrobe</button>
+            <div>
+              <h3>Review Scanned Pieces (<span id="queue-count">0</span>)</h3>
+              <p class="muted" style="margin:2px 0 0;font-size:0.84rem;">Review or edit any details below before adding these pieces to your wardrobe.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="clear-queue-btn" class="btn btn-secondary">Discard All</button>
+              <button type="button" id="save-all-queue-btn" class="btn btn-primary">Save All to Wardrobe</button>
+            </div>
           </div>
           <div id="scan-queue" class="scan-queue"></div>
         </div>

@@ -1722,12 +1722,44 @@ button, input, select, textarea {
   border: 1px solid var(--border);
 }
 
+.batch-progress {
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.batch-progress-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.88rem;
+}
+
 [data-compact="true"] .wardrobe-grid {
   grid-template-columns: repeat(auto-fill, minmax(162px, 1fr));
   gap: 12px;
 }
 @media (max-width: 900px) {
-  [data-compact="true"] .wardrobe-grid {
+  .batch-progress {
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.batch-progress-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.88rem;
+}
+
+[data-compact="true"] .wardrobe-grid {
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
   }

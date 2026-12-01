@@ -82,6 +82,7 @@ const state = {
   catFilter: "all",
   subcatFilter: "all",
   seasonFilter: "all",
+  weatherFilter: "all",
   sortBy: "newest",
   searchQuery: "",
   favOnly: false,
@@ -777,6 +778,9 @@ function getFilteredWardrobe() {
   if (state.seasonFilter !== "all") {
     items = items.filter((i) => (i.seasons || []).includes(state.seasonFilter));
   }
+  if (state.weatherFilter !== "all") {
+    items = items.filter((i) => (i.weather_tags || []).includes(state.weatherFilter));
+  }
   const q = state.searchQuery.toLowerCase().trim();
   if (q) {
     items = items.filter((i) => {
@@ -951,36 +955,73 @@ async function handleSelectedFiles(fileList) {
   const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
   if (!files.length) return;
   const hint = $("#upload-hint").value.trim();
-  toast(`Scanning ${files.length} ${files.length === 1 ? "photo" : "photos"}...`);
 
-  for (const file of files) {
-    try {
-      const processed = await processImageFile(file);
-      const res = await api("/api/analyze", {
-        method: "POST",
-        body: JSON.stringify({
+  const progBanner = $("#batch-progress-banner");
+  const progText = $("#batch-progress-text");
+  const progPct = $("#batch-progress-pct");
+  const progFill = $("#batch-progress-fill");
+  progBanner.classList.remove("hidden");
+
+  let completed = 0;
+  const total = files.length;
+  const updateProgress = () => {
+    const pct = Math.round((completed / total) * 100);
+    progText.textContent = `Batch scanning ${completed} of ${total} ${total === 1 ? "photo" : "photos"}...`;
+    progPct.textContent = `${pct}%`;
+    progFill.style.width = `${pct}%`;
+  };
+  updateProgress();
+
+  const results = new Array(total).fill(null);
+  const subcatMap = getAllSubcategoriesMap();
+  let cursor = 0;
+  const concurrency = Math.min(3, total);
+
+  const worker = async () => {
+    while (cursor < total) {
+      const idx = cursor++;
+      const file = files[idx];
+      try {
+        const processed = await processImageFile(file);
+        const res = await api("/api/analyze", {
+          method: "POST",
+          body: JSON.stringify({
+            image_data: processed.dataUrl,
+            filename: processed.filename,
+            hint,
+            dominant_hex: processed.dominantHex,
+            secondary_hex: processed.secondaryHex,
+            extracted_hexes: processed.extractedHexes,
+            existing_subcategories: subcatMap,
+            gemini_api_key: state.settings.gemini_api_key || "",
+          }),
+        });
+        const analysis = res.analysis;
+        results[idx] = {
+          tempId: uid(),
           image_data: processed.dataUrl,
-          filename: processed.filename,
-          hint,
-          dominant_hex: processed.dominantHex,
-          secondary_hex: processed.secondaryHex,
-          extracted_hexes: processed.extractedHexes,
-          existing_subcategories: getAllSubcategoriesMap(),
-          gemini_api_key: state.settings.gemini_api_key || "",
-        }),
-      });
-      const analysis = res.analysis;
-      state.scanQueue.push({
-        tempId: uid(),
-        image_data: processed.dataUrl,
-        ...analysis,
-        colors: normalizeItemColors(analysis),
-      });
-      renderScanQueue();
-    } catch (err) {
-      toast(`Failed to scan ${file.name}: ${err.message}`, true);
+          ...analysis,
+          colors: normalizeItemColors(analysis),
+        };
+      } catch (err) {
+        toast(`Failed to scan ${file.name}: ${err.message}`, true);
+      } finally {
+        completed += 1;
+        updateProgress();
+      }
     }
+  };
+
+  await Promise.all(Array.from({ length: concurrency }, worker));
+
+  const validResults = results.filter(Boolean);
+  if (validResults.length) {
+    state.scanQueue.push(...validResults);
+    renderScanQueue();
+    $("#scan-queue-section").scrollIntoView({ behavior: "smooth", block: "start" });
+    toast(`Scanned ${validResults.length} ${validResults.length === 1 ? "piece" : "pieces"} — review & edit below before saving.`);
   }
+  setTimeout(() => progBanner.classList.add("hidden"), 800);
 }
 
 function renderScanQueue() {
@@ -1074,6 +1115,14 @@ function renderScanQueue() {
               <input type="text" data-q-field="fabric" value="${esc(q.fabric)}" />
             </label>
             <label class="field">
+              <span>Fit / Cut</span>
+              <select data-q-field="fit">
+                ${["Slim", "Regular", "Relaxed", "Oversized", "Tailored", "Boxy", "Straight", "Wide"]
+                  .map((f) => `<option value="${f}" ${(q.fit || "Regular") === f ? "selected" : ""}>${f}</option>`)
+                  .join("")}
+              </select>
+            </label>
+            <label class="field">
               <span>Formality (1–5)</span>
               <select data-q-field="formality">
                 ${[1, 2, 3, 4, 5]
@@ -1081,11 +1130,35 @@ function renderScanQueue() {
                   .join("")}
               </select>
             </label>
-            <label class="field">
-              <span>Style Tags</span>
-              <input type="text" data-q-field="style_tags" value="${esc((q.style_tags || []).join(", "))}" />
-            </label>
           </div>
+          <div class="two-col">
+            <div class="field">
+              <span>Seasons</span>
+              <div class="toggle-group" data-q-seasons="${idx}">
+                ${["spring", "summer", "fall", "winter"]
+                  .map(
+                    (s) =>
+                      `<label class="toggle-pill"><input type="checkbox" value="${s}" ${(q.seasons || []).includes(s) ? "checked" : ""} /><span>${s[0].toUpperCase() + s.slice(1)}</span></label>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+            <div class="field">
+              <span>Weather Tags</span>
+              <div class="toggle-group" data-q-weather="${idx}">
+                ${["breathable", "waterproof", "water-resistant", "windproof", "insulated"]
+                  .map(
+                    (w) =>
+                      `<label class="toggle-pill"><input type="checkbox" value="${w}" ${(q.weather_tags || []).includes(w) ? "checked" : ""} /><span>${w}</span></label>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+          </div>
+          <label class="field">
+            <span>Style Tags</span>
+            <input type="text" data-q-field="style_tags" value="${esc((q.style_tags || []).join(", "))}" />
+          </label>
           <div style="display:flex;justify-content:flex-end;">
             <button type="button" class="btn btn-primary" data-q-save="${idx}">Save Piece to Closet</button>
           </div>
@@ -1112,6 +1185,14 @@ function syncQueueDomFieldsToState(idx) {
       item[key] = el.value;
     }
   });
+  const seasonCbs = card.querySelectorAll(`[data-q-seasons="${idx}"] input:checked`);
+  if (seasonCbs.length) {
+    item.seasons = Array.from(seasonCbs).map((c) => c.value);
+  }
+  const wxCbs = card.querySelectorAll(`[data-q-weather="${idx}"] input`);
+  if (wxCbs.length) {
+    item.weather_tags = Array.from(wxCbs).filter((c) => c.checked).map((c) => c.value);
+  }
   return item;
 }
 
@@ -1824,6 +1905,10 @@ function bindEvents() {
     state.seasonFilter = e.target.value;
     renderWardrobe();
   });
+  $("#wardrobe-weather").addEventListener("change", (e) => {
+    state.weatherFilter = e.target.value;
+    renderWardrobe();
+  });
   $("#wardrobe-sort").addEventListener("change", (e) => {
     state.sortBy = e.target.value;
     renderWardrobe();
@@ -2167,6 +2252,14 @@ function bindEvents() {
     if (saveBtn) {
       await saveQueueItem(Number(saveBtn.dataset.qSave));
     }
+  });
+
+  $("#clear-queue-btn").addEventListener("click", () => {
+    if (!state.scanQueue.length) return;
+    if (!confirm(`Discard all ${state.scanQueue.length} scanned pieces without saving?`)) return;
+    state.scanQueue = [];
+    renderScanQueue();
+    toast("Cleared scan queue.");
   });
 
   $("#save-all-queue-btn").addEventListener("click", async () => {
