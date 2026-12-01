@@ -53,8 +53,6 @@ const FALLBACK_FASHION_COLORS = [
   { name: "Stone", hex: "#D6D3D1", undertone: "neutral", is_neutral: true },
 ];
 
-const EXTRA_COLOR_SUGGESTIONS = ["#F5F0E6", "#1E3A5F", "#6B1D2F", "#C19A6B", "#556B2F", "#3F3F46", "#93C5FD", "#B45309"];
-
 const state = {
   storageMode: null, // "local" | "gdrive"
   gdrive: null,
@@ -292,9 +290,47 @@ function populateSubcategorySelect(selectEl, cat, selectedSubcat = "") {
     `<option value="__new__">+ Create New Subcategory...</option>`;
 }
 
-function suggestNextColorHex(currentColors) {
-  const used = new Set((currentColors || []).map((c) => c.hex.toUpperCase()));
-  return EXTRA_COLOR_SUGGESTIONS.find((hx) => !used.has(hx)) || "#9CA3AF";
+function pickNewColor(anchorEl, onPicked) {
+  const picker = document.createElement("input");
+  picker.type = "color";
+  picker.value = "#3F3F46";
+  const rect = anchorEl?.getBoundingClientRect?.();
+  picker.style.position = "fixed";
+  picker.style.left = `${rect ? Math.max(8, Math.round(rect.left)) : 16}px`;
+  picker.style.top = `${rect ? Math.max(8, Math.round(rect.bottom + 4)) : 16}px`;
+  picker.style.width = "1px";
+  picker.style.height = "1px";
+  picker.style.opacity = "0";
+  picker.style.pointerEvents = "none";
+  picker.style.zIndex = "999";
+  document.body.appendChild(picker);
+
+  let committed = false;
+  const cleanup = () => setTimeout(() => picker.remove(), 50);
+
+  picker.addEventListener("change", () => {
+    if (committed) return;
+    committed = true;
+    const hx = picker.value.toUpperCase();
+    onPicked({ hex: hx, name: nearestFashionColor(hx).name });
+    cleanup();
+  });
+  picker.addEventListener("cancel", cleanup);
+  picker.addEventListener("blur", () => {
+    setTimeout(() => {
+      if (!committed && document.body.contains(picker)) picker.remove();
+    }, 300);
+  });
+
+  try {
+    if (typeof picker.showPicker === "function") {
+      picker.showPicker();
+    } else {
+      picker.click();
+    }
+  } catch {
+    picker.click();
+  }
 }
 
 /* ---------- STORAGE PERSISTENCE ABSTRACTION ---------- */
@@ -1832,11 +1868,14 @@ function bindEvents() {
     }
   });
 
-  // Edit modal: Multi-color picker live label updates, add, and remove
-  $("#edit-add-color-btn").addEventListener("click", () => {
-    const hx = suggestNextColorHex(state.editColors);
-    state.editColors.push({ hex: hx, name: nearestFashionColor(hx).name });
-    renderEditColorsList();
+  // Edit modal: Multi-color picker live label updates, add (opens picker first), and remove
+  $("#edit-add-color-btn").addEventListener("click", (e) => {
+    pickNewColor(e.currentTarget, (picked) => {
+      if (!state.editColors.some((c) => c.hex === picked.hex)) {
+        state.editColors.push(picked);
+        renderEditColorsList();
+      }
+    });
   });
 
   $("#edit-colors-list").addEventListener("input", (e) => {
@@ -2036,11 +2075,15 @@ function bindEvents() {
     if (addColorBtn) {
       const idx = Number(addColorBtn.dataset.qAddColor);
       syncQueueDomFieldsToState(idx);
-      const q = state.scanQueue[idx];
-      q.colors = normalizeItemColors(q);
-      const hx = suggestNextColorHex(q.colors);
-      q.colors.push({ hex: hx, name: nearestFashionColor(hx).name });
-      renderScanQueue();
+      pickNewColor(addColorBtn, (picked) => {
+        const q = state.scanQueue[idx];
+        if (!q) return;
+        q.colors = normalizeItemColors(q);
+        if (!q.colors.some((c) => c.hex === picked.hex)) {
+          q.colors.push(picked);
+          renderScanQueue();
+        }
+      });
       return;
     }
     const rmColorBtn = e.target.closest("[data-q-remove-color]");
