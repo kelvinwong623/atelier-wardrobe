@@ -60,6 +60,16 @@ class AtelierStatelessTest(unittest.TestCase):
         self.assertEqual(dev["role"], "developer")
         self.assertTrue(dev["features"]["all_features"])
 
+        # Dedicated test developer account
+        st, test_dev = api_req(self.base_url, "POST", "/api/access/verify", {"email": "test@atelier.dev"})
+        self.assertEqual(st, 200)
+        self.assertTrue(test_dev["allowed"])
+        self.assertTrue(test_dev["is_developer"])
+        self.assertEqual(test_dev["role"], "developer")
+        self.assertTrue(test_dev["features"]["all_features"])
+        self.assertTrue(test_dev["features"]["developer_tools"])
+        self.assertTrue(test_dev["features"]["cloud_storage"])
+
         # Standard whitelisted account
         st, member = api_req(self.base_url, "POST", "/api/access/verify", {"email": "plateskpl@gmail.com"})
         self.assertEqual(st, 200)

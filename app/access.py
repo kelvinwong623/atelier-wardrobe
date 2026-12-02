@@ -10,10 +10,12 @@ GUEST_EMAIL = "guest@local.browser"
 DEFAULT_WHITELIST: Set[str] = {
     "kelvinwong623@gmail.com",
     "plateskpl@gmail.com",
+    "test@atelier.dev",
 }
 
 DEFAULT_DEVELOPERS: Set[str] = {
     "kelvinwong623@gmail.com",
+    "test@atelier.dev",
 }
 
 
