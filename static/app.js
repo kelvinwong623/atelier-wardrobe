@@ -1966,6 +1966,46 @@ function bindEvents() {
     if (ok) toast("Opened Local Browser Wardrobe.");
   });
 
+  $("#blocked-signin-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = $("#blocked-signin-error");
+    errEl.classList.add("hidden");
+    const email = $("#blocked-email-input").value.trim().toLowerCase();
+    if (!email || !email.includes("@")) {
+      errEl.textContent = "Please enter a valid email address.";
+      errEl.classList.remove("hidden");
+      return;
+    }
+    $("#local-email").value = email;
+    const ok = await enterLocalStorage(true, email);
+    if (ok) toast("Signed in to Local Browser Wardrobe.");
+  });
+
+  $("#blocked-gdrive-btn").addEventListener("click", async () => {
+    const clientId =
+      $("#gdrive-client-id").value.trim() ||
+      localStorage.getItem("atelier_google_client_id") ||
+      state.serverConfig.google_client_id ||
+      "";
+    if (!clientId) {
+      showLaunchScreen();
+      $$("[data-storage-tab]").forEach((t) =>
+        t.classList.toggle("active", t.dataset.storageTab === "gdrive")
+      );
+      $("#panel-local").classList.add("hidden");
+      $("#panel-gdrive").classList.remove("hidden");
+      toast("Enter your Google OAuth Client ID to sign in with Google Drive.");
+      return;
+    }
+    try {
+      await enterGoogleDriveStorage(clientId);
+    } catch (err) {
+      const errEl = $("#blocked-signin-error");
+      errEl.textContent = err.message;
+      errEl.classList.remove("hidden");
+    }
+  });
+
   $("#blocked-retry-btn").addEventListener("click", () => {
     localStorage.removeItem("atelier_last_storage_mode");
     showLaunchScreen();

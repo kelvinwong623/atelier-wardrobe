@@ -100,10 +100,22 @@
       </p>
       <div id="blocked-email-pill" class="blocked-email-pill hidden"></div>
       <p class="muted" style="font-size:0.86rem;">
-        Only allowlisted accounts can access this app. Contact the site owner to request access, or sign in with an allowlisted email.
+        Only allowlisted accounts can access this app. Sign in below with an allowlisted email or Google account.
       </p>
-      <button type="button" id="blocked-retry-btn" class="btn btn-primary btn-full">
-        Try Another Account
+      <form id="blocked-signin-form" class="auth-form" style="text-align:left;margin-top:4px;">
+        <label class="field">
+          <span>Allowlisted Email</span>
+          <input type="email" id="blocked-email-input" required placeholder="you@gmail.com" autocomplete="email" />
+        </label>
+        <p id="blocked-signin-error" class="form-error hidden"></p>
+        <button type="submit" class="btn btn-primary btn-full">Sign In (Local Browser)</button>
+      </form>
+      <div class="auth-divider" style="margin:6px 0;"><span>or</span></div>
+      <button type="button" id="blocked-gdrive-btn" class="btn btn-secondary btn-full">
+        Sign In with Google Drive
+      </button>
+      <button type="button" id="blocked-retry-btn" class="btn btn-secondary btn-sm btn-full">
+        Back to Storage Options
       </button>
     </section>
   </main>
