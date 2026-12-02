@@ -781,7 +781,7 @@ function showAuthScreen(blockedEmail = "", blockedReason = "") {
     statusEl.textContent = "Sign in with an allowlisted Gmail account, or continue as a Guest locally.";
     pill.textContent = blockedEmail;
     pill.classList.remove("hidden");
-    errEl.textContent = blockedReason || `'${blockedEmail}' is not on the Atelier Wardrobe allowlist.`;
+    errEl.textContent = blockedReason || `'${blockedEmail}' is not on the Tanuki Wardrobe allowlist.`;
     errEl.classList.remove("hidden");
   } else {
     statusEl.textContent = "Sign in with an allowlisted Gmail account, or continue as a Guest locally.";
@@ -2791,7 +2791,7 @@ function bindEvents() {
       await persistAll();
     }
     await enterApp();
-    toast("Setup complete! Welcome to Atelier Wardrobe.");
+    toast("Setup complete! Welcome to Tanuki Wardrobe.");
   });
 
   $("#connect-gdrive-btn").addEventListener("click", async () => {
@@ -3643,7 +3643,7 @@ function bindEvents() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "atelier-wardrobe-backup.json";
+    a.download = "tanuki-wardrobe-backup.json";
     a.click();
     URL.revokeObjectURL(url);
   });
