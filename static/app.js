@@ -80,6 +80,7 @@ const state = {
     font_size: localStorage.getItem("atelier_font_size") || "md",
     compact_grid: localStorage.getItem("atelier_compact_grid") === "true",
     default_view: "wardrobe",
+    explore_model_gender: localStorage.getItem("atelier_explore_gender") || "female",
   },
   wardrobe: [],
   outfits: [],
@@ -678,6 +679,7 @@ function applyAppearanceSettings() {
   const theme = state.settings.theme || "light";
   const fontSize = state.settings.font_size || "md";
   const compact = Boolean(state.settings.compact_grid);
+  const exploreGender = state.settings.explore_model_gender === "male" ? "male" : "female";
 
   let resolvedTheme = theme;
   if (theme === "system") {
@@ -690,9 +692,13 @@ function applyAppearanceSettings() {
   localStorage.setItem("atelier_theme", theme);
   localStorage.setItem("atelier_font_size", fontSize);
   localStorage.setItem("atelier_compact_grid", compact ? "true" : "false");
+  localStorage.setItem("atelier_explore_gender", exploreGender);
 
   $$("#theme-pills [data-theme-choice]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.themeChoice === theme);
+  });
+  $$("#explore-gender-pills [data-explore-gender], #setting-explore-gender-pills [data-explore-gender]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.exploreGender === exploreGender);
   });
   if ($("#set-font-size")) $("#set-font-size").value = fontSize;
   if ($("#set-default-view")) $("#set-default-view").value = state.settings.default_view || "wardrobe";
@@ -857,6 +863,7 @@ async function enterLocalStorage(overrideEmail = "") {
     font_size: (sameAccount && existing.settings?.font_size) || localStorage.getItem("atelier_font_size") || "md",
     compact_grid: sameAccount ? Boolean(existing.settings?.compact_grid) : (localStorage.getItem("atelier_compact_grid") === "true"),
     default_view: (sameAccount && existing.settings?.default_view) || "wardrobe",
+    explore_model_gender: (sameAccount && existing.settings?.explore_model_gender) || localStorage.getItem("atelier_explore_gender") || "female",
     setup_completed: isExistingAccount,
   };
   state.wardrobe = sameAccount ? (existing.items || []).map(upgradeWardrobeItem) : [];
@@ -893,6 +900,7 @@ async function enterGuestMode(silentResume = false) {
     font_size: (isGuestData && existing.settings?.font_size) || localStorage.getItem("atelier_font_size") || "md",
     compact_grid: isGuestData ? Boolean(existing.settings?.compact_grid) : false,
     default_view: (isGuestData && existing.settings?.default_view) || "wardrobe",
+    explore_model_gender: (isGuestData && existing.settings?.explore_model_gender) || localStorage.getItem("atelier_explore_gender") || "female",
     setup_completed: true,
   };
   state.wardrobe = isGuestData ? (existing.items || []).map(upgradeWardrobeItem) : [];
@@ -960,6 +968,7 @@ async function enterGoogleDriveStorage(clientId) {
       font_size: driveLoaded.settings?.font_size || localStorage.getItem("atelier_font_size") || "md",
       compact_grid: driveLoaded.settings?.compact_grid ?? (localStorage.getItem("atelier_compact_grid") === "true"),
       default_view: driveLoaded.settings?.default_view || "wardrobe",
+      explore_model_gender: driveLoaded.settings?.explore_model_gender || localStorage.getItem("atelier_explore_gender") || "female",
       setup_completed: true,
     };
     state.wardrobe = (driveLoaded.items || []).map(upgradeWardrobeItem);
@@ -990,6 +999,8 @@ async function enterGoogleDriveStorage(clientId) {
     font_size: localStorage.getItem("atelier_font_size") || "md",
     compact_grid: localStorage.getItem("atelier_compact_grid") === "true",
     default_view: "wardrobe",
+    explore_model_gender: localStorage.getItem("atelier_explore_gender") || "female",
+    explore_model_gender: localStorage.getItem("atelier_explore_gender") || "female",
     setup_completed: false,
   };
   state.wardrobe = [];
@@ -2202,12 +2213,16 @@ function renderExploreGrid() {
       ? state.exploreExamples
       : state.exploreExamples.filter((ex) => ex.category === state.exploreCategory);
 
+  const gender = state.settings.explore_model_gender === "male" ? "male" : "female";
   grid.innerHTML = list
     .map(
-      (ex) => `
+      (ex) => {
+        const slug = ex.imageUrl.replace(/^\/explore\//, "").replace(/\.jpg$/, "");
+        const imgSrc = `/explore/${gender}/${slug}.jpg`;
+        return `
       <article class="explore-card" data-explore-id="${esc(ex.id)}">
         <div class="explore-lookbook-wrap">
-          <img class="explore-lookbook-img" src="${esc(ex.imageUrl)}" alt="${esc(ex.title)} AI lookbook outfit" loading="lazy" />
+          <img class="explore-lookbook-img" src="${esc(imgSrc)}" alt="${esc(ex.title)} (${gender} lookbook)" loading="lazy" />
           <span class="explore-ai-badge">AI Lookbook</span>
         </div>
 
@@ -2259,7 +2274,8 @@ function renderExploreGrid() {
           </div>
         </div>
       </article>
-    `
+    `;
+      }
     )
     .join("");
 }
@@ -3387,6 +3403,24 @@ function bindEvents() {
   });
 
   // Explore Styles controls
+  const setExploreGender = async (gender) => {
+    state.settings.explore_model_gender = gender === "male" ? "male" : "female";
+    applyAppearanceSettings();
+    renderExploreGrid();
+    await persistSettingsOnly();
+    toast(`Explore lookbook set to ${state.settings.explore_model_gender === "male" ? "Male" : "Female"} models.`);
+  };
+
+  $("#explore-gender-pills")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-explore-gender]");
+    if (btn) setExploreGender(btn.dataset.exploreGender);
+  });
+
+  $("#setting-explore-gender-pills")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-explore-gender]");
+    if (btn) setExploreGender(btn.dataset.exploreGender);
+  });
+
   $("#explore-category-tabs")?.addEventListener("click", (e) => {
     const tab = e.target.closest("[data-explore-cat]");
     if (!tab) return;
