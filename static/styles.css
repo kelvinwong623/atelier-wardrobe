@@ -55,7 +55,7 @@ html, body {
   font-family: var(--font-sans);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
@@ -340,6 +340,7 @@ button, input, select, textarea {
 .app-shell {
   min-height: 100vh;
   display: flex;
+  padding-left: 248px;
 }
 
 /* Desktop Sidebar */
@@ -351,9 +352,12 @@ button, input, select, textarea {
   display: flex;
   flex-direction: column;
   padding: 22px 14px;
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
   height: 100vh;
+  overflow-y: auto;
+  z-index: 30;
 }
 .sidebar-top {
   padding: 0 8px 20px;
@@ -1258,6 +1262,7 @@ button, input, select, textarea {
   .sidebar { display: none; }
   .app-shell {
     flex-direction: column;
+    padding-left: 0;
   }
   .mobile-header {
     display: flex;
