@@ -1744,6 +1744,104 @@ async function generateOutfits() {
   }
 }
 
+async function generateSurpriseOutfit() {
+  if (!state.wardrobe.length) {
+    toast("Add a few pieces to your wardrobe first!", true);
+    return;
+  }
+  const btn = $("#surprise-me-btn");
+  btn.disabled = true;
+  btn.textContent = "Surprising...";
+  try {
+    const trendPool = state.trends.length
+      ? state.trends
+      : [
+          { key: "balanced", label: "Current Mix (2026 Editorial)" },
+          { key: "quiet-luxury", label: "Quiet Luxury & Tailoring" },
+          { key: "90s-relaxed", label: "90s Relaxed Heritage" },
+          { key: "espresso-burgundy", label: "Espresso, Burgundy & Cream" },
+          { key: "utility-earth", label: "Utility & Gorpcore Edge" },
+          { key: "smart-athleisure", label: "Smart Athleisure" },
+          { key: "preppy-layered", label: "Preppy Layered" },
+        ];
+    const randTrend = trendPool[Math.floor(Math.random() * trendPool.length)];
+    const occasions = [
+      "Casual Coffee / Weekend",
+      "Dinner / Date Night",
+      "Gallery Visit / Creative Day",
+      "City Walk & Errands",
+      "Smart Casual Workday",
+      "Weekend Brunch",
+    ];
+    const randOcc = occasions[Math.floor(Math.random() * occasions.length)];
+    const temps = [54, 62, 68, 75];
+    const randTempF = temps[Math.floor(Math.random() * temps.length)];
+    const conds = ["sunny", "cloudy", "windy"];
+    const randCond = conds[Math.floor(Math.random() * conds.length)];
+
+    const shuffledWardrobe = state.wardrobe.map(({ image_data, ...meta }) => meta);
+    for (let i = shuffledWardrobe.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffledWardrobe[i], shuffledWardrobe[j]] = [shuffledWardrobe[j], shuffledWardrobe[i]];
+    }
+
+    const anchorPool = shuffledWardrobe.filter((it) =>
+      ["tops", "outerwear", "dresses", "bottoms"].includes(it.category)
+    );
+    const randAnchor = anchorPool.length
+      ? anchorPool[Math.floor(Math.random() * anchorPool.length)].id
+      : null;
+
+    const data = await api("/api/recommend", {
+      method: "POST",
+      body: JSON.stringify({
+        wardrobe: shuffledWardrobe,
+        occasion: randOcc,
+        temp_f: randTempF,
+        condition: randCond,
+        trend: randTrend.key,
+        anchor_item_id: randAnchor,
+        limit: 3,
+        gemini_api_key: state.settings.gemini_api_key || "",
+      }),
+    });
+
+    const byId = new Map(state.wardrobe.map((i) => [i.id, i]));
+    const mapped = (data.outfits || []).map((o) => ({
+      ...o,
+      items: o.items.map((it) => byId.get(it.id) || it),
+      swap_options: Object.fromEntries(
+        Object.entries(o.swap_options || {}).map(([cat, alts]) => [
+          cat,
+          alts.map((a) => byId.get(a.id) || a),
+        ])
+      ),
+    }));
+
+    if (mapped.length > 1) {
+      const pickIdx = Math.floor(Math.random() * mapped.length);
+      const picked = mapped[pickIdx];
+      state.recommendations = [picked, ...mapped.filter((_, i) => i !== pickIdx)];
+    } else {
+      state.recommendations = mapped;
+    }
+
+    const banner = $("#stylist-inspiration-banner");
+    const bannerText = $("#stylist-inspiration-text");
+    if (banner && bannerText) {
+      bannerText.innerHTML = `<strong>Surprise Me:</strong> Randomly styled in <em>${esc(randTrend.label)}</em> for <em>${esc(randOcc)}</em> (inputs above ignored).`;
+      banner.classList.remove("hidden");
+    }
+
+    renderStylistResults();
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Surprise Me";
+  }
+}
+
 function renderStylistResults() {
   const root = $("#stylist-results");
   const outfits = state.recommendations;
@@ -1865,6 +1963,7 @@ const EXPLORE_CURATED_EXAMPLES = [
   {
     id: "exp-quiet-luxury",
     title: "Tonal Cashmere & Wool Tailoring",
+    imageUrl: "/explore/quiet-luxury.jpg",
     category: "minimal",
     trendKey: "quiet-luxury",
     trendLabel: "Quiet Luxury & Tailoring",
@@ -1890,6 +1989,7 @@ const EXPLORE_CURATED_EXAMPLES = [
   {
     id: "exp-espresso-burgundy",
     title: "Espresso, Oxblood & Butter Cream",
+    imageUrl: "/explore/espresso-burgundy.jpg",
     category: "editorial",
     trendKey: "espresso-burgundy",
     trendLabel: "Espresso, Burgundy & Cream",
@@ -1915,6 +2015,7 @@ const EXPLORE_CURATED_EXAMPLES = [
   {
     id: "exp-90s-heritage",
     title: "90s Boxy Tee & Vintage Denim",
+    imageUrl: "/explore/90s-heritage.jpg",
     category: "casual",
     trendKey: "90s-relaxed",
     trendLabel: "90s Relaxed Heritage",
@@ -1940,6 +2041,7 @@ const EXPLORE_CURATED_EXAMPLES = [
   {
     id: "exp-utility-earth",
     title: "Olive Field Jacket & Earth Layers",
+    imageUrl: "/explore/utility-earth.jpg",
     category: "utility",
     trendKey: "utility-earth",
     trendLabel: "Utility & Gorpcore Edge",
@@ -1965,6 +2067,7 @@ const EXPLORE_CURATED_EXAMPLES = [
   {
     id: "exp-preppy-layered",
     title: "Modern Ivy Oxford & Knit",
+    imageUrl: "/explore/preppy-layered.jpg",
     category: "casual",
     trendKey: "preppy-layered",
     trendLabel: "Preppy Layered",
@@ -1990,6 +2093,7 @@ const EXPLORE_CURATED_EXAMPLES = [
   {
     id: "exp-smart-athleisure",
     title: "Structured Coat & Sleek Knitwear",
+    imageUrl: "/explore/smart-athleisure.jpg",
     category: "utility",
     trendKey: "smart-athleisure",
     trendLabel: "Smart Athleisure",
@@ -2015,6 +2119,7 @@ const EXPLORE_CURATED_EXAMPLES = [
   {
     id: "exp-editorial-balanced",
     title: "2026 Editorial Olive & Ivory Mix",
+    imageUrl: "/explore/editorial-balanced.jpg",
     category: "editorial",
     trendKey: "balanced",
     trendLabel: "Current Mix (2026 Editorial)",
@@ -2040,6 +2145,7 @@ const EXPLORE_CURATED_EXAMPLES = [
   {
     id: "exp-monochrome-minimal",
     title: "Architectural Charcoal Monochrome",
+    imageUrl: "/explore/monochrome-minimal.jpg",
     category: "minimal",
     trendKey: "quiet-luxury",
     trendLabel: "Quiet Luxury & Tailoring",
@@ -2100,21 +2206,9 @@ function renderExploreGrid() {
     .map(
       (ex) => `
       <article class="explore-card" data-explore-id="${esc(ex.id)}">
-        <div class="explore-moodboard">
-          <span class="explore-ai-badge">AI Example</span>
-          <div class="explore-pieces-row">
-            ${ex.pieces
-              .map(
-                (p) => `
-              <div class="explore-piece-tile">
-                <div class="explore-piece-icon">${exploreGarmentSvg(p.type, p.hex)}</div>
-                <span class="explore-piece-label">${esc(p.name)}</span>
-                <span class="explore-piece-color">${esc(p.colorName)}</span>
-              </div>
-            `
-              )
-              .join("")}
-          </div>
+        <div class="explore-lookbook-wrap">
+          <img class="explore-lookbook-img" src="${esc(ex.imageUrl)}" alt="${esc(ex.title)} AI lookbook outfit" loading="lazy" />
+          <span class="explore-ai-badge">AI Lookbook</span>
         </div>
 
         <div class="explore-body">
@@ -2125,6 +2219,14 @@ function renderExploreGrid() {
               <span class="explore-ctx-pill">${esc(ex.occasion)}</span>
               <span class="explore-ctx-pill">${esc(ex.weatherLabel)}</span>
             </div>
+          </div>
+
+          <div class="explore-piece-tags">
+            ${ex.pieces
+              .map(
+                (p) => `<span class="explore-piece-tag"><i class="explore-swatch-dot" style="background:${esc(p.hex)};"></i>${esc(p.name)}</span>`
+              )
+              .join("")}
           </div>
 
           <div class="explore-palette-wrap">
@@ -3278,6 +3380,7 @@ function bindEvents() {
 
   $("#trend-select").addEventListener("change", updateTrendDesc);
   $("#generate-outfits-btn").addEventListener("click", generateOutfits);
+  $("#surprise-me-btn")?.addEventListener("click", generateSurpriseOutfit);
   $("#clear-inspiration-btn")?.addEventListener("click", () => {
     state.activeInspiration = null;
     $("#stylist-inspiration-banner")?.classList.add("hidden");

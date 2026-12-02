@@ -859,6 +859,9 @@ button, input, select, textarea {
 }
 .stylist-cta-wrap {
   flex-shrink: 0;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .trend-desc {
   margin: 12px 0 0;
@@ -2455,4 +2458,39 @@ button, input, select, textarea {
 .source-pill.is-kept-dup {
   background: var(--sage-soft);
   color: var(--sage);
+}
+
+
+.explore-lookbook-wrap {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  background: var(--surface-alt);
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+
+.explore-lookbook-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+.explore-piece-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.explore-piece-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 8px;
 }
