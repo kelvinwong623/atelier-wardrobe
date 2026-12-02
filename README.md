@@ -1,4 +1,4 @@
-# Atelier — Smart Wardrobe & AI Outfit Stylist
+# Tanuki — Smart Wardrobe & AI Outfit Stylist
 
 A privacy-first, responsive (Mobile + PC) web application for cataloging your wardrobe with AI photo scanning, picking outfits using color theory, weather, trends, and occasion context, and saving your favorite looks.
 
@@ -12,7 +12,7 @@ Users choose where their closet lives:
 Cloudflare Pages serves static assets (`static/`) with **unlimited free bandwidth**, **zero cold starts**, and **100,000 free Pages Function requests/day** via `functions/api/[[path]].js`.
 
 1. Sign in to [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
-2. Select **`kelvinwong623/atelier-wardrobe`**.
+2. Select **`kelvinwong623/tanuki`**.
 3. Set build configuration:
    - **Framework preset**: `None`
    - **Build command**: *(leave blank)*
