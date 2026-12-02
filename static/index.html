@@ -220,7 +220,7 @@
         </button>
         <button type="button" class="nav-btn" data-view="explore">
           <svg viewBox="0 0 24 24" class="nav-icon"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-          <span>Explore</span>
+          <span>Fashion Trends</span>
         </button>
         <button type="button" class="nav-btn" data-view="saved">
           <svg viewBox="0 0 24 24" class="nav-icon"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
@@ -447,50 +447,76 @@
         <div id="stylist-results" class="stylist-results"></div>
       </section>
 
-      <!-- 3B. EXPLORE STYLES -->
+      <!-- 3B. FASHION TRENDS -->
       <section id="view-explore" class="view hidden">
         <div class="view-header">
           <div>
-            <h2>Explore Styles</h2>
-            <p class="view-sub">AI-generated outfit examples with style, proportion, and color theory breakdowns. Click any look to generate one from your own wardrobe.</p>
+            <h2>Fashion Trends</h2>
+            <p class="view-sub">Explore 10 weekly rotating fashion trends or save your favorites to keep using after the week ends.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="explore-weekly-ai-btn" class="btn btn-secondary">
+              Refresh Weekly 10 with AI (My Key)
+            </button>
             <button type="button" id="explore-generate-btn" class="btn btn-primary">
               + Generate AI Look (My Key)
             </button>
-            <button type="button" id="explore-shuffle-btn" class="btn btn-secondary">
-              Shuffle Inspiration
-            </button>
           </div>
         </div>
 
-        <div class="explore-toolbar">
-          <div class="quick-pills" id="explore-category-tabs">
-            <button type="button" class="pill active" data-explore-cat="all">All Styles</button>
-            <button type="button" class="pill" data-explore-cat="minimal">Minimal &amp; Tailored</button>
-            <button type="button" class="pill" data-explore-cat="casual">Casual &amp; Heritage</button>
-            <button type="button" class="pill" data-explore-cat="editorial">Editorial &amp; Date</button>
-            <button type="button" class="pill" data-explore-cat="utility">Utility &amp; Sport</button>
-          </div>
-          <div class="explore-gender-wrap">
-            <span class="explore-gender-label">Models:</span>
-            <div class="quick-pills" id="explore-gender-pills" role="group" aria-label="Explore lookbook model preference">
-              <button type="button" class="pill active" data-explore-gender="female">Female</button>
-              <button type="button" class="pill" data-explore-gender="male">Male</button>
-            </div>
-            <input type="file" id="explore-model-photo-input" accept="image/*" class="hidden" />
-            <button type="button" id="explore-upload-photo-btn" class="btn btn-sm btn-secondary" title="Upload a photo of a person to use as your AI lookbook model">
-              + My Model Photo
-            </button>
-            <div id="explore-custom-model-chip" class="explore-custom-model-chip hidden">
-              <img id="explore-custom-model-thumb" src="" alt="Custom model reference" />
-              <span>My Photo</span>
-              <button type="button" id="explore-remove-photo-btn" class="chip-remove-btn" title="Remove custom model photo" aria-label="Remove custom model photo">✕</button>
+        <!-- SECTION 1: SAVED TRENDS -->
+        <div id="saved-trends-section" class="trends-section">
+          <div class="trends-section-head">
+            <div>
+              <h3>Saved Trends <span id="saved-trends-count" class="nav-badge">0</span></h3>
+              <p class="view-sub">Permanently saved in your storage so you can style from them even after the week is over.</p>
             </div>
           </div>
+          <div id="saved-trends-empty" class="info-banner">
+            No saved trends yet. Click <strong>Save Trend</strong> on any look in Weekly Fashion Trend Exploration below to keep it here.
+          </div>
+          <div id="saved-trends-grid" class="explore-grid"></div>
         </div>
 
-        <div id="explore-grid" class="explore-grid"></div>
+        <hr class="trends-divider" />
+
+        <!-- SECTION 2: WEEKLY FASHION TREND EXPLORATION -->
+        <div id="weekly-trends-section" class="trends-section">
+          <div class="trends-section-head">
+            <div>
+              <h3>Weekly Fashion Trend Exploration <span id="weekly-trends-badge" class="source-pill">This Week · 10 Looks</span></h3>
+              <p class="view-sub">Rotates weekly with 10 curated or AI-generated looks. Save any look to keep it permanently.</p>
+            </div>
+          </div>
+
+          <div class="explore-toolbar">
+            <div class="quick-pills" id="explore-category-tabs">
+              <button type="button" class="pill active" data-explore-cat="all">All Styles</button>
+              <button type="button" class="pill" data-explore-cat="minimal">Minimal &amp; Tailored</button>
+              <button type="button" class="pill" data-explore-cat="casual">Casual &amp; Heritage</button>
+              <button type="button" class="pill" data-explore-cat="editorial">Editorial &amp; Date</button>
+              <button type="button" class="pill" data-explore-cat="utility">Utility &amp; Sport</button>
+            </div>
+            <div class="explore-gender-wrap">
+              <span class="explore-gender-label">Models:</span>
+              <div class="quick-pills" id="explore-gender-pills" role="group" aria-label="Explore lookbook model preference">
+                <button type="button" class="pill active" data-explore-gender="female">Female</button>
+                <button type="button" class="pill" data-explore-gender="male">Male</button>
+              </div>
+              <input type="file" id="explore-model-photo-input" accept="image/*" class="hidden" />
+              <button type="button" id="explore-upload-photo-btn" class="btn btn-sm btn-secondary" title="Upload a photo of a person to use as your AI lookbook model">
+                + My Model Photo
+              </button>
+              <div id="explore-custom-model-chip" class="explore-custom-model-chip hidden">
+                <img id="explore-custom-model-thumb" src="" alt="Custom model reference" />
+                <span>My Photo</span>
+                <button type="button" id="explore-remove-photo-btn" class="chip-remove-btn" title="Remove custom model photo" aria-label="Remove custom model photo">✕</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="explore-grid" class="explore-grid"></div>
+        </div>
       </section>
 
       <!-- 4. SAVED LOOKS -->
@@ -581,7 +607,7 @@
                   <span>Default Starting Tab</span>
                   <select id="set-default-view">
                     <option value="wardrobe">Wardrobe</option>
-                    <option value="explore">Explore Styles</option>
+                    <option value="explore">Fashion Trends</option>
                     <option value="stylist">Outfit Stylist</option>
                     <option value="stats">Wardrobe Stats</option>
                   </select>
@@ -685,7 +711,7 @@
       </button>
       <button type="button" class="mnav-btn" data-view="explore">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-        <span>Explore</span>
+        <span>Trends</span>
       </button>
       <button type="button" class="mnav-btn" data-view="saved">
         <svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg>

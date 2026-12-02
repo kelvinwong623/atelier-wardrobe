@@ -82,6 +82,8 @@ const state = {
     default_view: "wardrobe",
     explore_model_gender: localStorage.getItem("atelier_explore_gender") || "female",
     explore_model_photo: "",
+    saved_trends: [],
+    weekly_trends: null,
   },
   wardrobe: [],
   outfits: [],
@@ -922,6 +924,8 @@ async function enterLocalStorage(overrideEmail = "") {
     default_view: (sameAccount && existing.settings?.default_view) || "wardrobe",
     explore_model_gender: (sameAccount && existing.settings?.explore_model_gender) || localStorage.getItem("atelier_explore_gender") || "female",
     explore_model_photo: (sameAccount && existing.settings?.explore_model_photo) || "",
+    saved_trends: (sameAccount && Array.isArray(existing.settings?.saved_trends) && existing.settings.saved_trends) || [],
+    weekly_trends: (sameAccount && existing.settings?.weekly_trends) || null,
     setup_completed: isExistingAccount,
   };
   state.wardrobe = sameAccount ? (existing.items || []).map(upgradeWardrobeItem) : [];
@@ -960,6 +964,8 @@ async function enterGuestMode(silentResume = false) {
     default_view: (isGuestData && existing.settings?.default_view) || "wardrobe",
     explore_model_gender: (isGuestData && existing.settings?.explore_model_gender) || localStorage.getItem("atelier_explore_gender") || "female",
     explore_model_photo: (isGuestData && existing.settings?.explore_model_photo) || "",
+    saved_trends: (isGuestData && Array.isArray(existing.settings?.saved_trends) && existing.settings.saved_trends) || [],
+    weekly_trends: (isGuestData && existing.settings?.weekly_trends) || null,
     setup_completed: true,
   };
   state.wardrobe = isGuestData ? (existing.items || []).map(upgradeWardrobeItem) : [];
@@ -1029,6 +1035,8 @@ async function enterGoogleDriveStorage(clientId) {
       default_view: driveLoaded.settings?.default_view || "wardrobe",
       explore_model_gender: driveLoaded.settings?.explore_model_gender || localStorage.getItem("atelier_explore_gender") || "female",
       explore_model_photo: driveLoaded.settings?.explore_model_photo || "",
+      saved_trends: Array.isArray(driveLoaded.settings?.saved_trends) ? driveLoaded.settings.saved_trends : [],
+      weekly_trends: driveLoaded.settings?.weekly_trends || null,
       setup_completed: true,
     };
     state.wardrobe = (driveLoaded.items || []).map(upgradeWardrobeItem);
@@ -2278,6 +2286,58 @@ const EXPLORE_CURATED_EXAMPLES = [
       colorTheory: "Tonal grayscale gradation prevents flat all-black outfits by separating matte wool, fine knit, and polished leather.",
     },
   },
+  {
+    id: "exp-coastal-linen",
+    title: "Mediterranean Linen & Sand",
+    imageUrl: "/explore/coastal-linen.jpg",
+    category: "minimal",
+    trendKey: "quiet-luxury",
+    trendLabel: "Quiet Luxury & Tailoring",
+    occasion: "Warm Brunch / Resort Walk",
+    weatherLabel: "Sunny & Warm (76°F)",
+    pieces: [
+      { slot: "Outer", type: "coat", name: "Sand Linen Overshirt", colorName: "Sand", hex: "#D6C5B3" },
+      { slot: "Top", type: "top", name: "Ivory Cotton Tee", colorName: "Ivory", hex: "#F5F0E6" },
+      { slot: "Bottom", type: "bottom", name: "Ecru Wide-Leg Linen", colorName: "Cream", hex: "#EFECE6" },
+      { slot: "Shoes", type: "shoes", name: "Cognac Leather Sandals", colorName: "Cognac", hex: "#9A5B32" },
+    ],
+    palette: [
+      { name: "Ecru / Ivory", hex: "#F5F0E6", pct: 60 },
+      { name: "Sand", hex: "#D6C5B3", pct: 30 },
+      { name: "Cognac", hex: "#9A5B32", pct: 10 },
+    ],
+    explanation: {
+      aesthetic: "Breezy coastal tailoring using breathable natural linen and relaxed, sunlit silhouettes.",
+      proportion: "Open overshirt over a tucked tee elongates wide-leg linen trousers without feeling heavy.",
+      colorTheory: "Warm tonal creams and sand keep the look cool and bright, anchored by rich Cognac leather.",
+    },
+  },
+  {
+    id: "exp-street-varsity",
+    title: "Forest Varsity & Tailored Street",
+    imageUrl: "/explore/street-varsity.jpg",
+    category: "casual",
+    trendKey: "90s-relaxed",
+    trendLabel: "90s Relaxed Heritage",
+    occasion: "Casual Coffee / Weekend",
+    weatherLabel: "Crisp Daylight (59°F)",
+    pieces: [
+      { slot: "Outer", type: "coat", name: "Forest Varsity Bomber", colorName: "Forest Green", hex: "#1B4332" },
+      { slot: "Top", type: "top", name: "Heather Grey Sweatshirt", colorName: "Heather Grey", hex: "#9CA3AF" },
+      { slot: "Bottom", type: "bottom", name: "Charcoal Pleated Trousers", colorName: "Charcoal", hex: "#3F3F46" },
+      { slot: "Shoes", type: "shoes", name: "Retro White Sneakers", colorName: "Crisp White", hex: "#FAFAFA" },
+    ],
+    palette: [
+      { name: "Charcoal", hex: "#3F3F46", pct: 60 },
+      { name: "Forest Green", hex: "#1B4332", pct: 30 },
+      { name: "Crisp White", hex: "#FAFAFA", pct: 10 },
+    ],
+    explanation: {
+      aesthetic: "Elevated varsity streetwear—blending sporty heritage outerwear with tailored pleated bottoms.",
+      proportion: "Boxy bomber jacket hits at the hip to frame relaxed, full-length pleated trousers.",
+      colorTheory: "Deep Forest Green pops against cool Charcoal and Heather Grey, echoed by crisp white sneakers.",
+    },
+  },
 ];
 
 function exploreGarmentSvg(type, hex) {
@@ -2299,12 +2359,131 @@ function exploreGarmentSvg(type, hex) {
   return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M16 9c2 3 5 4 8 4s6-1 8-4l8 5-4 9-4-2v19H16V21l-4 2-4-9z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 }
 
+function getCurrentWeekInfo() {
+  const now = new Date();
+  const d = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNum = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+  const weekKey = `${d.getUTCFullYear()}-W${String(weekNum).padStart(2, "0")}`;
+  return { weekKey, weekNum, label: `Week ${weekNum}, ${d.getUTCFullYear()}` };
+}
+
+function getWeeklyTrendsPool() {
+  const { weekKey, weekNum } = getCurrentWeekInfo();
+  const cached = state.settings.weekly_trends;
+  if (cached && cached.week_key === weekKey && Array.isArray(cached.looks) && cached.looks.length) {
+    return cached.looks;
+  }
+  const base = [...EXPLORE_CURATED_EXAMPLES];
+  const shift = weekNum % base.length;
+  return [...base.slice(shift), ...base.slice(0, shift)];
+}
+
+function isTrendSaved(trendId) {
+  return Array.isArray(state.settings.saved_trends) && state.settings.saved_trends.some((t) => t.id === trendId);
+}
+
+function renderExploreCardHtml(ex, { isSavedSection = false } = {}) {
+  const gender = state.settings.explore_model_gender === "male" ? "male" : "female";
+  const isCustomDataImg = String(ex.imageUrl || "").startsWith("data:");
+  const slug = String(ex.imageUrl || "").replace(/^\/explore\//, "").replace(/\.jpg$/, "");
+  const imgSrc = isCustomDataImg ? ex.imageUrl : `/explore/${gender}/${slug}.jpg`;
+  const saved = isTrendSaved(ex.id);
+  const pieces = Array.isArray(ex.pieces) ? ex.pieces : [];
+  const palette = Array.isArray(ex.palette) ? ex.palette : [];
+  const explanation = ex.explanation || {};
+
+  return `
+    <article class="explore-card" data-explore-id="${esc(ex.id)}">
+      <div class="explore-lookbook-wrap">
+        <img class="explore-lookbook-img" src="${esc(imgSrc)}" alt="${esc(ex.title)} (${gender} lookbook)" loading="lazy" />
+        <span class="explore-ai-badge">${ex.imageGeneratedByUserKey ? "My Gemini AI" : "AI Lookbook"}</span>
+      </div>
+
+      <div class="explore-body">
+        <div class="explore-title-row">
+          <h3>${esc(ex.title)}</h3>
+          <div class="explore-meta-pills">
+            <span class="explore-style-pill">${esc(ex.trendLabel || "Editorial")}</span>
+            <span class="explore-ctx-pill">${esc(ex.occasion || "Everyday")}</span>
+            <span class="explore-ctx-pill">${esc(ex.weatherLabel || "Mild")}</span>
+          </div>
+        </div>
+
+        <div class="explore-piece-tags">
+          ${pieces
+            .map(
+              (p) => `<span class="explore-piece-tag"><i class="explore-swatch-dot" style="background:${esc(p.hex || "#9CA3AF")};"></i>${esc(p.name)}</span>`
+            )
+            .join("")}
+        </div>
+
+        <div class="explore-palette-wrap">
+          <div class="explore-palette-bar" aria-label="60-30-10 color palette">
+            ${palette
+              .map((c) => `<div style="width:${c.pct}%;background:${esc(c.hex)};"></div>`)
+              .join("")}
+          </div>
+          <div class="explore-palette-legend">
+            ${palette
+              .map(
+                (c) => `
+              <span><i class="explore-swatch-dot" style="background:${esc(c.hex)};"></i>${c.pct}% ${esc(c.name)}</span>
+            `
+              )
+              .join("")}
+          </div>
+        </div>
+
+        <div class="explore-explanation">
+          <p><strong>Style:</strong> ${esc(explanation.aesthetic || "")}</p>
+          <p><strong>Proportion:</strong> ${esc(explanation.proportion || "")}</p>
+          <p><strong>Color Theory:</strong> ${esc(explanation.colorTheory || "")}</p>
+        </div>
+
+        <div class="explore-footer explore-footer-actions">
+          <button type="button" class="btn btn-primary" data-create-from-explore="${esc(ex.id)}">
+            Create Outfit in This Style
+          </button>
+          ${
+            isSavedSection
+              ? `<button type="button" class="btn btn-danger btn-sm" data-remove-saved-trend="${esc(ex.id)}">Remove</button>`
+              : `<button type="button" class="btn btn-secondary btn-sm" data-toggle-save-trend="${esc(ex.id)}">${saved ? "Saved ✓" : "Save Trend"}</button>`
+          }
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function renderSavedTrendsGrid() {
+  const grid = $("#saved-trends-grid");
+  const empty = $("#saved-trends-empty");
+  const countBadge = $("#saved-trends-count");
+  const saved = Array.isArray(state.settings.saved_trends) ? state.settings.saved_trends : [];
+  if (countBadge) countBadge.textContent = saved.length;
+  if (!grid || !empty) return;
+  if (!saved.length) {
+    grid.innerHTML = "";
+    empty.classList.remove("hidden");
+    return;
+  }
+  empty.classList.add("hidden");
+  grid.innerHTML = saved.map((ex) => renderExploreCardHtml(ex, { isSavedSection: true })).join("");
+}
+
 function renderExploreGrid() {
+  renderSavedTrendsGrid();
   const grid = $("#explore-grid");
   if (!grid) return;
 
-  if (!state.exploreExamples.length) {
-    state.exploreExamples = [...EXPLORE_CURATED_EXAMPLES];
+  state.exploreExamples = getWeeklyTrendsPool();
+  const { label } = getCurrentWeekInfo();
+  const badge = $("#weekly-trends-badge");
+  if (badge) {
+    badge.textContent = `${label} · ${state.exploreExamples.length} Looks`;
   }
 
   const list =
@@ -2312,78 +2491,13 @@ function renderExploreGrid() {
       ? state.exploreExamples
       : state.exploreExamples.filter((ex) => ex.category === state.exploreCategory);
 
-  const gender = state.settings.explore_model_gender === "male" ? "male" : "female";
-  grid.innerHTML = list
-    .map(
-      (ex) => {
-        const isCustomDataImg = String(ex.imageUrl || "").startsWith("data:");
-        const slug = ex.imageUrl.replace(/^\/explore\//, "").replace(/\.jpg$/, "");
-        const imgSrc = isCustomDataImg ? ex.imageUrl : `/explore/${gender}/${slug}.jpg`;
-        return `
-      <article class="explore-card" data-explore-id="${esc(ex.id)}">
-        <div class="explore-lookbook-wrap">
-          <img class="explore-lookbook-img" src="${esc(imgSrc)}" alt="${esc(ex.title)} (${gender} lookbook)" loading="lazy" />
-          <span class="explore-ai-badge">${ex.imageGeneratedByUserKey ? "My Gemini AI" : "AI Lookbook"}</span>
-        </div>
-
-        <div class="explore-body">
-          <div class="explore-title-row">
-            <h3>${esc(ex.title)}</h3>
-            <div class="explore-meta-pills">
-              <span class="explore-style-pill">${esc(ex.trendLabel)}</span>
-              <span class="explore-ctx-pill">${esc(ex.occasion)}</span>
-              <span class="explore-ctx-pill">${esc(ex.weatherLabel)}</span>
-            </div>
-          </div>
-
-          <div class="explore-piece-tags">
-            ${ex.pieces
-              .map(
-                (p) => `<span class="explore-piece-tag"><i class="explore-swatch-dot" style="background:${esc(p.hex)};"></i>${esc(p.name)}</span>`
-              )
-              .join("")}
-          </div>
-
-          <div class="explore-palette-wrap">
-            <div class="explore-palette-bar" aria-label="60-30-10 color palette">
-              ${ex.palette
-                .map((c) => `<div style="width:${c.pct}%;background:${esc(c.hex)};"></div>`)
-                .join("")}
-            </div>
-            <div class="explore-palette-legend">
-              ${ex.palette
-                .map(
-                  (c) => `
-                <span><i class="explore-swatch-dot" style="background:${esc(c.hex)};"></i>${c.pct}% ${esc(c.name)}</span>
-              `
-                )
-                .join("")}
-            </div>
-          </div>
-
-          <div class="explore-explanation">
-            <p><strong>Style:</strong> ${esc(ex.explanation.aesthetic)}</p>
-            <p><strong>Proportion:</strong> ${esc(ex.explanation.proportion)}</p>
-            <p><strong>Color Theory:</strong> ${esc(ex.explanation.colorTheory)}</p>
-          </div>
-
-          <div class="explore-footer">
-            <button type="button" class="btn btn-primary" data-create-from-explore="${esc(ex.id)}">
-              Create Outfit in This Style
-            </button>
-          </div>
-        </div>
-      </article>
-    `;
-      }
-    )
-    .join("");
+  grid.innerHTML = list.map((ex) => renderExploreCardHtml(ex, { isSavedSection: false })).join("");
 }
 
 function applyExploreStyleToStylist(exampleId) {
-  const ex = (state.exploreExamples.length ? state.exploreExamples : EXPLORE_CURATED_EXAMPLES).find(
-    (item) => item.id === exampleId
-  );
+  const saved = Array.isArray(state.settings.saved_trends) ? state.settings.saved_trends : [];
+  const weekly = state.exploreExamples.length ? state.exploreExamples : getWeeklyTrendsPool();
+  const ex = [...saved, ...weekly, ...EXPLORE_CURATED_EXAMPLES].find((item) => item.id === exampleId);
   if (!ex) return;
 
   state.activeInspiration = ex;
@@ -3580,6 +3694,41 @@ function bindEvents() {
     renderExploreGrid();
   });
 
+  $("#explore-weekly-ai-btn")?.addEventListener("click", async () => {
+    const userKey = String(state.settings.gemini_api_key || "").trim();
+    if (!userKey) {
+      toast("Add your own free Gemini API key in Settings to generate 10 new weekly AI trends.", true);
+      switchView("account");
+      $("#set-gemini-key")?.focus();
+      return;
+    }
+    const btn = $("#explore-weekly-ai-btn");
+    btn.disabled = true;
+    btn.textContent = "Generating 10 Weekly Trends...";
+    try {
+      const data = await api("/api/explore-weekly", {
+        method: "POST",
+        body: JSON.stringify({
+          gender: state.settings.explore_model_gender || "female",
+          model_photo_data: state.settings.explore_model_photo || "",
+          gemini_api_key: userKey,
+        }),
+      });
+      if (Array.isArray(data.looks) && data.looks.length) {
+        const { weekKey } = getCurrentWeekInfo();
+        state.settings.weekly_trends = { week_key: weekKey, looks: data.looks };
+        await persistSettingsOnly();
+        renderExploreGrid();
+        toast(`Generated ${data.looks.length} new AI fashion trends for ${weekKey}!`);
+      }
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Refresh Weekly 10 with AI (My Key)";
+    }
+  });
+
   $("#explore-generate-btn")?.addEventListener("click", async () => {
     const userKey = String(state.settings.gemini_api_key || "").trim();
     if (!userKey) {
@@ -3602,10 +3751,11 @@ function bindEvents() {
         }),
       });
       if (data.look) {
-        if (!state.exploreExamples.length) {
-          state.exploreExamples = [...EXPLORE_CURATED_EXAMPLES];
-        }
-        state.exploreExamples.unshift(data.look);
+        const { weekKey } = getCurrentWeekInfo();
+        const currentPool = getWeeklyTrendsPool();
+        const updated = [data.look, ...currentPool].slice(0, 10);
+        state.settings.weekly_trends = { week_key: weekKey, looks: updated };
+        await persistSettingsOnly();
         renderExploreGrid();
         toast(
           data.look.imageGeneratedByUserKey
@@ -3621,27 +3771,47 @@ function bindEvents() {
     }
   });
 
-  $("#explore-shuffle-btn")?.addEventListener("click", () => {
-    if (!state.exploreExamples.length) {
-      state.exploreExamples = [...EXPLORE_CURATED_EXAMPLES];
+  const handleTrendsGridClick = async (e) => {
+    const createBtn = e.target.closest("[data-create-from-explore]");
+    if (createBtn) {
+      applyExploreStyleToStylist(createBtn.dataset.createFromExplore);
+      return;
     }
-    for (let i = state.exploreExamples.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [state.exploreExamples[i], state.exploreExamples[j]] = [
-        state.exploreExamples[j],
-        state.exploreExamples[i],
-      ];
+    const saveBtn = e.target.closest("[data-toggle-save-trend]");
+    if (saveBtn) {
+      const id = saveBtn.dataset.toggleSaveTrend;
+      const saved = Array.isArray(state.settings.saved_trends) ? [...state.settings.saved_trends] : [];
+      const existingIdx = saved.findIndex((t) => t.id === id);
+      if (existingIdx >= 0) {
+        saved.splice(existingIdx, 1);
+        state.settings.saved_trends = saved;
+        await persistSettingsOnly();
+        renderExploreGrid();
+        toast("Removed from Saved Trends.");
+      } else {
+        const found = getWeeklyTrendsPool().find((t) => t.id === id);
+        if (found) {
+          saved.unshift({ ...found, saved_at: new Date().toISOString() });
+          state.settings.saved_trends = saved;
+          await persistSettingsOnly();
+          renderExploreGrid();
+          toast(`Saved "${found.title}" to Saved Trends!`);
+        }
+      }
+      return;
     }
-    renderExploreGrid();
-    toast("Shuffled AI style inspiration!");
-  });
+    const rmBtn = e.target.closest("[data-remove-saved-trend]");
+    if (rmBtn) {
+      const id = rmBtn.dataset.removeSavedTrend;
+      state.settings.saved_trends = (state.settings.saved_trends || []).filter((t) => t.id !== id);
+      await persistSettingsOnly();
+      renderExploreGrid();
+      toast("Removed from Saved Trends.");
+    }
+  };
 
-  $("#explore-grid")?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-create-from-explore]");
-    if (btn) {
-      applyExploreStyleToStylist(btn.dataset.createFromExplore);
-    }
-  });
+  $("#explore-grid")?.addEventListener("click", handleTrendsGridClick);
+  $("#saved-trends-grid")?.addEventListener("click", handleTrendsGridClick);
 
   $("#stylist-results").addEventListener("click", (e) => {
     const swapBtn = e.target.closest("[data-swap-outfit]");

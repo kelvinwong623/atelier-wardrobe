@@ -1015,3 +1015,79 @@ def generate_explore_look(
         "imageUrl": generated_image or f"/explore/{clean_gender}/{fallback_slug}.jpg",
         "imageGeneratedByUserKey": bool(generated_image),
     }
+
+
+def generate_weekly_explore_looks(
+    gender: str = "female",
+    model_photo_data: str = "",
+    gemini_api_key: str = "",
+) -> List[Dict[str, Any]]:
+    """Generate 10 weekly fashion trend looks using strictly the user's own Gemini API key."""
+    api_key = (gemini_api_key or "").strip()
+    if not api_key:
+        raise ValueError("Add your own free Gemini API key in Settings to generate 10 new weekly AI trends.")
+
+    clean_gender = "male" if gender == "male" else "female"
+    trend_keys = list(TREND_PROFILES.keys())
+    prompt = (
+        f"You are an editorial fashion director curating 10 fresh, distinct weekly fashion trend looks for a {clean_gender} model.\n"
+        f"Distribute across categories (minimal, casual, editorial, utility) and use trendKey values from: {', '.join(trend_keys)}.\n"
+        'Return ONLY valid JSON: {"looks": [ ...10 objects, each with title, category, trendKey, occasion, weatherLabel, '
+        "pieces (4 items with slot, type, name, colorName, hex), palette (3 items with name, hex, pct summing to 100), "
+        "explanation (object with aesthetic, proportion, colorTheory) ]}"
+    )
+    res = _call_gemini(api_key, prompt, timeout=25)
+    raw_looks = res.get("looks")[:10] if res and isinstance(res.get("looks"), list) else []
+    if not raw_looks:
+        raise ValueError("Could not generate weekly trends. Please verify your Gemini API key in Settings.")
+
+    import time
+
+    looks: List[Dict[str, Any]] = []
+    for i, c in enumerate(raw_looks):
+        if not isinstance(c, dict):
+            continue
+        trend_key = c.get("trendKey") if c.get("trendKey") in TREND_PROFILES else "balanced"
+        fallback_slug = (
+            "editorial-balanced"
+            if trend_key == "balanced"
+            else ("90s-heritage" if trend_key == "90s-relaxed" else trend_key)
+        )
+        pieces = c.get("pieces")[:4] if isinstance(c.get("pieces"), list) else []
+        pieces_desc = ", ".join(f"{p.get('colorName', '')} {p.get('name', '')}".strip() for p in pieces if isinstance(p, dict))
+        generated_image = None
+        if i < 4:
+            has_ref = bool((model_photo_data or "").strip())
+            img_prompt = (
+                f"Using the person in the provided reference photo as the model (preserving their face, likeness, hair, and build), "
+                f"generate a full-body editorial fashion lookbook photograph of this exact person wearing: {pieces_desc}. "
+                "Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks."
+                if has_ref
+                else (
+                    f"Full-body editorial fashion lookbook photograph of a stylish {clean_gender} model wearing: {pieces_desc}. "
+                    "Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks."
+                )
+            )
+            generated_image = _call_gemini_image(api_key, img_prompt, model_photo_data)
+
+        looks.append(
+            {
+                "id": f"exp-wk-{int(time.time() * 1000)}-{i}",
+                "title": str(c.get("title") or f"Weekly Trend #{i + 1}"),
+                "category": c.get("category") if c.get("category") in ("minimal", "casual", "editorial", "utility") else "editorial",
+                "trendKey": trend_key,
+                "trendLabel": TREND_PROFILES[trend_key]["label"],
+                "occasion": str(c.get("occasion") or "Everyday Editorial"),
+                "weatherLabel": str(c.get("weatherLabel") or "Mild (64°F)"),
+                "pieces": pieces,
+                "palette": (c.get("palette") or [])[:3],
+                "explanation": c.get("explanation") or {
+                    "aesthetic": TREND_PROFILES[trend_key]["description"],
+                    "proportion": TREND_PROFILES[trend_key]["tip"],
+                    "colorTheory": "Balanced 60-30-10 neutral and accent harmony.",
+                },
+                "imageUrl": generated_image or f"/explore/{clean_gender}/{fallback_slug}.jpg",
+                "imageGeneratedByUserKey": bool(generated_image),
+            }
+        )
+    return looks

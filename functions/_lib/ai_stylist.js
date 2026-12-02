@@ -842,3 +842,64 @@ export async function generateExploreLook({
     imageGeneratedByUserKey: Boolean(generatedImage),
   };
 }
+
+export async function generateWeeklyExploreLooks({
+  gender = "female",
+  modelPhotoData = "",
+  geminiApiKey = "",
+}) {
+  const apiKey = String(geminiApiKey || "").trim();
+  if (!apiKey) {
+    throw new Error("Add your own free Gemini API key in Settings to generate 10 new weekly AI trends.");
+  }
+
+  const cleanGender = gender === "male" ? "male" : "female";
+  const trendKeys = Object.keys(TREND_PROFILES);
+  const prompt =
+    `You are an editorial fashion director curating 10 fresh, distinct weekly fashion trend looks for a ${cleanGender} model.\n` +
+    `Distribute across categories (minimal, casual, editorial, utility) and use trendKey values from: ${trendKeys.join(", ")}.\n` +
+    'Return ONLY valid JSON: {"looks": [ ...10 objects, each with title, category, trendKey, occasion, weatherLabel, pieces (4 items with slot, type, name, colorName, hex), palette (3 items with name, hex, pct summing to 100), explanation ({aesthetic, proportion, colorTheory}) ]}';
+
+  const res = await callGemini(apiKey, prompt);
+  const rawLooks = Array.isArray(res?.looks) ? res.looks.slice(0, 10) : [];
+  if (!rawLooks.length) {
+    throw new Error("Could not generate weekly trends. Please verify your Gemini API key in Settings.");
+  }
+
+  const looks = [];
+  for (let i = 0; i < rawLooks.length; i++) {
+    const c = rawLooks[i] || {};
+    const trendKey = TREND_PROFILES[c.trendKey] ? c.trendKey : "balanced";
+    const fallbackSlug =
+      trendKey === "balanced" ? "editorial-balanced" : trendKey === "90s-relaxed" ? "90s-heritage" : trendKey;
+    const pieces = Array.isArray(c.pieces) ? c.pieces.slice(0, 4) : [];
+    const piecesDesc = pieces.map((p) => `${p.colorName || ""} ${p.name || ""}`.trim()).filter(Boolean).join(", ");
+    let generatedImage = null;
+    if (i < 4) {
+      const hasRef = Boolean(String(modelPhotoData || "").trim());
+      const imgPrompt = hasRef
+        ? `Using the person in the provided reference photo as the model (preserving their face, likeness, hair, and build), generate a full-body editorial fashion lookbook photograph of this exact person wearing: ${piecesDesc}. Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks.`
+        : `Full-body editorial fashion lookbook photograph of a stylish ${cleanGender} model wearing: ${piecesDesc}. Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks.`;
+      generatedImage = await callGeminiImage(apiKey, imgPrompt, modelPhotoData);
+    }
+    looks.push({
+      id: `exp-wk-${Date.now()}-${i}`,
+      title: String(c.title || `Weekly Trend #${i + 1}`),
+      category: ["minimal", "casual", "editorial", "utility"].includes(c.category) ? c.category : "editorial",
+      trendKey,
+      trendLabel: TREND_PROFILES[trendKey].label,
+      occasion: String(c.occasion || "Everyday Editorial"),
+      weatherLabel: String(c.weatherLabel || "Mild (64°F)"),
+      pieces,
+      palette: Array.isArray(c.palette) ? c.palette.slice(0, 3) : [],
+      explanation: c.explanation || {
+        aesthetic: TREND_PROFILES[trendKey].description,
+        proportion: TREND_PROFILES[trendKey].tip,
+        colorTheory: "Balanced 60-30-10 neutral and accent harmony.",
+      },
+      imageUrl: generatedImage || `/explore/${cleanGender}/${fallbackSlug}.jpg`,
+      imageGeneratedByUserKey: Boolean(generatedImage),
+    });
+  }
+  return looks;
+}

@@ -17,7 +17,14 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from app.access import evaluate_access, verify_site_password
-from app.ai_stylist import DEFAULT_SUBCATEGORIES, TREND_PROFILES, analyze_garment, generate_explore_look, recommend_outfits
+from app.ai_stylist import (
+    DEFAULT_SUBCATEGORIES,
+    TREND_PROFILES,
+    analyze_garment,
+    generate_explore_look,
+    generate_weekly_explore_looks,
+    recommend_outfits,
+)
 from app.color_utils import FASHION_COLORS
 from app.starter_wardrobe import build_starter_bundle
 from app.weather import fetch_weather_for_city, fetch_weather_for_coords, search_cities
@@ -268,6 +275,23 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                         gemini_api_key=str(body.get("gemini_api_key", "")),
                     )
                     self._send_json(200, {"look": look})
+                except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
+                return
+
+            if path == "/api/explore-weekly":
+                user_email = self.headers.get("X-Atelier-User-Email") or body.get("user_email") or ""
+                access = evaluate_access(str(user_email))
+                if not access["allowed"]:
+                    self._send_json(403, access)
+                    return
+                try:
+                    looks = generate_weekly_explore_looks(
+                        gender=str(body.get("gender", "female")),
+                        model_photo_data=str(body.get("model_photo_data", "")),
+                        gemini_api_key=str(body.get("gemini_api_key", "")),
+                    )
+                    self._send_json(200, {"looks": looks})
                 except ValueError as exc:
                     self._send_json(400, {"error": str(exc)})
                 return

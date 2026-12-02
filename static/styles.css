@@ -2625,3 +2625,45 @@ button, input, select, textarea {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+
+/* ---------- FASHION TRENDS SPLIT SECTIONS ---------- */
+
+.trends-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.trends-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.trends-section-head h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trends-divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 26px 0;
+}
+
+.explore-footer-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.explore-footer-actions .btn-primary {
+  flex: 1;
+}

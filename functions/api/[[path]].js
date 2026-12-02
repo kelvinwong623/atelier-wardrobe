@@ -5,6 +5,7 @@ import {
   analyzeGarment,
   DEFAULT_SUBCATEGORIES,
   generateExploreLook,
+  generateWeeklyExploreLooks,
   recommendOutfits,
   TREND_PROFILES,
 } from "../_lib/ai_stylist.js";
@@ -114,7 +115,7 @@ export async function onRequest(context) {
         return jsonResponse(access.allowed ? 200 : 403, access);
       }
 
-      if (path === "/api/analyze" || path === "/api/recommend" || path === "/api/explore-generate") {
+      if (path === "/api/analyze" || path === "/api/recommend" || path === "/api/explore-generate" || path === "/api/explore-weekly") {
         const userEmail = String(
           request.headers.get("X-Atelier-User-Email") || body.user_email || ""
         );
@@ -188,6 +189,19 @@ export async function onRequest(context) {
           return jsonResponse(200, { look });
         } catch (err) {
           return jsonResponse(400, { error: err.message || "Explore generation failed." });
+        }
+      }
+
+      if (path === "/api/explore-weekly") {
+        try {
+          const looks = await generateWeeklyExploreLooks({
+            gender: String(body.gender || "female"),
+            modelPhotoData: String(body.model_photo_data || ""),
+            geminiApiKey: String(body.gemini_api_key || ""),
+          });
+          return jsonResponse(200, { looks });
+        } catch (err) {
+          return jsonResponse(400, { error: err.message || "Weekly trends generation failed." });
         }
       }
 
