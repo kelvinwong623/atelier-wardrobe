@@ -4,7 +4,7 @@ export const DEFAULT_SITE_PASSWORD = "kelvinwong";
 export const GUEST_EMAIL = "guest@local.browser";
 
 export function verifySitePassword(password, env = {}) {
-  const expected = String(env.ATELIER_SITE_PASSWORD || DEFAULT_SITE_PASSWORD);
+  const expected = String(env.SITE_PASSWORD || env.ATELIER_SITE_PASSWORD || DEFAULT_SITE_PASSWORD);
   return String(password || "") === expected;
 }
 
@@ -61,8 +61,8 @@ export function evaluateAccess(email, env = {}) {
     };
   }
 
-  const whitelist = parseEmailSet(env.ATELIER_WHITELIST_EMAILS, DEFAULT_WHITELIST);
-  const developers = parseEmailSet(env.ATELIER_DEVELOPER_EMAILS, DEFAULT_DEVELOPERS);
+  const whitelist = parseEmailSet(env.WHITELIST_EMAILS || env.ATELIER_WHITELIST_EMAILS, DEFAULT_WHITELIST);
+  const developers = parseEmailSet(env.DEVELOPER_EMAILS || env.ATELIER_DEVELOPER_EMAILS, DEFAULT_DEVELOPERS);
   const allowed = whitelist.has(clean) || developers.has(clean);
   const isDev = allowed && developers.has(clean);
 

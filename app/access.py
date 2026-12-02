@@ -23,12 +23,17 @@ DEFAULT_DEVELOPERS: Set[str] = {
 
 def verify_site_password(password: str) -> bool:
     """Verify the site access password (constant-time)."""
-    expected = os.environ.get("ATELIER_SITE_PASSWORD", DEFAULT_SITE_PASSWORD)
+    expected = os.environ.get("SITE_PASSWORD") or os.environ.get("ATELIER_SITE_PASSWORD") or DEFAULT_SITE_PASSWORD
     return hmac.compare_digest(str(password or ""), expected)
 
 
-def _parse_email_set(env_var: str, default_set: Set[str]) -> Set[str]:
-    raw = os.environ.get(env_var, "").strip()
+def _parse_email_set(env_vars: tuple[str, ...], default_set: Set[str]) -> Set[str]:
+    raw = ""
+    for var in env_vars:
+        val = os.environ.get(var, "").strip()
+        if val:
+            raw = val
+            break
     if not raw:
         return set(default_set)
     return {e.strip().lower() for e in raw.split(",") if e.strip()}
@@ -36,12 +41,12 @@ def _parse_email_set(env_var: str, default_set: Set[str]) -> Set[str]:
 
 def get_whitelisted_emails() -> Set[str]:
     """Return the normalized set of emails permitted to sign in."""
-    return _parse_email_set("ATELIER_WHITELIST_EMAILS", DEFAULT_WHITELIST)
+    return _parse_email_set(("WHITELIST_EMAILS", "ATELIER_WHITELIST_EMAILS"), DEFAULT_WHITELIST)
 
 
 def get_developer_emails() -> Set[str]:
     """Return the normalized set of developer emails with all features enabled."""
-    return _parse_email_set("ATELIER_DEVELOPER_EMAILS", DEFAULT_DEVELOPERS)
+    return _parse_email_set(("DEVELOPER_EMAILS", "ATELIER_DEVELOPER_EMAILS"), DEFAULT_DEVELOPERS)
 
 
 def evaluate_access(email: str) -> Dict[str, Any]:
