@@ -1715,6 +1715,9 @@ function populateAnchorSelect() {
 }
 
 async function generateOutfits() {
+  if (!state.activeInspiration) {
+    $("#stylist-inspiration-banner")?.classList.add("hidden");
+  }
   const btn = $("#generate-outfits-btn");
   btn.disabled = true;
   btn.textContent = "Styling...";
@@ -1761,6 +1764,7 @@ async function generateSurpriseOutfit() {
     return;
   }
   const btn = $("#surprise-me-btn");
+  state.activeInspiration = null;
   btn.disabled = true;
   btn.textContent = "Surprising...";
   try {
@@ -2217,13 +2221,14 @@ function renderExploreGrid() {
   grid.innerHTML = list
     .map(
       (ex) => {
+        const isCustomDataImg = String(ex.imageUrl || "").startsWith("data:");
         const slug = ex.imageUrl.replace(/^\/explore\//, "").replace(/\.jpg$/, "");
-        const imgSrc = `/explore/${gender}/${slug}.jpg`;
+        const imgSrc = isCustomDataImg ? ex.imageUrl : `/explore/${gender}/${slug}.jpg`;
         return `
       <article class="explore-card" data-explore-id="${esc(ex.id)}">
         <div class="explore-lookbook-wrap">
           <img class="explore-lookbook-img" src="${esc(imgSrc)}" alt="${esc(ex.title)} (${gender} lookbook)" loading="lazy" />
-          <span class="explore-ai-badge">AI Lookbook</span>
+          <span class="explore-ai-badge">${ex.imageGeneratedByUserKey ? "My Gemini AI" : "AI Lookbook"}</span>
         </div>
 
         <div class="explore-body">
@@ -3429,6 +3434,46 @@ function bindEvents() {
       t.classList.toggle("active", t === tab)
     );
     renderExploreGrid();
+  });
+
+  $("#explore-generate-btn")?.addEventListener("click", async () => {
+    const userKey = String(state.settings.gemini_api_key || "").trim();
+    if (!userKey) {
+      toast("Add your own free Gemini API key in Settings to generate new AI Explore looks.", true);
+      switchView("account");
+      $("#set-gemini-key")?.focus();
+      return;
+    }
+    const btn = $("#explore-generate-btn");
+    btn.disabled = true;
+    btn.textContent = "Generating...";
+    try {
+      const data = await api("/api/explore-generate", {
+        method: "POST",
+        body: JSON.stringify({
+          gender: state.settings.explore_model_gender || "female",
+          category: state.exploreCategory || "all",
+          gemini_api_key: userKey,
+        }),
+      });
+      if (data.look) {
+        if (!state.exploreExamples.length) {
+          state.exploreExamples = [...EXPLORE_CURATED_EXAMPLES];
+        }
+        state.exploreExamples.unshift(data.look);
+        renderExploreGrid();
+        toast(
+          data.look.imageGeneratedByUserKey
+            ? `Generated "${data.look.title}" using your Gemini API quota!`
+            : `Generated "${data.look.title}" concept using your Gemini API key!`
+        );
+      }
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "+ Generate AI Look (My Key)";
+    }
   });
 
   $("#explore-shuffle-btn")?.addEventListener("click", () => {

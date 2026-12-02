@@ -4,6 +4,7 @@ import { evaluateAccess, verifySitePassword } from "../_lib/access.js";
 import {
   analyzeGarment,
   DEFAULT_SUBCATEGORIES,
+  generateExploreLook,
   recommendOutfits,
   TREND_PROFILES,
 } from "../_lib/ai_stylist.js";
@@ -113,7 +114,7 @@ export async function onRequest(context) {
         return jsonResponse(access.allowed ? 200 : 403, access);
       }
 
-      if (path === "/api/analyze" || path === "/api/recommend") {
+      if (path === "/api/analyze" || path === "/api/recommend" || path === "/api/explore-generate") {
         const userEmail = String(
           request.headers.get("X-Atelier-User-Email") || body.user_email || ""
         );
@@ -173,6 +174,20 @@ export async function onRequest(context) {
           env,
         });
         return jsonResponse(200, result);
+      }
+
+      if (path === "/api/explore-generate") {
+        try {
+          const look = await generateExploreLook({
+            gender: String(body.gender || "female"),
+            category: String(body.category || "all"),
+            stylePrompt: String(body.style_prompt || ""),
+            geminiApiKey: String(body.gemini_api_key || ""),
+          });
+          return jsonResponse(200, { look });
+        } catch (err) {
+          return jsonResponse(400, { error: err.message || "Explore generation failed." });
+        }
       }
 
       return jsonResponse(404, { error: "Endpoint not found." });

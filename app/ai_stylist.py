@@ -485,7 +485,7 @@ def analyze_garment(
     Uses Gemini Vision when an API key is provided; falls back seamlessly to
     Local Color & Smart Scan so the user always gets instant categorization.
     """
-    api_key = (gemini_api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
+    api_key = (gemini_api_key or "").strip()
     if api_key and image_b64:
         merged_subcats: Dict[str, List[str]] = {}
         for c in CATEGORIES:
@@ -864,7 +864,7 @@ def recommend_outfits(
                 break
 
     # Optional Gemini editorial polish on top outfits
-    api_key = (gemini_api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
+    api_key = (gemini_api_key or "").strip()
     if api_key and picked:
         summary_payload = [
             {
@@ -901,4 +901,97 @@ def recommend_outfits(
         "outfits": picked,
         "missing_categories": missing,
         "trend_info": TREND_PROFILES.get(trend, TREND_PROFILES["balanced"]),
+    }
+
+
+def _call_gemini_image(api_key: str, prompt: str) -> Optional[str]:
+    if not api_key:
+        return None
+    for model in ("gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation"):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key.strip()}"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(
+                {
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {"responseModalities": ["IMAGE"]},
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+            for p in parts:
+                inline = p.get("inlineData") or p.get("inline_data")
+                if inline and inline.get("data"):
+                    mime = inline.get("mimeType") or inline.get("mime_type") or "image/png"
+                    return f"data:{mime};base64,{inline['data']}"
+        except Exception:
+            continue
+    return None
+
+
+def generate_explore_look(
+    gender: str = "female",
+    category: str = "all",
+    style_prompt: str = "",
+    gemini_api_key: str = "",
+) -> Dict[str, Any]:
+    """Generate a new Explore lookbook card using strictly the user's own Gemini API key."""
+    api_key = (gemini_api_key or "").strip()
+    if not api_key:
+        raise ValueError("Add your own free Gemini API key in Settings to generate new AI Explore looks and images.")
+
+    clean_gender = "male" if gender == "male" else "female"
+    trend_keys = list(TREND_PROFILES.keys())
+    prompt = (
+        f"You are an editorial fashion director. Invent ONE fresh, cohesive outfit lookbook concept for a {clean_gender} model"
+        + (f' inspired by "{style_prompt}"' if style_prompt else "")
+        + (f' in the "{category}" aesthetic' if category and category != "all" else "")
+        + f".\nUse one of these trendKey values: {', '.join(trend_keys)}.\n"
+        "Return ONLY valid JSON with keys: title, category (minimal|casual|editorial|utility), trendKey, occasion, "
+        "weatherLabel, pieces (list of 4 objects with slot, type, name, colorName, hex), "
+        "palette (list of 3 objects with name, hex, pct summing to 100), "
+        "explanation (object with aesthetic, proportion, colorTheory)."
+    )
+    concept = _call_gemini(api_key, prompt, timeout=18)
+    if not concept or not concept.get("title"):
+        raise ValueError("Could not generate lookbook concept. Please check your Gemini API key in Settings.")
+
+    trend_key = concept.get("trendKey") if concept.get("trendKey") in TREND_PROFILES else "balanced"
+    pieces = concept.get("pieces") if isinstance(concept.get("pieces"), list) else []
+    pieces_desc = ", ".join(f"{p.get('colorName', '')} {p.get('name', '')}".strip() for p in pieces if isinstance(p, dict))
+    img_prompt = (
+        f"Full-body editorial fashion lookbook photograph of a stylish {clean_gender} model wearing: {pieces_desc}. "
+        "Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks."
+    )
+    generated_image = _call_gemini_image(api_key, img_prompt)
+    fallback_slug = (
+        "editorial-balanced"
+        if trend_key == "balanced"
+        else ("90s-heritage" if trend_key == "90s-relaxed" else trend_key)
+    )
+
+    import time
+
+    return {
+        "id": f"exp-ai-{int(time.time() * 1000)}",
+        "title": str(concept.get("title")),
+        "category": concept.get("category") if concept.get("category") in ("minimal", "casual", "editorial", "utility") else "editorial",
+        "trendKey": trend_key,
+        "trendLabel": TREND_PROFILES[trend_key]["label"],
+        "occasion": str(concept.get("occasion") or "Everyday Editorial"),
+        "weatherLabel": str(concept.get("weatherLabel") or "Mild (64°F)"),
+        "pieces": pieces[:4],
+        "palette": (concept.get("palette") or [])[:3],
+        "explanation": concept.get("explanation") or {
+            "aesthetic": TREND_PROFILES[trend_key]["description"],
+            "proportion": TREND_PROFILES[trend_key]["tip"],
+            "colorTheory": "Balanced 60-30-10 neutral and accent harmony.",
+        },
+        "imageUrl": generated_image or f"/explore/{clean_gender}/{fallback_slug}.jpg",
+        "imageGeneratedByUserKey": bool(generated_image),
     }

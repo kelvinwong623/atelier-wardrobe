@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from app.access import evaluate_access, verify_site_password
-from app.ai_stylist import DEFAULT_SUBCATEGORIES, TREND_PROFILES, analyze_garment, recommend_outfits
+from app.ai_stylist import DEFAULT_SUBCATEGORIES, TREND_PROFILES, analyze_garment, generate_explore_look, recommend_outfits
 from app.color_utils import FASHION_COLORS
 from app.starter_wardrobe import build_starter_bundle
 from app.weather import fetch_weather_for_city, fetch_weather_for_coords, search_cities
@@ -251,6 +251,24 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                     gemini_api_key=str(body.get("gemini_api_key", "")),
                 )
                 self._send_json(200, result)
+                return
+
+            if path == "/api/explore-generate":
+                user_email = self.headers.get("X-Atelier-User-Email") or body.get("user_email") or ""
+                access = evaluate_access(str(user_email))
+                if not access["allowed"]:
+                    self._send_json(403, access)
+                    return
+                try:
+                    look = generate_explore_look(
+                        gender=str(body.get("gender", "female")),
+                        category=str(body.get("category", "all")),
+                        style_prompt=str(body.get("style_prompt", "")),
+                        gemini_api_key=str(body.get("gemini_api_key", "")),
+                    )
+                    self._send_json(200, {"look": look})
+                except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
                 return
 
             self._send_json(404, {"error": "Endpoint not found."})

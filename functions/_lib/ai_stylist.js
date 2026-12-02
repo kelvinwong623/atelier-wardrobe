@@ -350,7 +350,7 @@ export async function analyzeGarment({
   geminiApiKey = "",
   env = {},
 }) {
-  const apiKey = String(geminiApiKey || env.GEMINI_API_KEY || "").trim();
+  const apiKey = String(geminiApiKey || "").trim();
   if (apiKey && imageB64) {
     const mergedSubcats = {};
     for (const c of CATEGORIES) {
@@ -671,7 +671,7 @@ export async function recommendOutfits({
     }
   }
 
-  const apiKey = String(geminiApiKey || env.GEMINI_API_KEY || "").trim();
+  const apiKey = String(geminiApiKey || "").trim();
   if (apiKey && picked.length) {
     const summaryPayload = picked.map((o, idx) => ({
       index: idx,
@@ -704,6 +704,120 @@ export async function recommendOutfits({
   return {
     outfits: picked,
     missing_categories: missing,
-    trend_info: TREND_PROFILES[trend] || TREND_PROFILES.balanced,
+    trend_info: TREND_PROFILES[trend] || TREND_PROFILES["balanced"],
+  };
+}
+
+async function callGeminiImage(apiKey, prompt) {
+  if (!apiKey) return null;
+  const models = ["gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation"];
+  for (const model of models) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey.trim()}`;
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseModalities: ["IMAGE"] },
+        }),
+      });
+      if (!resp.ok) continue;
+      const body = await resp.json();
+      const parts = body.candidates?.[0]?.content?.parts || [];
+      for (const p of parts) {
+        const inline = p.inlineData || p.inline_data;
+        if (inline?.data) {
+          const mime = inline.mimeType || inline.mime_type || "image/png";
+          return `data:${mime};base64,${inline.data}`;
+        }
+      }
+    } catch {
+      // try next model
+    }
+  }
+  return null;
+}
+
+export async function generateExploreLook({
+  gender = "female",
+  category = "all",
+  stylePrompt = "",
+  geminiApiKey = "",
+}) {
+  const apiKey = String(geminiApiKey || "").trim();
+  if (!apiKey) {
+    throw new Error("Add your own free Gemini API key in Settings to generate new AI Explore looks and images.");
+  }
+
+  const cleanGender = gender === "male" ? "male" : "female";
+  const trendKeys = Object.keys(TREND_PROFILES);
+  const prompt =
+    "You are an editorial fashion director. Invent ONE fresh, cohesive outfit lookbook concept for a " +
+    `${cleanGender} model${stylePrompt ? ` inspired by "${stylePrompt}"` : ""}${category && category !== "all" ? ` in the "${category}" aesthetic` : ""}.\n` +
+    `Use one of these trendKey values: ${trendKeys.join(", ")}.\n` +
+    "Return ONLY valid JSON with these exact keys:\n" +
+    "{\n" +
+    '  "title": "concise editorial look title",\n' +
+    '  "category": "minimal | casual | editorial | utility",\n' +
+    '  "trendKey": "one of the trendKey values",\n' +
+    '  "occasion": "short occasion label",\n' +
+    '  "weatherLabel": "e.g. Crisp Autumn (58°F)",\n' +
+    '  "pieces": [\n' +
+    '    {"slot": "Outer", "type": "coat", "name": "item name", "colorName": "Color", "hex": "#HEX"},\n' +
+    '    {"slot": "Top", "type": "top", "name": "item name", "colorName": "Color", "hex": "#HEX"},\n' +
+    '    {"slot": "Bottom", "type": "bottom", "name": "item name", "colorName": "Color", "hex": "#HEX"},\n' +
+    '    {"slot": "Shoes", "type": "shoes", "name": "item name", "colorName": "Color", "hex": "#HEX"}\n' +
+    "  ],\n" +
+    '  "palette": [\n' +
+    '    {"name": "Color 1", "hex": "#HEX", "pct": 60},\n' +
+    '    {"name": "Color 2", "hex": "#HEX", "pct": 30},\n' +
+    '    {"name": "Color 3", "hex": "#HEX", "pct": 10}\n' +
+    "  ],\n" +
+    '  "explanation": {\n' +
+    '    "aesthetic": "1 sentence on the style",\n' +
+    '    "proportion": "1 sentence on silhouette & proportion",\n' +
+    '    "colorTheory": "1 sentence on 60-30-10 color harmony"\n' +
+    "  }\n" +
+    "}";
+
+  const concept = await callGemini(apiKey, prompt);
+  if (!concept || !concept.title) {
+    throw new Error("Could not generate lookbook concept. Please check your Gemini API key in Settings.");
+  }
+
+  const trendKey = TREND_PROFILES[concept.trendKey] ? concept.trendKey : "balanced";
+  const piecesDesc = (Array.isArray(concept.pieces) ? concept.pieces : [])
+    .map((p) => `${p.colorName || ""} ${p.name || ""}`.trim())
+    .filter(Boolean)
+    .join(", ");
+
+  const imgPrompt =
+    `Full-body editorial fashion lookbook photograph of a stylish ${cleanGender} model wearing: ${piecesDesc}. ` +
+    "Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks.";
+  const generatedImage = await callGeminiImage(apiKey, imgPrompt);
+
+  const fallbackSlug =
+    trendKey === "balanced" ? "editorial-balanced" : trendKey === "90s-relaxed" ? "90s-heritage" : trendKey;
+
+  return {
+    id: `exp-ai-${Date.now()}`,
+    title: String(concept.title),
+    category: ["minimal", "casual", "editorial", "utility"].includes(concept.category)
+      ? concept.category
+      : "editorial",
+    trendKey,
+    trendLabel: TREND_PROFILES[trendKey].label,
+    occasion: String(concept.occasion || "Everyday Editorial"),
+    weatherLabel: String(concept.weatherLabel || "Mild (64°F)"),
+    pieces: Array.isArray(concept.pieces) ? concept.pieces.slice(0, 4) : [],
+    palette: Array.isArray(concept.palette) ? concept.palette.slice(0, 3) : [],
+    explanation: concept.explanation || {
+      aesthetic: TREND_PROFILES[trendKey].description,
+      proportion: TREND_PROFILES[trendKey].tip,
+      colorTheory: "Balanced 60-30-10 neutral and accent harmony.",
+    },
+    imageUrl: generatedImage || `/explore/${cleanGender}/${fallbackSlug}.jpg`,
+    imageGeneratedByUserKey: Boolean(generatedImage),
   };
 }
