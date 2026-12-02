@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from app.access import evaluate_access
 from app.ai_stylist import DEFAULT_SUBCATEGORIES, TREND_PROFILES, analyze_garment, recommend_outfits
 from app.color_utils import FASHION_COLORS
 from app.starter_wardrobe import build_starter_bundle
@@ -171,6 +172,22 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
             return
 
         try:
+            if path == "/api/access/verify":
+                access = evaluate_access(str(body.get("email", "")))
+                self._send_json(200 if access["allowed"] else 403, access)
+                return
+
+            if path in ("/api/analyze", "/api/recommend"):
+                user_email = str(
+                    self.headers.get("X-Atelier-User-Email")
+                    or body.get("user_email")
+                    or ""
+                )
+                access = evaluate_access(user_email)
+                if not access["allowed"]:
+                    self._send_json(403, access)
+                    return
+
             if path == "/api/analyze":
                 image_data = str(body.get("image_data", ""))
                 image_b64 = ""

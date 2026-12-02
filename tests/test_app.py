@@ -1,4 +1,4 @@
-"""End-to-end stateless API and fashion engine tests for Atelier Wardrobe."""
+"""End-to-end stateless API, allowlist, and fashion engine tests for Atelier Wardrobe."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import os
 import sys
 import threading
 import unittest
+import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -20,12 +21,17 @@ TINY_PNG_B64 = (
 TINY_DATA_URL = f"data:image/png;base64,{TINY_PNG_B64}"
 
 
-def api_req(base_url: str, method: str, path: str, body=None):
+def api_req(base_url: str, method: str, path: str, body=None, extra_headers=None):
     data = json.dumps(body).encode("utf-8") if body is not None else None
     headers = {"Content-Type": "application/json"} if body is not None else {}
+    if extra_headers:
+        headers.update(extra_headers)
     r = urllib.request.Request(f"{base_url}{path}", data=data, headers=headers, method=method)
-    with urllib.request.urlopen(r, timeout=10) as resp:
-        return resp.status, json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(r, timeout=10) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read().decode("utf-8"))
 
 
 class AtelierStatelessTest(unittest.TestCase):
@@ -45,8 +51,42 @@ class AtelierStatelessTest(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
 
+    def test_whitelist_and_developer_accounts(self) -> None:
+        # Developer account
+        st, dev = api_req(self.base_url, "POST", "/api/access/verify", {"email": "kelvinwong623@gmail.com"})
+        self.assertEqual(st, 200)
+        self.assertTrue(dev["allowed"])
+        self.assertTrue(dev["is_developer"])
+        self.assertEqual(dev["role"], "developer")
+        self.assertTrue(dev["features"]["all_features"])
+
+        # Standard whitelisted account
+        st, member = api_req(self.base_url, "POST", "/api/access/verify", {"email": "plateskpl@gmail.com"})
+        self.assertEqual(st, 200)
+        self.assertTrue(member["allowed"])
+        self.assertFalse(member["is_developer"])
+        self.assertEqual(member["role"], "member")
+        self.assertFalse(member["features"]["all_features"])
+
+        # Blocked non-whitelisted account
+        st, blocked = api_req(self.base_url, "POST", "/api/access/verify", {"email": "stranger@example.com"})
+        self.assertEqual(st, 403)
+        self.assertFalse(blocked["allowed"])
+
+        # Blocked account cannot call /api/analyze
+        st, denied = api_req(
+            self.base_url,
+            "POST",
+            "/api/analyze",
+            {"image_data": TINY_DATA_URL, "filename": "shirt.png"},
+            extra_headers={"X-Atelier-User-Email": "stranger@example.com"},
+        )
+        self.assertEqual(st, 403)
+        self.assertFalse(denied["allowed"])
+
     def test_stateless_endpoints_multicolor_and_subcategories(self) -> None:
-        # 1. Health & config confirm zero-server-storage + canonical subcategories + fashion colors
+        auth_headers = {"X-Atelier-User-Email": "kelvinwong623@gmail.com"}
+
         status, health = api_req(self.base_url, "GET", "/api/health")
         self.assertEqual(status, 200)
         self.assertEqual(health["storage_mode"], "zero-server-storage")
@@ -58,7 +98,6 @@ class AtelierStatelessTest(unittest.TestCase):
         self.assertIn("Crewneck Sweater", cfg["default_subcategories"]["tops"])
         self.assertGreaterEqual(len(cfg["fashion_colors"]), 35)
 
-        # 2. Starter bundle returns 13 items with colors list and canonical subcategories
         status, starter = api_req(self.base_url, "GET", "/api/starter-wardrobe")
         self.assertEqual(status, 200)
         self.assertEqual(len(starter["items"]), 13)
@@ -66,13 +105,18 @@ class AtelierStatelessTest(unittest.TestCase):
         self.assertIsInstance(starter["items"][0]["colors"], list)
         self.assertGreaterEqual(len(starter["items"][0]["colors"]), 1)
 
-        # 3. Stateless AI garment scan with 3 colors (Main + 2 extra)
-        status, scan = api_req(self.base_url, "POST", "/api/analyze", {
-            "image_data": TINY_DATA_URL,
-            "filename": "striped_rugby_sweater.png",
-            "dominant_hex": "#1E3A5F",
-            "extracted_hexes": ["#1E3A5F", "#F5F0E6", "#6B1D2F"],
-        })
+        status, scan = api_req(
+            self.base_url,
+            "POST",
+            "/api/analyze",
+            {
+                "image_data": TINY_DATA_URL,
+                "filename": "striped_rugby_sweater.png",
+                "dominant_hex": "#1E3A5F",
+                "extracted_hexes": ["#1E3A5F", "#F5F0E6", "#6B1D2F"],
+            },
+            extra_headers=auth_headers,
+        )
         self.assertEqual(status, 200)
         self.assertEqual(scan["analysis"]["category"], "tops")
         self.assertEqual(scan["analysis"]["subcategory"], "Crewneck Sweater")
@@ -80,36 +124,36 @@ class AtelierStatelessTest(unittest.TestCase):
         self.assertEqual(scan["analysis"]["colors"][0]["name"], "Classic Navy")
         self.assertEqual(scan["analysis"]["colors"][2]["name"], "Burgundy")
 
-        # 4. Stateless outfit recommendation with multi-color piece & color echoing
         light_wardrobe = [
             {k: v for k, v in item.items() if k != "image_data"}
             for item in starter["items"]
         ]
-        multi_piece = {
-            **scan["analysis"],
-            "id": "multi-rugby-1",
-        }
+        multi_piece = {**scan["analysis"], "id": "multi-rugby-1"}
         light_wardrobe.insert(0, multi_piece)
-        status, rec = api_req(self.base_url, "POST", "/api/recommend", {
-            "wardrobe": light_wardrobe,
-            "occasion": "Casual Weekend",
-            "temp_f": 55,
-            "condition": "cloudy",
-            "trend": "preppy-layered",
-            "anchor_item_id": "multi-rugby-1",
-            "limit": 3,
-        })
+        status, rec = api_req(
+            self.base_url,
+            "POST",
+            "/api/recommend",
+            {
+                "wardrobe": light_wardrobe,
+                "occasion": "Casual Weekend",
+                "temp_f": 55,
+                "condition": "cloudy",
+                "trend": "preppy-layered",
+                "anchor_item_id": "multi-rugby-1",
+                "limit": 3,
+            },
+            extra_headers=auth_headers,
+        )
         self.assertEqual(status, 200)
         self.assertGreaterEqual(len(rec["outfits"]), 1)
         self.assertIn("multi-rugby-1", rec["outfits"][0]["item_ids"])
 
-        # 5. City autocomplete search
         status, cities = api_req(self.base_url, "GET", "/api/cities?q=tok")
         self.assertEqual(status, 200)
         self.assertGreaterEqual(len(cities["cities"]), 1)
         self.assertTrue(any("Tokyo" in c["name"] for c in cities["cities"]))
 
-        # 6. Verify no data/ directory or database was created on server
         self.assertFalse((ROOT / "data").exists())
 
 

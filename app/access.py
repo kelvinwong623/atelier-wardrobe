@@ -1,0 +1,73 @@
+"""Allowlist and developer-role access control (stateless config, zero user data stored)."""
+
+from __future__ import annotations
+
+import os
+from typing import Any, Dict, Set
+
+DEFAULT_WHITELIST: Set[str] = {
+    "kelvinwong623@gmail.com",
+    "plateskpl@gmail.com",
+}
+
+DEFAULT_DEVELOPERS: Set[str] = {
+    "kelvinwong623@gmail.com",
+}
+
+
+def _parse_email_set(env_var: str, default_set: Set[str]) -> Set[str]:
+    raw = os.environ.get(env_var, "").strip()
+    if not raw:
+        return set(default_set)
+    return {e.strip().lower() for e in raw.split(",") if e.strip()}
+
+
+def get_whitelisted_emails() -> Set[str]:
+    """Return the normalized set of emails permitted to use the website."""
+    return _parse_email_set("ATELIER_WHITELIST_EMAILS", DEFAULT_WHITELIST)
+
+
+def get_developer_emails() -> Set[str]:
+    """Return the normalized set of developer emails with all features enabled."""
+    return _parse_email_set("ATELIER_DEVELOPER_EMAILS", DEFAULT_DEVELOPERS)
+
+
+def evaluate_access(email: str) -> Dict[str, Any]:
+    """Check whether `email` is allowlisted and whether it has developer access."""
+    clean = (email or "").strip().lower()
+    if not clean or "@" not in clean:
+        return {
+            "allowed": False,
+            "email": clean,
+            "is_developer": False,
+            "role": "blocked",
+            "features": {"all_features": False, "developer_tools": False},
+            "error": "A valid allowlisted email address is required.",
+        }
+
+    whitelist = get_whitelisted_emails()
+    developers = get_developer_emails()
+    # Developer accounts are always allowed even if overridden via env
+    allowed = clean in whitelist or clean in developers
+    is_dev = allowed and (clean in developers)
+
+    if not allowed:
+        return {
+            "allowed": False,
+            "email": clean,
+            "is_developer": False,
+            "role": "blocked",
+            "features": {"all_features": False, "developer_tools": False},
+            "error": f"'{clean}' is not on the Atelier Wardrobe allowlist.",
+        }
+
+    return {
+        "allowed": True,
+        "email": clean,
+        "is_developer": is_dev,
+        "role": "developer" if is_dev else "member",
+        "features": {
+            "all_features": is_dev,
+            "developer_tools": is_dev,
+        },
+    }

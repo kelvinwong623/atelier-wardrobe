@@ -42,6 +42,10 @@
           </p>
           <div id="existing-local-banner" class="info-banner hidden"></div>
           <label class="field">
+            <span>Allowlisted Account Email</span>
+            <input type="email" id="local-email" required placeholder="you@gmail.com" autocomplete="email" />
+          </label>
+          <label class="field">
             <span>Display Name</span>
             <input type="text" id="local-name" value="My Wardrobe" placeholder="Alex" />
           </label>
@@ -49,6 +53,7 @@
             <input type="checkbox" id="local-starter" checked />
             <span>Include 13 starter wardrobe pieces so I can test outfit matching right away</span>
           </label>
+          <p id="local-error" class="form-error hidden"></p>
           <button type="button" id="enter-local-btn" class="btn btn-primary btn-full">
             Open Local Wardrobe
           </button>
@@ -79,6 +84,28 @@
         </div>
       </section>
     </div>
+  </main>
+
+  <!-- BLOCKED / ACCESS RESTRICTED PAGE -->
+  <main id="blocked-screen" class="blocked-screen hidden" aria-live="polite">
+    <section class="blocked-card">
+      <div class="blocked-icon" aria-hidden="true">✕</div>
+      <div class="brand-mark" style="justify-content:center;margin-bottom:10px;">
+        <span class="brand-dot"></span>
+        <span>ATELIER WARDROBE</span>
+      </div>
+      <h1>Access Restricted</h1>
+      <p id="blocked-reason" class="muted">
+        This account is not on the Atelier Wardrobe allowlist.
+      </p>
+      <div id="blocked-email-pill" class="blocked-email-pill hidden"></div>
+      <p class="muted" style="font-size:0.86rem;">
+        Only allowlisted accounts can access this app. Contact the site owner to request access, or sign in with an allowlisted email.
+      </p>
+      <button type="button" id="blocked-retry-btn" class="btn btn-primary btn-full">
+        Try Another Account
+      </button>
+    </section>
   </main>
 
   <!-- MAIN APP SHELL -->
@@ -127,7 +154,10 @@
         <div class="user-pill">
           <div id="sidebar-avatar" class="avatar-circle">A</div>
           <div class="user-pill-meta">
-            <strong id="sidebar-user-name">User</strong>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <strong id="sidebar-user-name">User</strong>
+              <span id="sidebar-dev-badge" class="dev-badge hidden">DEV</span>
+            </div>
             <span id="sidebar-ai-mode">Smart Scan Ready</span>
           </div>
         </div>
@@ -482,6 +512,17 @@
               </label>
               <button type="button" id="switch-storage-btn" class="btn btn-secondary">Switch Storage / Sign Out</button>
               <button type="button" id="wipe-local-btn" class="btn btn-danger">Wipe Local Browser Data</button>
+            </div>
+
+            <div id="developer-card" class="dev-panel hidden">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <strong>Developer Mode Active</strong>
+                <span class="dev-badge">DEV</span>
+              </div>
+              <p class="muted" style="margin:6px 0 8px;font-size:0.84rem;">
+                Signed in as <strong id="dev-account-email"></strong>. All feature flags and experimental tools are enabled for this account.
+              </p>
+              <div id="dev-flags-list" class="stat-pill-grid" style="margin-top:0;"></div>
             </div>
           </div>
         </div>
