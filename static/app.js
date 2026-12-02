@@ -613,56 +613,75 @@ async function bootstrap() {
       const banner = $("#existing-local-banner");
       banner.textContent = `Found ${existing.items.length} pieces and ${existing.outfits.length} saved looks in this browser's IndexedDB.`;
       banner.classList.remove("hidden");
-      if (existing.settings?.name) {
-        $("#local-name").value = existing.settings.name;
-      }
-      if (existing.settings?.email) {
-        $("#local-email").value = existing.settings.email;
-      }
-      if (existing.items.length > 0) {
-        $("#local-starter").checked = false;
+      if (existing.settings?.email && existing.settings.email !== "guest@local.browser") {
+        $("#gate-email-input").value = existing.settings.email;
       }
     }
   } catch {
     // Ignore IndexedDB probe issues
   }
 
+  // Only auto-resume if user already signed in; otherwise start on the blocked/gate page
   const lastMode = localStorage.getItem("atelier_last_storage_mode");
   if (lastMode === "local") {
     const existing = await LocalBrowserStore.loadAll().catch(() => ({ settings: null }));
     const storedEmail = existing?.settings?.email || localStorage.getItem("atelier_last_email") || "";
+    if (storedEmail === "guest@local.browser") {
+      await enterGuestMode(true);
+      return;
+    }
     if (storedEmail) {
-      await enterLocalStorage(false, storedEmail);
+      await enterLocalStorage(storedEmail);
       return;
     }
   }
 
-  showLaunchScreen();
+  showGateScreen();
 }
 
-function showLaunchScreen() {
-  $("#blocked-screen").classList.add("hidden");
-  $("#auth-screen").classList.remove("hidden");
-  $("#app-shell").classList.add("hidden");
-}
-
-function showBlockedScreen(email, reason) {
-  state.access = { allowed: false, email: email || "", is_developer: false, role: "blocked", features: {} };
-  $("#auth-screen").classList.add("hidden");
+function showGateScreen(blockedEmail = "", blockedReason = "") {
+  state.access = { allowed: false, email: blockedEmail || "", is_guest: false, is_developer: false, role: "blocked", features: {} };
+  $("#setup-screen").classList.add("hidden");
   $("#app-shell").classList.add("hidden");
   $("#blocked-screen").classList.remove("hidden");
-  $("#blocked-reason").textContent = reason || "This account is not on the Atelier Wardrobe allowlist.";
+
+  const lockIcon = $("#gate-lock-icon");
+  const titleEl = $("#gate-title");
+  const reasonEl = $("#blocked-reason");
   const pill = $("#blocked-email-pill");
-  if (email) {
-    pill.textContent = email;
+
+  if (blockedEmail) {
+    lockIcon.textContent = "✕";
+    titleEl.textContent = "Access Denied";
+    reasonEl.textContent = blockedReason || `'${blockedEmail}' is not on the Atelier Wardrobe allowlist.`;
+    pill.textContent = blockedEmail;
     pill.classList.remove("hidden");
   } else {
+    lockIcon.textContent = "🔒";
+    titleEl.textContent = "Access Restricted";
+    reasonEl.textContent = "Sign in with an allowlisted account to access your wardrobe, or continue as a Guest locally.";
     pill.classList.add("hidden");
   }
 }
 
-async function enterLocalStorage(seedIfChecked = true, overrideEmail = "") {
-  const emailInput = (overrideEmail || $("#local-email").value || "").trim().toLowerCase();
+function showSetupScreen() {
+  $("#blocked-screen").classList.add("hidden");
+  $("#app-shell").classList.add("hidden");
+  $("#setup-screen").classList.remove("hidden");
+
+  $("#setup-email-label").textContent = state.access.email;
+  $("#setup-name").value = state.settings.name && state.settings.name !== "My Wardrobe"
+    ? state.settings.name
+    : state.access.email.split("@")[0];
+  $("#setup-unit").value = state.settings.preferred_unit || "F";
+  $("#setup-city").value = state.settings.default_city || "";
+  $("#setup-theme").value = state.settings.theme || "light";
+  $("#setup-gemini-key").value = state.settings.gemini_api_key || "";
+  $("#setup-starter").checked = state.wardrobe.length === 0;
+}
+
+async function enterLocalStorage(overrideEmail = "") {
+  const emailInput = (overrideEmail || $("#gate-email-input").value || "").trim().toLowerCase();
   const errEl = $("#local-error");
   errEl.classList.add("hidden");
 
@@ -675,7 +694,8 @@ async function enterLocalStorage(seedIfChecked = true, overrideEmail = "") {
   const access = await verifyAccountAccess(emailInput);
   if (!access.allowed) {
     localStorage.removeItem("atelier_last_storage_mode");
-    showBlockedScreen(emailInput, access.error);
+    localStorage.removeItem("atelier_last_email");
+    showGateScreen(emailInput, access.error);
     return false;
   }
 
@@ -687,29 +707,73 @@ async function enterLocalStorage(seedIfChecked = true, overrideEmail = "") {
   state.gdrive = null;
   localStorage.setItem("atelier_last_storage_mode", "local");
 
-  state.settings = {
-    name: $("#local-name").value.trim() || existing.settings?.name || "My Wardrobe",
-    email: access.email,
-    preferred_unit: existing.settings?.preferred_unit || "F",
-    default_city: existing.settings?.default_city || "",
-    gemini_api_key: existing.settings?.gemini_api_key || "",
-    custom_subcategories: existing.settings?.custom_subcategories || {},
-    theme: existing.settings?.theme || localStorage.getItem("atelier_theme") || "light",
-    font_size: existing.settings?.font_size || localStorage.getItem("atelier_font_size") || "md",
-    compact_grid: existing.settings?.compact_grid ?? (localStorage.getItem("atelier_compact_grid") === "true"),
-    default_view: existing.settings?.default_view || "wardrobe",
-  };
-  state.wardrobe = (existing.items || []).map(upgradeWardrobeItem);
-  state.outfits = existing.outfits || [];
+  const sameAccount = (existing.settings?.email || "").toLowerCase() === access.email;
+  const isExistingAccount = Boolean(
+    sameAccount && (existing.settings?.setup_completed || existing.items?.length > 0)
+  );
 
-  if (seedIfChecked && $("#local-starter").checked && state.wardrobe.length === 0) {
+  state.settings = {
+    name: (sameAccount && existing.settings?.name) || access.email.split("@")[0],
+    email: access.email,
+    preferred_unit: (sameAccount && existing.settings?.preferred_unit) || "F",
+    default_city: (sameAccount && existing.settings?.default_city) || "",
+    gemini_api_key: (sameAccount && existing.settings?.gemini_api_key) || "",
+    custom_subcategories: (sameAccount && existing.settings?.custom_subcategories) || {},
+    theme: (sameAccount && existing.settings?.theme) || localStorage.getItem("atelier_theme") || "light",
+    font_size: (sameAccount && existing.settings?.font_size) || localStorage.getItem("atelier_font_size") || "md",
+    compact_grid: sameAccount ? Boolean(existing.settings?.compact_grid) : (localStorage.getItem("atelier_compact_grid") === "true"),
+    default_view: (sameAccount && existing.settings?.default_view) || "wardrobe",
+    setup_completed: isExistingAccount,
+  };
+  state.wardrobe = sameAccount ? (existing.items || []).map(upgradeWardrobeItem) : [];
+  state.outfits = sameAccount ? (existing.outfits || []) : [];
+
+  if (!isExistingAccount) {
+    showSetupScreen();
+    return true;
+  }
+
+  await enterApp();
+  return true;
+}
+
+async function enterGuestMode(silentResume = false) {
+  const access = await verifyAccountAccess("guest@local.browser");
+  state.access = access;
+  state.storageMode = "local";
+  state.gdrive = null;
+  localStorage.setItem("atelier_last_storage_mode", "local");
+  localStorage.setItem("atelier_last_email", access.email);
+
+  const existing = await LocalBrowserStore.loadAll();
+  const isGuestData = !existing.settings?.email || existing.settings.email === "guest@local.browser";
+
+  state.settings = {
+    name: (isGuestData && existing.settings?.name) || "Guest Closet",
+    email: "guest@local.browser",
+    preferred_unit: (isGuestData && existing.settings?.preferred_unit) || "F",
+    default_city: (isGuestData && existing.settings?.default_city) || "",
+    gemini_api_key: (isGuestData && existing.settings?.gemini_api_key) || "",
+    custom_subcategories: (isGuestData && existing.settings?.custom_subcategories) || {},
+    theme: (isGuestData && existing.settings?.theme) || localStorage.getItem("atelier_theme") || "light",
+    font_size: (isGuestData && existing.settings?.font_size) || localStorage.getItem("atelier_font_size") || "md",
+    compact_grid: isGuestData ? Boolean(existing.settings?.compact_grid) : false,
+    default_view: (isGuestData && existing.settings?.default_view) || "wardrobe",
+    setup_completed: true,
+  };
+  state.wardrobe = isGuestData ? (existing.items || []).map(upgradeWardrobeItem) : [];
+  state.outfits = isGuestData ? (existing.outfits || []) : [];
+
+  if (state.wardrobe.length === 0) {
     await addStarterBundle();
   } else {
     await LocalBrowserStore.saveSettings(state.settings);
   }
 
   await enterApp();
-  return true;
+  if (!silentResume) {
+    toast("Guest Mode: Local browser storage only — sign in with an allowlisted account for cloud storage.");
+  }
 }
 
 async function enterGoogleDriveStorage(clientId) {
@@ -725,7 +789,8 @@ async function enterGoogleDriveStorage(clientId) {
   if (!access.allowed) {
     drive.disconnect();
     localStorage.removeItem("atelier_last_storage_mode");
-    showBlockedScreen(profile.email || "", access.error);
+    localStorage.removeItem("atelier_last_email");
+    showGateScreen(profile.email || "", access.error);
     return;
   }
 
@@ -736,8 +801,12 @@ async function enterGoogleDriveStorage(clientId) {
   localStorage.setItem("atelier_last_storage_mode", "gdrive");
 
   const loaded = await drive.loadAll();
+  const isExistingAccount = Boolean(
+    loaded.settings?.setup_completed || (loaded.items && loaded.items.length > 0)
+  );
+
   state.settings = {
-    name: loaded.settings?.name || profile.name || "Google Drive User",
+    name: loaded.settings?.name || profile.name || access.email.split("@")[0],
     email: access.email || loaded.settings?.email || "",
     preferred_unit: loaded.settings?.preferred_unit || "F",
     default_city: loaded.settings?.default_city || "",
@@ -747,9 +816,15 @@ async function enterGoogleDriveStorage(clientId) {
     font_size: loaded.settings?.font_size || localStorage.getItem("atelier_font_size") || "md",
     compact_grid: loaded.settings?.compact_grid ?? (localStorage.getItem("atelier_compact_grid") === "true"),
     default_view: loaded.settings?.default_view || "wardrobe",
+    setup_completed: isExistingAccount,
   };
   state.wardrobe = (loaded.items || []).map(upgradeWardrobeItem);
   state.outfits = loaded.outfits || [];
+
+  if (!isExistingAccount) {
+    showSetupScreen();
+    return;
+  }
 
   await enterApp();
   toast(`Connected to Google Drive (${profile.email || profile.name}).`);
@@ -757,7 +832,7 @@ async function enterGoogleDriveStorage(clientId) {
 
 async function enterApp() {
   $("#blocked-screen").classList.add("hidden");
-  $("#auth-screen").classList.add("hidden");
+  $("#setup-screen").classList.add("hidden");
   $("#app-shell").classList.remove("hidden");
   await loadTrends();
   syncUserUI();
@@ -770,14 +845,31 @@ async function enterApp() {
 
 function updateStorageIndicators() {
   const isDrive = state.storageMode === "gdrive";
-  const label = isDrive ? "Google Drive" : "Local Browser";
-  $("#sidebar-storage-pill").textContent = isDrive ? "Google Drive · 0B on server" : "Local Browser · 0B on server";
-  $("#mobile-storage-badge").textContent = label;
+  const isGuest = Boolean(state.access?.is_guest);
+  const sidePill = $("#sidebar-storage-pill");
+  const mobileBadge = $("#mobile-storage-badge");
+
+  if (isDrive) {
+    sidePill.textContent = "Google Drive · Cloud";
+    sidePill.classList.remove("is-guest");
+    mobileBadge.textContent = "Cloud";
+  } else if (isGuest) {
+    sidePill.textContent = "Guest · Local Only (No Cloud)";
+    sidePill.classList.add("is-guest");
+    mobileBadge.textContent = "Guest Local";
+  } else {
+    sidePill.textContent = "Local Browser · 0B on server";
+    sidePill.classList.remove("is-guest");
+    mobileBadge.textContent = "Local";
+  }
+
   $("#wardrobe-storage-label").textContent = isDrive
     ? `your Google Drive (${state.settings.email || "synced"})`
+    : isGuest
+    ? "this browser only (Guest — sign in for cloud storage)"
     : "this browser's IndexedDB";
 
-  $("#gdrive-upgrade-box").classList.toggle("hidden", isDrive);
+  $("#gdrive-upgrade-box").classList.toggle("hidden", isDrive || isGuest);
   $("#gdrive-connected-box").classList.toggle("hidden", !isDrive);
 
   const syncedNote = state.gdrive?.lastSyncedAt
@@ -785,6 +877,8 @@ function updateStorageIndicators() {
     : "";
   $("#storage-detail-box").innerHTML = isDrive
     ? `<strong>Google Drive Sync Active</strong> (${esc(state.settings.email || state.settings.name)}). Your closet lives in <code>Atelier Wardrobe/atelier-wardrobe.json</code> on your Drive.${esc(syncedNote)} <strong>Zero data is stored on our website server.</strong>`
+    : isGuest
+    ? `<strong>⚠️ Guest Mode (Local Browser Only):</strong> Your ${state.wardrobe.length} pieces and ${state.outfits.length} saved looks are stored <strong>only in this browser</strong>. Clearing browser data or switching devices will lose access — click <strong>Switch Storage / Sign Out</strong> below to sign in with an allowlisted account for Google Drive cloud storage.`
     : `<strong>Local Browser Storage (IndexedDB) Active.</strong> All ${state.wardrobe.length} pieces and ${state.outfits.length} saved looks are stored only on this device. <strong>Zero data is stored on our website server.</strong>`;
 }
 
@@ -1961,54 +2055,38 @@ function bindEvents() {
     });
   });
 
-  $("#enter-local-btn").addEventListener("click", async () => {
-    const ok = await enterLocalStorage(true);
-    if (ok) toast("Opened Local Browser Wardrobe.");
-  });
-
-  $("#blocked-signin-form").addEventListener("submit", async (e) => {
+  $("#panel-local").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const errEl = $("#blocked-signin-error");
-    errEl.classList.add("hidden");
-    const email = $("#blocked-email-input").value.trim().toLowerCase();
-    if (!email || !email.includes("@")) {
-      errEl.textContent = "Please enter a valid email address.";
-      errEl.classList.remove("hidden");
-      return;
-    }
-    $("#local-email").value = email;
-    const ok = await enterLocalStorage(true, email);
-    if (ok) toast("Signed in to Local Browser Wardrobe.");
-  });
-
-  $("#blocked-gdrive-btn").addEventListener("click", async () => {
-    const clientId =
-      $("#gdrive-client-id").value.trim() ||
-      localStorage.getItem("atelier_google_client_id") ||
-      state.serverConfig.google_client_id ||
-      "";
-    if (!clientId) {
-      showLaunchScreen();
-      $$("[data-storage-tab]").forEach((t) =>
-        t.classList.toggle("active", t.dataset.storageTab === "gdrive")
-      );
-      $("#panel-local").classList.add("hidden");
-      $("#panel-gdrive").classList.remove("hidden");
-      toast("Enter your Google OAuth Client ID to sign in with Google Drive.");
-      return;
-    }
-    try {
-      await enterGoogleDriveStorage(clientId);
-    } catch (err) {
-      const errEl = $("#blocked-signin-error");
-      errEl.textContent = err.message;
-      errEl.classList.remove("hidden");
+    const ok = await enterLocalStorage();
+    if (ok && state.settings.setup_completed) {
+      toast("Signed in to your wardrobe.");
     }
   });
 
-  $("#blocked-retry-btn").addEventListener("click", () => {
-    localStorage.removeItem("atelier_last_storage_mode");
-    showLaunchScreen();
+  $("#guest-signin-btn").addEventListener("click", async () => {
+    await enterGuestMode(false);
+  });
+
+  attachCityAutocomplete($("#setup-city"), $("#setup-city-suggestions"));
+
+  $("#setup-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    state.settings.name = $("#setup-name").value.trim() || state.access.email.split("@")[0];
+    state.settings.preferred_unit = $("#setup-unit").value;
+    state.settings.default_city = $("#setup-city").value.trim();
+    state.settings.theme = $("#setup-theme").value;
+    const keyVal = $("#setup-gemini-key").value.trim();
+    if (keyVal) state.settings.gemini_api_key = keyVal;
+    state.settings.setup_completed = true;
+
+    applyAppearanceSettings();
+    if ($("#setup-starter").checked && state.wardrobe.length === 0) {
+      await addStarterBundle();
+    } else {
+      await persistAll();
+    }
+    await enterApp();
+    toast("Setup complete! Welcome to Atelier Wardrobe.");
   });
 
   $("#connect-gdrive-btn").addEventListener("click", async () => {
@@ -2824,9 +2902,10 @@ function bindEvents() {
       state.gdrive = null;
     }
     localStorage.removeItem("atelier_last_storage_mode");
+    localStorage.removeItem("atelier_last_email");
     state.wardrobe = [];
     state.outfits = [];
-    showLaunchScreen();
+    showGateScreen();
   });
 
   $("#wipe-local-btn").addEventListener("click", async () => {

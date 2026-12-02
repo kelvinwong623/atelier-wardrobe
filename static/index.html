@@ -9,65 +9,62 @@
 <body>
   <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
-  <!-- STORAGE / LAUNCH SCREEN (Zero Server Data) -->
-  <main id="auth-screen" class="auth-screen hidden">
+  <!-- START / BLOCKED ACCESS GATE PAGE -->
+  <main id="blocked-screen" class="auth-screen hidden" aria-live="polite">
     <div class="auth-shell">
       <section class="auth-hero">
         <div class="brand-mark">
           <span class="brand-dot"></span>
           <span>ATELIER WARDROBE</span>
         </div>
-        <h1>Your wardrobe belongs to you — never stored on our servers.</h1>
+        <h1>Private AI Wardrobe &amp; Outfit Stylist.</h1>
         <p class="auth-lead">
-          Snap photos of your clothes, categorize them with AI, and get weather-, occasion-, and trend-aware outfits. Keep your closet privately in your browser or synced to your own Google Drive.
+          Catalog your clothes with AI, get weather-, trend-, and occasion-matched outfits, and keep 100% ownership of your photos and data.
         </p>
         <ul class="auth-features">
-          <li><strong>Zero Server Storage</strong> — Photos, wardrobe items, and saved outfits never reside on the website server.</li>
-          <li><strong>AI Photo Cataloging</strong> — Automatic category, color, fabric &amp; season tagging with instant manual edits.</li>
-          <li><strong>Fashion &amp; Color Science</strong> — 60-30-10 balance, complementary palettes, silhouette contrast &amp; 2026 trends.</li>
-          <li><strong>Sync Anywhere via Google Drive</strong> — Sign in with Google on mobile or PC to access your exact closet worldwide.</li>
+          <li><strong>Allowlist Access</strong> — Existing accounts sign straight into their closet; new allowlisted accounts complete quick setup.</li>
+          <li><strong>Zero Server Storage</strong> — Photos and outfits stay in your Google Drive or local browser, never on our server.</li>
+          <li><strong>Cloud Sync Anywhere</strong> — Sign in with an allowlisted account to sync across mobile and PC via Google Drive.</li>
         </ul>
       </section>
 
       <section class="auth-card">
-        <div class="auth-tabs" role="tablist">
-          <button type="button" id="tab-local" class="auth-tab active" data-storage-tab="local">Local Browser</button>
-          <button type="button" id="tab-gdrive" class="auth-tab" data-storage-tab="gdrive">Google Drive</button>
+        <div class="gate-header">
+          <div id="gate-lock-icon" class="blocked-icon" aria-hidden="true">🔒</div>
+          <h2 id="gate-title" style="margin:0;font-family:var(--font-serif);font-weight:400;">Access Restricted</h2>
+          <p id="blocked-reason" class="muted" style="margin:4px 0 0;font-size:0.9rem;">
+            Sign in with an allowlisted account to access your wardrobe, or continue as a Guest locally.
+          </p>
+          <div id="blocked-email-pill" class="blocked-email-pill hidden"></div>
         </div>
 
-        <!-- LOCAL BROWSER STORAGE PANEL -->
-        <div id="panel-local" class="auth-form">
-          <p class="muted" style="margin:0;font-size:0.9rem;">
-            Stores all photos and outfits privately on this device using browser <strong>IndexedDB</strong>. Nothing is uploaded to a server database.
-          </p>
+        <div class="auth-tabs" role="tablist" style="margin-top:16px;">
+          <button type="button" id="tab-local" class="auth-tab active" data-storage-tab="local">Sign In (Local)</button>
+          <button type="button" id="tab-gdrive" class="auth-tab" data-storage-tab="gdrive">Google Drive Cloud</button>
+        </div>
+
+        <!-- LOCAL ALLOWLISTED SIGN-IN PANEL -->
+        <form id="panel-local" class="auth-form">
           <div id="existing-local-banner" class="info-banner hidden"></div>
           <label class="field">
             <span>Allowlisted Account Email</span>
-            <input type="email" id="local-email" required placeholder="you@gmail.com" autocomplete="email" />
-          </label>
-          <label class="field">
-            <span>Display Name</span>
-            <input type="text" id="local-name" value="My Wardrobe" placeholder="Alex" />
-          </label>
-          <label id="local-starter-wrap" class="checkbox-row">
-            <input type="checkbox" id="local-starter" checked />
-            <span>Include 13 starter wardrobe pieces so I can test outfit matching right away</span>
+            <input type="email" id="gate-email-input" required placeholder="you@gmail.com" autocomplete="email" />
           </label>
           <p id="local-error" class="form-error hidden"></p>
-          <button type="button" id="enter-local-btn" class="btn btn-primary btn-full">
-            Open Local Wardrobe
+          <button type="submit" id="enter-local-btn" class="btn btn-primary btn-full">
+            Sign In
           </button>
-        </div>
+        </form>
 
-        <!-- GOOGLE DRIVE CLOUD STORAGE PANEL -->
+        <!-- GOOGLE DRIVE CLOUD SIGN-IN PANEL -->
         <div id="panel-gdrive" class="auth-form hidden">
-          <p class="muted" style="margin:0;font-size:0.9rem;">
-            Stores your closet in an <strong>Atelier Wardrobe</strong> folder inside your own Google Drive. Access your clothes &amp; saved looks from any phone or PC.
+          <p class="muted" style="margin:0;font-size:0.88rem;">
+            Sign in with Google to sync your wardrobe in your own <strong>Google Drive</strong> across any phone or PC.
           </p>
           <label class="field">
             <span>Google OAuth Client ID</span>
             <input type="text" id="gdrive-client-id" placeholder="1234567890-abc....apps.googleusercontent.com" />
-            <small class="field-hint">Saved only in your browser. Needed if the host hasn't configured a default Client ID.</small>
+            <small class="field-hint">Saved only in your browser if the host hasn't configured a default Client ID.</small>
           </label>
           <details class="setup-details">
             <summary>How to get a free Google OAuth Client ID (one-time setup)</summary>
@@ -82,41 +79,82 @@
             Sign In &amp; Sync with Google Drive
           </button>
         </div>
+
+        <div class="auth-divider"><span>or try without an account</span></div>
+
+        <div class="guest-warning-box">
+          <strong>⚠️ Local Browser Storage Only</strong>
+          <p>
+            Guest mode saves your wardrobe and photos <strong>only on this browser</strong>. It will not sync to other devices and may be lost if browser data is cleared. <strong>Sign in above for Google Drive cloud storage.</strong>
+          </p>
+          <button type="button" id="guest-signin-btn" class="btn btn-secondary btn-full">
+            Continue as Guest (Local Browser Only)
+          </button>
+        </div>
       </section>
     </div>
   </main>
 
-  <!-- BLOCKED / ACCESS RESTRICTED PAGE -->
-  <main id="blocked-screen" class="blocked-screen hidden" aria-live="polite">
-    <section class="blocked-card">
-      <div class="blocked-icon" aria-hidden="true">✕</div>
-      <div class="brand-mark" style="justify-content:center;margin-bottom:10px;">
+  <!-- FIRST-TIME ACCOUNT SETUP WIZARD -->
+  <main id="setup-screen" class="blocked-screen hidden" aria-live="polite">
+    <section class="setup-card">
+      <div class="brand-mark" style="margin-bottom:8px;">
         <span class="brand-dot"></span>
-        <span>ATELIER WARDROBE</span>
+        <span>FIRST-TIME SETUP</span>
       </div>
-      <h1>Access Restricted</h1>
-      <p id="blocked-reason" class="muted">
-        This account is not on the Atelier Wardrobe allowlist.
+      <h1>Set Up Your Wardrobe</h1>
+      <p class="muted" style="margin:0;">
+        Welcome, <strong id="setup-email-label"></strong>! Configure these essential preferences before entering your wardrobe.
       </p>
-      <div id="blocked-email-pill" class="blocked-email-pill hidden"></div>
-      <p class="muted" style="font-size:0.86rem;">
-        Only allowlisted accounts can access this app. Sign in below with an allowlisted email or Google account.
-      </p>
-      <form id="blocked-signin-form" class="auth-form" style="text-align:left;margin-top:4px;">
+
+      <form id="setup-form" class="stack-form" style="margin-top:14px;">
+        <div class="two-col">
+          <label class="field">
+            <span>Display Name</span>
+            <input type="text" id="setup-name" required placeholder="Your name" />
+          </label>
+          <label class="field">
+            <span>Temperature Unit</span>
+            <select id="setup-unit">
+              <option value="F">Fahrenheit (°F)</option>
+              <option value="C">Celsius (°C)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <span>Default City (for Weather Styling)</span>
+            <div class="city-autocomplete">
+              <input type="text" id="setup-city" placeholder="Type a city (e.g. tok → Tokyo)..." autocomplete="off" aria-autocomplete="list" aria-controls="setup-city-suggestions" />
+              <div id="setup-city-suggestions" class="city-suggestions hidden" role="listbox"></div>
+            </div>
+          </div>
+          <label class="field">
+            <span>Appearance Theme</span>
+            <select id="setup-theme">
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+              <option value="system">System (Auto)</option>
+            </select>
+          </label>
+        </div>
+
         <label class="field">
-          <span>Allowlisted Email</span>
-          <input type="email" id="blocked-email-input" required placeholder="you@gmail.com" autocomplete="email" />
+          <span>Personal Gemini API Key (Optional — Uses Your Own Quota)</span>
+          <input type="password" id="setup-gemini-key" placeholder="Leave blank to use built-in Local Smart Scan" autocomplete="off" />
+          <small class="field-hint">Stored only in your own storage, never on our server. You can also add or change this later in Settings.</small>
         </label>
-        <p id="blocked-signin-error" class="form-error hidden"></p>
-        <button type="submit" class="btn btn-primary btn-full">Sign In (Local Browser)</button>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="setup-starter" checked />
+          <span>Load 13 starter wardrobe pieces so I can test outfit matching right away</span>
+        </label>
+
+        <button type="submit" class="btn btn-primary btn-lg btn-full">
+          Finish Setup &amp; Open Wardrobe
+        </button>
       </form>
-      <div class="auth-divider" style="margin:6px 0;"><span>or</span></div>
-      <button type="button" id="blocked-gdrive-btn" class="btn btn-secondary btn-full">
-        Sign In with Google Drive
-      </button>
-      <button type="button" id="blocked-retry-btn" class="btn btn-secondary btn-sm btn-full">
-        Back to Storage Options
-      </button>
     </section>
   </main>
 

@@ -1855,6 +1855,59 @@ button, input, select, textarea {
   border: 1px dashed var(--accent);
 }
 
+.gate-header {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.guest-warning-box {
+  background: #FFFBEB;
+  border: 1px solid #F59E0B;
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: #78350F;
+}
+.guest-warning-box p {
+  margin: 0;
+  line-height: 1.45;
+}
+[data-theme="dark"] .guest-warning-box {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #FDE68A;
+}
+
+.setup-card {
+  width: 100%;
+  max-width: 620px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 28px 26px;
+  box-shadow: var(--shadow-lg);
+}
+.setup-card h1 {
+  font-family: var(--font-serif);
+  font-size: 1.8rem;
+  font-weight: 400;
+  margin: 0 0 6px;
+}
+
+.storage-status-pill.is-guest {
+  background: #FEF3C7;
+  color: #92400E;
+}
+[data-theme="dark"] .storage-status-pill.is-guest {
+  background: rgba(245, 158, 11, 0.2);
+  color: #FCD34D;
+}
+
 [data-compact="true"] .wardrobe-grid {
   grid-template-columns: repeat(auto-fill, minmax(162px, 1fr));
   gap: 12px;
@@ -1991,6 +2044,59 @@ button, input, select, textarea {
   border-radius: var(--radius-sm);
   background: var(--surface-alt);
   border: 1px dashed var(--accent);
+}
+
+.gate-header {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.guest-warning-box {
+  background: #FFFBEB;
+  border: 1px solid #F59E0B;
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: #78350F;
+}
+.guest-warning-box p {
+  margin: 0;
+  line-height: 1.45;
+}
+[data-theme="dark"] .guest-warning-box {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #FDE68A;
+}
+
+.setup-card {
+  width: 100%;
+  max-width: 620px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 28px 26px;
+  box-shadow: var(--shadow-lg);
+}
+.setup-card h1 {
+  font-family: var(--font-serif);
+  font-size: 1.8rem;
+  font-weight: 400;
+  margin: 0 0 6px;
+}
+
+.storage-status-pill.is-guest {
+  background: #FEF3C7;
+  color: #92400E;
+}
+[data-theme="dark"] .storage-status-pill.is-guest {
+  background: rgba(245, 158, 11, 0.2);
+  color: #FCD34D;
 }
 
 [data-compact="true"] .wardrobe-grid {

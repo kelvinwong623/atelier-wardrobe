@@ -67,6 +67,16 @@ class AtelierStatelessTest(unittest.TestCase):
         self.assertFalse(member["is_developer"])
         self.assertEqual(member["role"], "member")
         self.assertFalse(member["features"]["all_features"])
+        self.assertTrue(member["features"]["cloud_storage"])
+
+        # Guest local-only account
+        st, guest = api_req(self.base_url, "POST", "/api/access/verify", {"email": "guest@local.browser"})
+        self.assertEqual(st, 200)
+        self.assertTrue(guest["allowed"])
+        self.assertTrue(guest["is_guest"])
+        self.assertFalse(guest["is_developer"])
+        self.assertEqual(guest["role"], "guest")
+        self.assertFalse(guest["features"]["cloud_storage"])
 
         # Blocked non-whitelisted account
         st, blocked = api_req(self.base_url, "POST", "/api/access/verify", {"email": "stranger@example.com"})

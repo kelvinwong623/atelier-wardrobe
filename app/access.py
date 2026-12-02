@@ -1,9 +1,11 @@
-"""Allowlist and developer-role access control (stateless config, zero user data stored)."""
+"""Allowlist, guest mode, and developer-role access control (stateless config)."""
 
 from __future__ import annotations
 
 import os
 from typing import Any, Dict, Set
+
+GUEST_EMAIL = "guest@local.browser"
 
 DEFAULT_WHITELIST: Set[str] = {
     "kelvinwong623@gmail.com",
@@ -23,7 +25,7 @@ def _parse_email_set(env_var: str, default_set: Set[str]) -> Set[str]:
 
 
 def get_whitelisted_emails() -> Set[str]:
-    """Return the normalized set of emails permitted to use the website."""
+    """Return the normalized set of emails permitted to sign in."""
     return _parse_email_set("ATELIER_WHITELIST_EMAILS", DEFAULT_WHITELIST)
 
 
@@ -33,21 +35,35 @@ def get_developer_emails() -> Set[str]:
 
 
 def evaluate_access(email: str) -> Dict[str, Any]:
-    """Check whether `email` is allowlisted and whether it has developer access."""
+    """Check whether `email` is allowlisted, a guest session, or blocked."""
     clean = (email or "").strip().lower()
+    if clean == GUEST_EMAIL:
+        return {
+            "allowed": True,
+            "email": GUEST_EMAIL,
+            "is_guest": True,
+            "is_developer": False,
+            "role": "guest",
+            "features": {
+                "all_features": False,
+                "developer_tools": False,
+                "cloud_storage": False,
+            },
+        }
+
     if not clean or "@" not in clean:
         return {
             "allowed": False,
             "email": clean,
+            "is_guest": False,
             "is_developer": False,
             "role": "blocked",
-            "features": {"all_features": False, "developer_tools": False},
+            "features": {"all_features": False, "developer_tools": False, "cloud_storage": False},
             "error": "A valid allowlisted email address is required.",
         }
 
     whitelist = get_whitelisted_emails()
     developers = get_developer_emails()
-    # Developer accounts are always allowed even if overridden via env
     allowed = clean in whitelist or clean in developers
     is_dev = allowed and (clean in developers)
 
@@ -55,19 +71,22 @@ def evaluate_access(email: str) -> Dict[str, Any]:
         return {
             "allowed": False,
             "email": clean,
+            "is_guest": False,
             "is_developer": False,
             "role": "blocked",
-            "features": {"all_features": False, "developer_tools": False},
+            "features": {"all_features": False, "developer_tools": False, "cloud_storage": False},
             "error": f"'{clean}' is not on the Atelier Wardrobe allowlist.",
         }
 
     return {
         "allowed": True,
         "email": clean,
+        "is_guest": False,
         "is_developer": is_dev,
         "role": "developer" if is_dev else "member",
         "features": {
             "all_features": is_dev,
             "developer_tools": is_dev,
+            "cloud_storage": True,
         },
     }
