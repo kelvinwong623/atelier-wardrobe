@@ -3395,6 +3395,16 @@ function bindEvents() {
     let timer = null;
     let currentItems = [];
     let activeIdx = -1;
+    let reqSeq = 0;
+
+    const spinnerEl = document.createElement("span");
+    spinnerEl.className = "city-spinner hidden";
+    spinnerEl.setAttribute("aria-hidden", "true");
+    inputEl.parentElement?.appendChild(spinnerEl);
+
+    const setLoading = (loading) => {
+      spinnerEl.classList.toggle("hidden", !loading);
+    };
 
     const closeList = () => {
       listEl.classList.add("hidden");
@@ -3427,6 +3437,8 @@ function bindEvents() {
       const chosen = currentItems[idx];
       if (!chosen) return;
       inputEl.value = chosen.label;
+      reqSeq += 1;
+      setLoading(false);
       closeList();
       if (onSelected) onSelected(chosen);
     };
@@ -3434,18 +3446,25 @@ function bindEvents() {
     inputEl.addEventListener("input", () => {
       const q = inputEl.value.trim();
       clearTimeout(timer);
+      reqSeq += 1;
+      const mySeq = reqSeq;
       if (q.length < 2) {
+        setLoading(false);
         closeList();
         return;
       }
+      setLoading(true);
       timer = setTimeout(async () => {
         try {
           const data = await api(`/api/cities?q=${encodeURIComponent(q)}`);
+          if (mySeq !== reqSeq) return;
           if (document.activeElement === inputEl) {
             renderList(data.cities || []);
           }
         } catch {
-          closeList();
+          if (mySeq === reqSeq) closeList();
+        } finally {
+          if (mySeq === reqSeq) setLoading(false);
         }
       }, 200);
     });
