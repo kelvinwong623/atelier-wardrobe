@@ -541,8 +541,11 @@ function processImageFile(file) {
         if (!extractedHexes.length) extractedHexes.push("#3F3F46");
 
         const dataUrl = canvas.toDataURL("image/jpeg", 0.80);
+        const fingerprint = computeCanvasFingerprint(mini);
+        imageFingerprintCache.set(dataUrl, fingerprint);
         resolve({
           dataUrl,
+          fingerprint,
           dominantHex: extractedHexes[0],
           secondaryHex: extractedHexes[1] || "",
           extractedHexes,
@@ -553,6 +556,115 @@ function processImageFile(file) {
     };
     reader.readAsDataURL(file);
   });
+}
+
+const imageFingerprintCache = new Map();
+
+function computeCanvasFingerprint(sourceEl) {
+  const size = 16;
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, size, size);
+  ctx.drawImage(sourceEl, 0, 0, size, size);
+  const data = ctx.getImageData(0, 0, size, size).data;
+  const fp = new Uint8Array(size * size);
+  for (let i = 0; i < size * size; i++) {
+    const p = i * 4;
+    fp[i] = Math.round(0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]);
+  }
+  return fp;
+}
+
+function getImageFingerprint(imageDataUrl) {
+  if (!imageDataUrl) return Promise.resolve(null);
+  if (imageFingerprintCache.has(imageDataUrl)) {
+    return Promise.resolve(imageFingerprintCache.get(imageDataUrl));
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const fp = computeCanvasFingerprint(img);
+        imageFingerprintCache.set(imageDataUrl, fp);
+        resolve(fp);
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = imageDataUrl;
+  });
+}
+
+function fingerprintSimilarityPct(fpA, fpB) {
+  if (!fpA || !fpB || fpA.length !== fpB.length) return 0;
+  let totalDiff = 0;
+  for (let i = 0; i < fpA.length; i++) {
+    totalDiff += Math.abs(fpA[i] - fpB[i]);
+  }
+  const meanDiff = totalDiff / fpA.length;
+  return Math.max(0, Math.round((1 - meanDiff / 255) * 100));
+}
+
+async function findDuplicateMatch(candidate, existingPool) {
+  const candFp = candidate.fingerprint || (await getImageFingerprint(candidate.image_data));
+  const candName = String(candidate.name || "").trim().toLowerCase();
+  const candCat = String(candidate.category || "").toLowerCase();
+  const candSub = String(candidate.subcategory || "").toLowerCase();
+  const candColor = String(candidate.primary_color || "").toLowerCase();
+
+  let bestVisual = null;
+  let bestMeta = null;
+
+  for (const existing of existingPool) {
+    if (!existing) continue;
+    if (existing.image_data && candidate.image_data && existing.image_data === candidate.image_data) {
+      return {
+        item: existing,
+        type: "exact",
+        similarity: 100,
+        reason: "Identical photo to an existing piece in your wardrobe.",
+      };
+    }
+
+    if (candFp && existing.image_data) {
+      const exFp = await getImageFingerprint(existing.image_data);
+      const sim = fingerprintSimilarityPct(candFp, exFp);
+      if (sim >= 93 && (!bestVisual || sim > bestVisual.similarity)) {
+        bestVisual = {
+          item: existing,
+          type: "visual",
+          similarity: sim,
+          reason: `Photo is ${sim}% visually similar to an existing wardrobe piece.`,
+        };
+      }
+    }
+
+    const exName = String(existing.name || "").trim().toLowerCase();
+    const exCat = String(existing.category || "").toLowerCase();
+    const exSub = String(existing.subcategory || "").toLowerCase();
+    const exColor = String(existing.primary_color || "").toLowerCase();
+    if (
+      !bestMeta &&
+      candName &&
+      exName === candName &&
+      candCat === exCat &&
+      candSub === exSub &&
+      candColor === exColor
+    ) {
+      bestMeta = {
+        item: existing,
+        type: "metadata",
+        similarity: 85,
+        reason: "Matches the same name, category, subcategory, and main color.",
+      };
+    }
+  }
+
+  return bestVisual || bestMeta || null;
 }
 
 const FONT_SIZE_MAP = {
@@ -1269,6 +1381,7 @@ async function handleSelectedFiles(fileList) {
         results[idx] = {
           tempId: uid(),
           image_data: processed.dataUrl,
+          fingerprint: processed.fingerprint,
           ...analysis,
           colors: normalizeItemColors(analysis),
         };
@@ -1285,10 +1398,29 @@ async function handleSelectedFiles(fileList) {
 
   const validResults = results.filter(Boolean);
   if (validResults.length) {
+    let dupCount = 0;
+    const pool = [...state.wardrobe, ...state.scanQueue];
+    for (const item of validResults) {
+      const match = await findDuplicateMatch(item, pool);
+      if (match) {
+        item.duplicateMatch = match;
+        item.duplicateConfirmed = false;
+        dupCount += 1;
+      }
+      pool.push(item);
+    }
+
     state.scanQueue.push(...validResults);
     renderScanQueue();
     $("#scan-queue-section").scrollIntoView({ behavior: "smooth", block: "start" });
-    toast(`Scanned ${validResults.length} ${validResults.length === 1 ? "piece" : "pieces"} — review & edit below before saving.`);
+    if (dupCount > 0) {
+      toast(
+        `Scanned ${validResults.length} ${validResults.length === 1 ? "piece" : "pieces"} — ${dupCount} possible duplicate${dupCount > 1 ? "s" : ""} flagged below!`,
+        true
+      );
+    } else {
+      toast(`Scanned ${validResults.length} ${validResults.length === 1 ? "piece" : "pieces"} — review & edit below before saving.`);
+    }
   }
   setTimeout(() => progBanner.classList.add("hidden"), 800);
 }
@@ -1310,14 +1442,46 @@ function renderScanQueue() {
       if (q.subcategory && !subcatOptions.some((s) => s.toLowerCase() === q.subcategory.toLowerCase())) {
         subcatOptions.push(q.subcategory);
       }
+      const dup = q.duplicateMatch;
+      const showDupWarning = dup && !q.duplicateConfirmed;
       return `
-      <div class="queue-card" data-q-idx="${idx}">
+      <div class="queue-card ${showDupWarning ? "is-duplicate" : ""}" data-q-idx="${idx}">
         <div class="queue-thumb">
           <img src="${esc(q.image_data)}" alt="${esc(q.name)}" />
         </div>
         <div class="queue-fields">
+          ${
+            showDupWarning
+              ? `
+            <div class="queue-duplicate-banner" role="alert">
+              <div class="queue-dup-content">
+                ${
+                  dup.item.image_data
+                    ? `<img class="queue-dup-existing-thumb" src="${esc(dup.item.image_data)}" alt="${esc(dup.item.name)}" />`
+                    : ""
+                }
+                <div class="queue-dup-text">
+                  <strong>${dup.type === "metadata" ? "Possible Duplicate Item" : "Duplicate Photo Detected"}</strong>
+                  <p>${esc(dup.reason)} Matches existing: <strong>${esc(dup.item.name)}</strong> (${esc(dup.item.category)} · ${esc(dup.item.primary_color || "Neutral")}).</p>
+                </div>
+              </div>
+              <div class="queue-dup-actions">
+                <button type="button" class="btn btn-sm btn-danger" data-q-remove="${idx}">Remove Duplicate</button>
+                <button type="button" class="btn btn-sm btn-secondary" data-q-keep-dup="${idx}">Keep &amp; Add Anyway</button>
+              </div>
+            </div>
+          `
+              : ""
+          }
           <div class="queue-top-row">
-            <span class="source-pill">${q.ai_source === "gemini" ? "Gemini Vision Scan" : "Color + Smart Scan"}</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="source-pill">${q.ai_source === "gemini" ? "Gemini Vision Scan" : "Color + Smart Scan"}</span>
+              ${
+                dup && q.duplicateConfirmed
+                  ? `<span class="source-pill is-kept-dup">Confirmed Keep</span>`
+                  : ""
+              }
+            </div>
             <button type="button" class="btn btn-sm btn-danger" data-q-remove="${idx}">Discard</button>
           </div>
           <label class="field">
@@ -2933,6 +3097,16 @@ function bindEvents() {
       }
       return;
     }
+    const keepDupBtn = e.target.closest("[data-q-keep-dup]");
+    if (keepDupBtn) {
+      const idx = Number(keepDupBtn.dataset.qKeepDup);
+      if (state.scanQueue[idx]) {
+        state.scanQueue[idx].duplicateConfirmed = true;
+        renderScanQueue();
+        toast("Marked to keep — you can save this piece to your wardrobe.");
+      }
+      return;
+    }
     const saveBtn = e.target.closest("[data-q-save]");
     if (saveBtn) {
       await saveQueueItem(Number(saveBtn.dataset.qSave));
@@ -2948,6 +3122,15 @@ function bindEvents() {
   });
 
   $("#save-all-queue-btn").addEventListener("click", async () => {
+    const unresolvedDups = state.scanQueue.filter((q) => q.duplicateMatch && !q.duplicateConfirmed);
+    if (
+      unresolvedDups.length > 0 &&
+      !confirm(
+        `${unresolvedDups.length} scanned photo(s) look like duplicates of existing wardrobe items. Keep and add them anyway? (Click Cancel to review or remove them first.)`
+      )
+    ) {
+      return;
+    }
     while (state.scanQueue.length > 0) {
       await saveQueueItem(0);
     }
