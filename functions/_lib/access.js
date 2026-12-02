@@ -40,6 +40,7 @@ export function evaluateAccess(email, env = {}) {
       is_guest: true,
       is_developer: false,
       role: "guest",
+      max_wardrobe_items: 200,
       features: {
         all_features: false,
         developer_tools: false,
@@ -83,6 +84,7 @@ export function evaluateAccess(email, env = {}) {
     is_guest: false,
     is_developer: isDev,
     role: isDev ? "developer" : "member",
+    max_wardrobe_items: isDev ? null : 400,
     features: {
       all_features: isDev,
       developer_tools: isDev,

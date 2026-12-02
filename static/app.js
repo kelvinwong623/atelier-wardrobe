@@ -1287,9 +1287,10 @@ function renderWardrobe() {
 
   $("#nav-wardrobe-count").textContent = state.wardrobe.length;
 
+  const limit = getWardrobeItemLimit();
   if (!items.length) {
     grid.innerHTML = "";
-    summary.innerHTML = "";
+    summary.innerHTML = `<span><strong>${state.wardrobe.length}${limit ? ` / ${limit}` : ""}</strong> total pieces${limit === null ? " · Unlimited" : ""}</span>`;
     empty.classList.remove("hidden");
     return;
   }
@@ -1309,7 +1310,7 @@ function renderWardrobe() {
   }
 
   summary.innerHTML = `
-    <span><strong>${items.length}</strong> ${items.length === 1 ? "piece" : "pieces"} shown</span>
+    <span><strong>${items.length}</strong> ${items.length === 1 ? "piece" : "pieces"} shown · <strong>${state.wardrobe.length}${limit ? ` / ${limit}` : ""}</strong> total${limit === null ? " (Unlimited)" : ""}</span>
     <span class="palette-dots">
       Palette:
       ${uniqueColors.map((c) => `<span class="palette-dot" title="${esc(c.name)}" style="background:${esc(c.hex)}"></span>`).join("")}
@@ -1403,9 +1404,34 @@ function closeModal(id) {
 
 /* ---------- UPLOAD & AI SCAN QUEUE ---------- */
 
+function getWardrobeItemLimit() {
+  if (state.access?.is_developer || state.access?.role === "developer") return null;
+  if (typeof state.access?.max_wardrobe_items === "number") return state.access.max_wardrobe_items;
+  return state.access?.is_guest || state.access?.email === "guest@local.browser" ? 200 : 400;
+}
+
 async function handleSelectedFiles(fileList) {
-  const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
+  let files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
   if (!files.length) return;
+
+  const limit = getWardrobeItemLimit();
+  if (limit !== null) {
+    const remaining = limit - state.wardrobe.length;
+    if (remaining <= 0) {
+      toast(
+        `Wardrobe limit reached (${state.wardrobe.length}/${limit} items). Delete an existing piece before scanning more.`,
+        true
+      );
+      return;
+    }
+    if (files.length > remaining) {
+      files = files.slice(0, remaining);
+      toast(
+        `Only ${remaining} slot${remaining === 1 ? "" : "s"} left under your ${limit}-item limit — scanning the first ${remaining} photo${remaining === 1 ? "" : "s"}.`,
+        true
+      );
+    }
+  }
   const hint = $("#upload-hint").value.trim();
 
   const progBanner = $("#batch-progress-banner");
@@ -1701,6 +1727,14 @@ function syncQueueDomFieldsToState(idx) {
 }
 
 async function saveQueueItem(idx) {
+  const limit = getWardrobeItemLimit();
+  if (limit !== null && state.wardrobe.length >= limit) {
+    toast(
+      `Wardrobe limit reached (${limit}/${limit} items). Delete an existing piece before adding more.`,
+      true
+    );
+    return false;
+  }
   const edited = syncQueueDomFieldsToState(idx);
   const newSubInput = document.querySelector(`[data-q-new-subcat-input="${idx}"]`);
   if (newSubInput && newSubInput.value.trim()) {
@@ -1743,6 +1777,7 @@ async function saveQueueItem(idx) {
   renderStats();
   updateStorageIndicators();
   toast(`Saved "${newItem.name}".`);
+  return true;
 }
 
 /* ---------- STYLIST & WEATHER ---------- */
@@ -3315,7 +3350,8 @@ function bindEvents() {
       return;
     }
     while (state.scanQueue.length > 0) {
-      await saveQueueItem(0);
+      const ok = await saveQueueItem(0);
+      if (!ok) break;
     }
     switchView("wardrobe");
   });
@@ -3794,6 +3830,11 @@ function bindEvents() {
   });
 
   async function seedStarter() {
+    const limit = getWardrobeItemLimit();
+    if (limit !== null && state.wardrobe.length >= limit) {
+      toast(`Wardrobe limit reached (${limit}/${limit} items).`, true);
+      return;
+    }
     const count = await addStarterBundle();
     toast(`Added ${count} starter pieces to your storage.`);
   }
@@ -3829,6 +3870,14 @@ function bindEvents() {
         const id = i.id || uid();
         itemMap.set(id, upgradeWardrobeItem({ ...i, id }));
       });
+      const limit = getWardrobeItemLimit();
+      if (limit !== null && itemMap.size > limit) {
+        toast(
+          `Import cancelled: ${itemMap.size} items exceeds your ${limit}-item wardrobe limit.`,
+          true
+        );
+        return;
+      }
       const outfitMap = new Map(state.outfits.map((o) => [o.id, o]));
       incomingOutfits.forEach((o) => outfitMap.set(o.id || uid(), { ...o, id: o.id || uid() }));
       state.wardrobe = Array.from(itemMap.values());

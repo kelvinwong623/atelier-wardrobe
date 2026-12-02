@@ -54,6 +54,7 @@ def evaluate_access(email: str) -> Dict[str, Any]:
             "is_guest": True,
             "is_developer": False,
             "role": "guest",
+            "max_wardrobe_items": 200,
             "features": {
                 "all_features": False,
                 "developer_tools": False,
@@ -94,6 +95,7 @@ def evaluate_access(email: str) -> Dict[str, Any]:
         "is_guest": False,
         "is_developer": is_dev,
         "role": "developer" if is_dev else "member",
+        "max_wardrobe_items": None if is_dev else 400,
         "features": {
             "all_features": is_dev,
             "developer_tools": is_dev,
