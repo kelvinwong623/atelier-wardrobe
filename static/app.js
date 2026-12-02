@@ -1059,8 +1059,21 @@ function renderColorBadgeHTML(item) {
   `;
 }
 
+function updateFilterBadge() {
+  const count =
+    (state.subcatFilter !== "all" ? 1 : 0) +
+    (state.seasonFilter !== "all" ? 1 : 0) +
+    (state.weatherFilter !== "all" ? 1 : 0) +
+    (state.sortBy !== "newest" ? 1 : 0);
+  const badge = $("#active-filter-badge");
+  if (!badge) return;
+  badge.textContent = String(count);
+  badge.classList.toggle("hidden", count === 0);
+}
+
 function renderWardrobe() {
   refreshSubcatFilterDropdown();
+  updateFilterBadge();
   const grid = $("#wardrobe-grid");
   const empty = $("#wardrobe-empty");
   const summary = $("#wardrobe-summary");
@@ -2163,6 +2176,24 @@ function bindEvents() {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(renderWardrobe, 140);
   });
+  $("#open-filters-btn").addEventListener("click", () => {
+    $("#filter-modal").classList.remove("hidden");
+  });
+
+  $("#reset-filters-btn").addEventListener("click", () => {
+    state.catFilter = "all";
+    state.subcatFilter = "all";
+    state.seasonFilter = "all";
+    state.weatherFilter = "all";
+    state.sortBy = "newest";
+    $("#wardrobe-subcat").value = "all";
+    $("#wardrobe-season").value = "all";
+    $("#wardrobe-weather").value = "all";
+    $("#wardrobe-sort").value = "newest";
+    $$("#category-chips .chip").forEach((c) => c.classList.toggle("active", c.dataset.cat === "all"));
+    renderWardrobe();
+  });
+
   $("#wardrobe-subcat").addEventListener("change", (e) => {
     state.subcatFilter = e.target.value;
     renderWardrobe();

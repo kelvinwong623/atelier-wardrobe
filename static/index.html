@@ -252,32 +252,11 @@
             <svg viewBox="0 0 24 24" class="search-icon"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
             <input type="search" id="wardrobe-search" placeholder="Search navy, linen, jeans, quiet-luxury..." />
           </div>
-          <div class="filter-selects">
-            <select id="wardrobe-subcat" aria-label="Filter by subcategory">
-              <option value="all">All Subcategories</option>
-            </select>
-            <select id="wardrobe-season" aria-label="Filter by season">
-              <option value="all">All Seasons</option>
-              <option value="spring">Spring</option>
-              <option value="summer">Summer</option>
-              <option value="fall">Fall</option>
-              <option value="winter">Winter</option>
-            </select>
-            <select id="wardrobe-weather" aria-label="Filter by weather">
-              <option value="all">All Weather</option>
-              <option value="breathable">Breathable (Hot)</option>
-              <option value="waterproof">Waterproof</option>
-              <option value="water-resistant">Water-Resistant</option>
-              <option value="windproof">Windproof</option>
-              <option value="insulated">Insulated (Cold)</option>
-            </select>
-            <select id="wardrobe-sort" aria-label="Sort wardrobe">
-              <option value="newest">Newest Added</option>
-              <option value="color">By Color</option>
-              <option value="worn">Most Worn</option>
-              <option value="name">A – Z</option>
-            </select>
-          </div>
+          <button type="button" id="open-filters-btn" class="btn btn-secondary">
+            <svg viewBox="0 0 24 24" class="nav-icon" style="width:18px;height:18px;"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+            <span>Filters</span>
+            <span id="active-filter-badge" class="nav-badge hidden">0</span>
+          </button>
         </div>
 
         <div id="category-chips" class="chip-row" role="tablist" aria-label="Category filter">
@@ -800,6 +779,61 @@
         <button type="button" class="icon-close" data-close-modal="swap-modal" aria-label="Close">✕</button>
       </div>
       <div id="swap-options-list" class="modal-body swap-list"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: WARDROBE FILTERS & SORT -->
+  <div id="filter-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="filter-modal-title">
+    <div class="modal-backdrop" data-close-modal="filter-modal"></div>
+    <div class="modal-sheet modal-sm">
+      <div class="modal-header">
+        <h3 id="filter-modal-title">Filter &amp; Sort Wardrobe</h3>
+        <button type="button" class="icon-close" data-close-modal="filter-modal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body stack-form">
+        <label class="field">
+          <span>Subcategory</span>
+          <select id="wardrobe-subcat" aria-label="Filter by subcategory">
+            <option value="all">All Subcategories</option>
+          </select>
+        </label>
+        <div class="two-col">
+          <label class="field">
+            <span>Season</span>
+            <select id="wardrobe-season" aria-label="Filter by season">
+              <option value="all">All Seasons</option>
+              <option value="spring">Spring</option>
+              <option value="summer">Summer</option>
+              <option value="fall">Fall</option>
+              <option value="winter">Winter</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Weather</span>
+            <select id="wardrobe-weather" aria-label="Filter by weather">
+              <option value="all">All Weather</option>
+              <option value="breathable">Breathable (Hot)</option>
+              <option value="waterproof">Waterproof</option>
+              <option value="water-resistant">Water-Resistant</option>
+              <option value="windproof">Windproof</option>
+              <option value="insulated">Insulated (Cold)</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span>Sort By</span>
+          <select id="wardrobe-sort" aria-label="Sort wardrobe">
+            <option value="newest">Newest Added</option>
+            <option value="color">By Color</option>
+            <option value="worn">Most Worn</option>
+            <option value="name">A – Z</option>
+          </select>
+        </label>
+        <div class="modal-footer-actions">
+          <button type="button" id="reset-filters-btn" class="btn btn-secondary">Reset All</button>
+          <button type="button" class="btn btn-primary" data-close-modal="filter-modal">Done</button>
+        </div>
+      </div>
     </div>
   </div>
 
