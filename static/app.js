@@ -98,6 +98,9 @@ const state = {
   editColors: [],
   pendingSaveOutfitIndex: null,
   pendingSwap: null,
+  exploreCategory: "all",
+  exploreExamples: [],
+  activeInspiration: null,
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -990,6 +993,8 @@ function switchView(viewName) {
 
   if (viewName === "stylist") {
     populateAnchorSelect();
+  } else if (viewName === "explore") {
+    renderExploreGrid();
   } else if (viewName === "stats") {
     renderStats();
   }
@@ -1688,6 +1693,341 @@ function applySwap(newItemId) {
   closeModal("swap-modal");
   renderStylistResults();
   toast(`Swapped in ${fullNewItem.name}.`);
+}
+
+/* ---------- EXPLORE STYLES ---------- */
+
+const EXPLORE_CURATED_EXAMPLES = [
+  {
+    id: "exp-quiet-luxury",
+    title: "Tonal Cashmere & Wool Tailoring",
+    category: "minimal",
+    trendKey: "quiet-luxury",
+    trendLabel: "Quiet Luxury & Tailoring",
+    occasion: "Work / Office Presentation",
+    weatherLabel: "Mild / Cool (58°F)",
+    pieces: [
+      { slot: "Outer", type: "coat", name: "Camel Wool Overcoat", colorName: "Camel", hex: "#C19A6B" },
+      { slot: "Top", type: "top", name: "Ivory Fine-Knit Crewneck", colorName: "Ivory", hex: "#F5F0E6" },
+      { slot: "Bottom", type: "bottom", name: "Espresso Pleated Trousers", colorName: "Espresso", hex: "#3D2B1F" },
+      { slot: "Shoes", type: "shoes", name: "Dark Brown Leather Loafers", colorName: "Chocolate", hex: "#5C3A21" },
+    ],
+    palette: [
+      { name: "Espresso", hex: "#3D2B1F", pct: 60 },
+      { name: "Ivory", hex: "#F5F0E6", pct: 30 },
+      { name: "Camel", hex: "#C19A6B", pct: 10 },
+    ],
+    explanation: {
+      aesthetic: "Understated luxury built on rich fabrics, clean lines, and zero loud logos.",
+      proportion: "Structured wool overcoat frames a fluid pleated trouser for an elongated vertical silhouette.",
+      colorTheory: "Warm analogous neutrals (Espresso, Ivory, Camel) create high-contrast depth without harsh black.",
+    },
+  },
+  {
+    id: "exp-espresso-burgundy",
+    title: "Espresso, Oxblood & Butter Cream",
+    category: "editorial",
+    trendKey: "espresso-burgundy",
+    trendLabel: "Espresso, Burgundy & Cream",
+    occasion: "Dinner / Date Night",
+    weatherLabel: "Crisp Evening (55°F)",
+    pieces: [
+      { slot: "Outer", type: "coat", name: "Oxblood Leather Jacket", colorName: "Oxblood", hex: "#4A1525" },
+      { slot: "Top", type: "top", name: "Butter Cream Silk Knit", colorName: "Butter Cream", hex: "#F3E5AB" },
+      { slot: "Bottom", type: "bottom", name: "Espresso Straight Trousers", colorName: "Espresso", hex: "#3D2B1F" },
+      { slot: "Shoes", type: "shoes", name: "Burgundy Chelsea Boots", colorName: "Burgundy", hex: "#6B1D2F" },
+    ],
+    palette: [
+      { name: "Espresso", hex: "#3D2B1F", pct: 60 },
+      { name: "Butter Cream", hex: "#F3E5AB", pct: 30 },
+      { name: "Burgundy", hex: "#6B1D2F", pct: 10 },
+    ],
+    explanation: {
+      aesthetic: "2026's signature evening palette—replacing stark black with deep wine and roasted coffee tones.",
+      proportion: "Cropped jacket hits at the waist to balance high-rise straight trousers.",
+      colorTheory: "Sandwich Method: Burgundy/Oxblood repeats at the jacket and boots, framing warm Butter Cream at the center.",
+    },
+  },
+  {
+    id: "exp-90s-heritage",
+    title: "90s Boxy Tee & Vintage Denim",
+    category: "casual",
+    trendKey: "90s-relaxed",
+    trendLabel: "90s Relaxed Heritage",
+    occasion: "Casual Coffee / Weekend",
+    weatherLabel: "Sunny & Mild (66°F)",
+    pieces: [
+      { slot: "Outer", type: "coat", name: "Vintage Charcoal Blazer", colorName: "Charcoal", hex: "#3F3F46" },
+      { slot: "Top", type: "top", name: "Crisp White Boxy Tee", colorName: "Crisp White", hex: "#FAFAFA" },
+      { slot: "Bottom", type: "bottom", name: "Straight Indigo Denim", colorName: "Denim Blue", hex: "#4A6FA5" },
+      { slot: "Shoes", type: "shoes", name: "Low-Top Retro Sneakers", colorName: "White / Gum", hex: "#EAE6DF" },
+    ],
+    palette: [
+      { name: "Denim Blue", hex: "#4A6FA5", pct: 60 },
+      { name: "Crisp White", hex: "#FAFAFA", pct: 30 },
+      { name: "Charcoal", hex: "#3F3F46", pct: 10 },
+    ],
+    explanation: {
+      aesthetic: "Effortless off-duty 90s minimalism that feels intentional rather than sloppy.",
+      proportion: "Relaxed boxy tee and straight-leg jeans grounded by a slightly oversized tailored blazer.",
+      colorTheory: "Cool-toned denim blue and charcoal anchored by bright white at the top and shoes.",
+    },
+  },
+  {
+    id: "exp-utility-earth",
+    title: "Olive Field Jacket & Earth Layers",
+    category: "utility",
+    trendKey: "utility-earth",
+    trendLabel: "Utility & Gorpcore Edge",
+    occasion: "Travel / Errands",
+    weatherLabel: "Windy / Light Rain (54°F)",
+    pieces: [
+      { slot: "Outer", type: "coat", name: "Olive Technical Shell", colorName: "Olive", hex: "#556B2F" },
+      { slot: "Top", type: "top", name: "Oatmeal Waffle Knit", colorName: "Oatmeal", hex: "#C8B8A6" },
+      { slot: "Bottom", type: "bottom", name: "Charcoal Utility Cargo", colorName: "Charcoal", hex: "#3F3F46" },
+      { slot: "Shoes", type: "shoes", name: "Trail / Lug-Sole Boots", colorName: "Obsidian Black", hex: "#18181B" },
+    ],
+    palette: [
+      { name: "Olive", hex: "#556B2F", pct: 60 },
+      { name: "Charcoal", hex: "#3F3F46", pct: 30 },
+      { name: "Oatmeal", hex: "#C8B8A6", pct: 10 },
+    ],
+    explanation: {
+      aesthetic: "Functional outdoor-inspired layering refined with matte textures and muted earth tones.",
+      proportion: "Roomy utility shell over a textured mid-layer balances tapered cargo trousers.",
+      colorTheory: "Earthy Olive and Oatmeal soften dark Charcoal and Black for an organic, weather-ready palette.",
+    },
+  },
+  {
+    id: "exp-preppy-layered",
+    title: "Modern Ivy Oxford & Knit",
+    category: "casual",
+    trendKey: "preppy-layered",
+    trendLabel: "Preppy Layered",
+    occasion: "Brunch / Gallery Visit",
+    weatherLabel: "Breezy (62°F)",
+    pieces: [
+      { slot: "Outer", type: "coat", name: "Navy Tailored Trench", colorName: "Classic Navy", hex: "#1E3A5F" },
+      { slot: "Top", type: "top", name: "Powder Blue Oxford Shirt", colorName: "Powder Blue", hex: "#93C5FD" },
+      { slot: "Bottom", type: "bottom", name: "Sand Pleated Chinos", colorName: "Sand", hex: "#D6C5B3" },
+      { slot: "Shoes", type: "shoes", name: "Cognac Penny Loafers", colorName: "Cognac", hex: "#9A5B32" },
+    ],
+    palette: [
+      { name: "Classic Navy", hex: "#1E3A5F", pct: 60 },
+      { name: "Sand", hex: "#D6C5B3", pct: 30 },
+      { name: "Cognac", hex: "#9A5B32", pct: 10 },
+    ],
+    explanation: {
+      aesthetic: "Contemporary Ivy League styling—crisp shirting paired with relaxed chinos and heritage leather.",
+      proportion: "Longline trench adds movement over structured shirting and clean-hemmed trousers.",
+      colorTheory: "Complementary warm/cool balance: cool Navy & Powder Blue against warm Sand & Cognac.",
+    },
+  },
+  {
+    id: "exp-smart-athleisure",
+    title: "Structured Coat & Sleek Knitwear",
+    category: "utility",
+    trendKey: "smart-athleisure",
+    trendLabel: "Smart Athleisure",
+    occasion: "Travel / Flight & City Walk",
+    weatherLabel: "Cool & Clear (60°F)",
+    pieces: [
+      { slot: "Outer", type: "coat", name: "Slate Wool Topcoat", colorName: "Slate Blue", hex: "#64748B" },
+      { slot: "Top", type: "top", name: "Heather Grey Hoodie", colorName: "Heather Grey", hex: "#9CA3AF" },
+      { slot: "Bottom", type: "bottom", name: "Obsidian Tailored Joggers", colorName: "Obsidian Black", hex: "#18181B" },
+      { slot: "Shoes", type: "shoes", name: "Minimal White Sneakers", colorName: "Crisp White", hex: "#FAFAFA" },
+    ],
+    palette: [
+      { name: "Obsidian Black", hex: "#18181B", pct: 60 },
+      { name: "Heather Grey", hex: "#9CA3AF", pct: 30 },
+      { name: "Slate Blue", hex: "#64748B", pct: 10 },
+    ],
+    explanation: {
+      aesthetic: "High-low sport chic: elevating cozy knitwear by topping it with sharp tailoring.",
+      proportion: "Long tailored coat streamlines relaxed fleece and tapered joggers.",
+      colorTheory: "Monochromatic cool grayscale accented by muted Slate Blue and crisp white sneakers.",
+    },
+  },
+  {
+    id: "exp-editorial-balanced",
+    title: "2026 Editorial Olive & Ivory Mix",
+    category: "editorial",
+    trendKey: "balanced",
+    trendLabel: "Current Mix (2026 Editorial)",
+    occasion: "Creative Studio / Dinner",
+    weatherLabel: "Mild (64°F)",
+    pieces: [
+      { slot: "Outer", type: "coat", name: "Taupe Relaxed Blazer", colorName: "Taupe", hex: "#8B7D70" },
+      { slot: "Top", type: "top", name: "Ivory Ribbed Tank", colorName: "Ivory", hex: "#F5F0E6" },
+      { slot: "Bottom", type: "bottom", name: "Forest Wide-Leg Trousers", colorName: "Forest Green", hex: "#1B4332" },
+      { slot: "Accessory", type: "bag", name: "Cognac Crossbody Bag", colorName: "Cognac", hex: "#9A5B32" },
+    ],
+    palette: [
+      { name: "Forest Green", hex: "#1B4332", pct: 60 },
+      { name: "Ivory", hex: "#F5F0E6", pct: 30 },
+      { name: "Cognac", hex: "#9A5B32", pct: 10 },
+    ],
+    explanation: {
+      aesthetic: "Modern editorial balance combining a fitted base layer with fluid wide-leg tailoring.",
+      proportion: "Fitted ribbed top tucks cleanly into high-waisted wide trousers to define the waist.",
+      colorTheory: "Deep Forest Green acts as a rich neutral anchor while Ivory brightens the face and Cognac warms the look.",
+    },
+  },
+  {
+    id: "exp-monochrome-minimal",
+    title: "Architectural Charcoal Monochrome",
+    category: "minimal",
+    trendKey: "quiet-luxury",
+    trendLabel: "Quiet Luxury & Tailoring",
+    occasion: "Evening Cocktail / Gallery",
+    weatherLabel: "Cool Evening (56°F)",
+    pieces: [
+      { slot: "Outer", type: "coat", name: "Obsidian Minimal Coat", colorName: "Obsidian Black", hex: "#18181B" },
+      { slot: "Top", type: "top", name: "Charcoal Merino Turtleneck", colorName: "Charcoal", hex: "#3F3F46" },
+      { slot: "Bottom", type: "bottom", name: "Slate Tailored Trousers", colorName: "Slate", hex: "#52525B" },
+      { slot: "Shoes", type: "shoes", name: "Black Leather Derby", colorName: "Obsidian Black", hex: "#18181B" },
+    ],
+    palette: [
+      { name: "Obsidian Black", hex: "#18181B", pct: 60 },
+      { name: "Charcoal", hex: "#3F3F46", pct: 30 },
+      { name: "Slate", hex: "#52525B", pct: 10 },
+    ],
+    explanation: {
+      aesthetic: "Sleek architectural minimalism where tonal shifts and fabric texture replace color contrast.",
+      proportion: "Slim knit turtleneck beneath an enveloping coat creates sharp, clean column lines.",
+      colorTheory: "Tonal grayscale gradation prevents flat all-black outfits by separating matte wool, fine knit, and polished leather.",
+    },
+  },
+];
+
+function exploreGarmentSvg(type, hex) {
+  const fill = esc(hex || "#9CA3AF");
+  const stroke = "rgba(24, 24, 27, 0.35)";
+  if (type === "coat") {
+    return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M16 7l8 4 8-4 8 6-3 11-4-1v18H15V23l-4 1-3-11z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 11v30M19 9l5 6 5-6" fill="none" stroke="${stroke}" stroke-width="1.4"/></svg>`;
+  }
+  if (type === "bottom") {
+    return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 8h20l3 33h-9l-4-19-4 19h-9z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+  }
+  if (type === "shoes") {
+    return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 29c4 0 7-4 9-10l6 2c2 5 6 7 15 8 2 0 3 2 3 4v3H8v-7z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+  }
+  if (type === "bag") {
+    return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 17v-3a7 7 0 0 1 14 0v3" fill="none" stroke="${stroke}" stroke-width="1.8"/><rect x="10" y="17" width="28" height="22" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/></svg>`;
+  }
+  // default: top
+  return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M16 9c2 3 5 4 8 4s6-1 8-4l8 5-4 9-4-2v19H16V21l-4 2-4-9z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+}
+
+function renderExploreGrid() {
+  const grid = $("#explore-grid");
+  if (!grid) return;
+
+  if (!state.exploreExamples.length) {
+    state.exploreExamples = [...EXPLORE_CURATED_EXAMPLES];
+  }
+
+  const list =
+    state.exploreCategory === "all"
+      ? state.exploreExamples
+      : state.exploreExamples.filter((ex) => ex.category === state.exploreCategory);
+
+  grid.innerHTML = list
+    .map(
+      (ex) => `
+      <article class="explore-card" data-explore-id="${esc(ex.id)}">
+        <div class="explore-moodboard">
+          <span class="explore-ai-badge">AI Example</span>
+          <div class="explore-pieces-row">
+            ${ex.pieces
+              .map(
+                (p) => `
+              <div class="explore-piece-tile">
+                <div class="explore-piece-icon">${exploreGarmentSvg(p.type, p.hex)}</div>
+                <span class="explore-piece-label">${esc(p.name)}</span>
+                <span class="explore-piece-color">${esc(p.colorName)}</span>
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+        </div>
+
+        <div class="explore-body">
+          <div class="explore-title-row">
+            <h3>${esc(ex.title)}</h3>
+            <div class="explore-meta-pills">
+              <span class="explore-style-pill">${esc(ex.trendLabel)}</span>
+              <span class="explore-ctx-pill">${esc(ex.occasion)}</span>
+              <span class="explore-ctx-pill">${esc(ex.weatherLabel)}</span>
+            </div>
+          </div>
+
+          <div class="explore-palette-wrap">
+            <div class="explore-palette-bar" aria-label="60-30-10 color palette">
+              ${ex.palette
+                .map((c) => `<div style="width:${c.pct}%;background:${esc(c.hex)};"></div>`)
+                .join("")}
+            </div>
+            <div class="explore-palette-legend">
+              ${ex.palette
+                .map(
+                  (c) => `
+                <span><i class="explore-swatch-dot" style="background:${esc(c.hex)};"></i>${c.pct}% ${esc(c.name)}</span>
+              `
+                )
+                .join("")}
+            </div>
+          </div>
+
+          <div class="explore-explanation">
+            <p><strong>Style:</strong> ${esc(ex.explanation.aesthetic)}</p>
+            <p><strong>Proportion:</strong> ${esc(ex.explanation.proportion)}</p>
+            <p><strong>Color Theory:</strong> ${esc(ex.explanation.colorTheory)}</p>
+          </div>
+
+          <div class="explore-footer">
+            <button type="button" class="btn btn-primary" data-create-from-explore="${esc(ex.id)}">
+              Create Outfit in This Style
+            </button>
+          </div>
+        </div>
+      </article>
+    `
+    )
+    .join("");
+}
+
+function applyExploreStyleToStylist(exampleId) {
+  const ex = (state.exploreExamples.length ? state.exploreExamples : EXPLORE_CURATED_EXAMPLES).find(
+    (item) => item.id === exampleId
+  );
+  if (!ex) return;
+
+  state.activeInspiration = ex;
+  const trendSel = $("#trend-select");
+  if (trendSel && Array.from(trendSel.options).some((opt) => opt.value === ex.trendKey)) {
+    trendSel.value = ex.trendKey;
+    updateTrendDesc();
+  }
+  const occInput = $("#occ-input");
+  if (occInput) {
+    occInput.value = ex.occasion;
+  }
+  const anchorSel = $("#anchor-select");
+  if (anchorSel) {
+    anchorSel.value = "";
+  }
+
+  const banner = $("#stylist-inspiration-banner");
+  const bannerText = $("#stylist-inspiration-text");
+  if (banner && bannerText) {
+    bannerText.innerHTML = `<strong>Inspired by:</strong> ${esc(ex.title)} (${esc(ex.trendLabel)})`;
+    banner.classList.remove("hidden");
+  }
+
+  switchView("stylist");
+  generateOutfits();
 }
 
 /* ---------- SAVED OUTFITS ---------- */
@@ -2755,6 +3095,43 @@ function bindEvents() {
 
   $("#trend-select").addEventListener("change", updateTrendDesc);
   $("#generate-outfits-btn").addEventListener("click", generateOutfits);
+  $("#clear-inspiration-btn")?.addEventListener("click", () => {
+    state.activeInspiration = null;
+    $("#stylist-inspiration-banner")?.classList.add("hidden");
+  });
+
+  // Explore Styles controls
+  $("#explore-category-tabs")?.addEventListener("click", (e) => {
+    const tab = e.target.closest("[data-explore-cat]");
+    if (!tab) return;
+    state.exploreCategory = tab.dataset.exploreCat;
+    $$("#explore-category-tabs .pill").forEach((t) =>
+      t.classList.toggle("active", t === tab)
+    );
+    renderExploreGrid();
+  });
+
+  $("#explore-shuffle-btn")?.addEventListener("click", () => {
+    if (!state.exploreExamples.length) {
+      state.exploreExamples = [...EXPLORE_CURATED_EXAMPLES];
+    }
+    for (let i = state.exploreExamples.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [state.exploreExamples[i], state.exploreExamples[j]] = [
+        state.exploreExamples[j],
+        state.exploreExamples[i],
+      ];
+    }
+    renderExploreGrid();
+    toast("Shuffled AI style inspiration!");
+  });
+
+  $("#explore-grid")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-create-from-explore]");
+    if (btn) {
+      applyExploreStyleToStylist(btn.dataset.createFromExplore);
+    }
+  });
 
   $("#stylist-results").addEventListener("click", (e) => {
     const swapBtn = e.target.closest("[data-swap-outfit]");

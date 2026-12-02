@@ -215,6 +215,10 @@
           <svg viewBox="0 0 24 24" class="nav-icon"><path d="M12 3l2.2 5.3L20 10l-4.5 3.7L17 20l-5-3.2L7 20l1.5-6.3L4 10l5.8-1.7z"/></svg>
           <span>Outfit Stylist</span>
         </button>
+        <button type="button" class="nav-btn" data-view="explore">
+          <svg viewBox="0 0 24 24" class="nav-icon"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+          <span>Explore</span>
+        </button>
         <button type="button" class="nav-btn" data-view="saved">
           <svg viewBox="0 0 24 24" class="nav-icon"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
           <span>Saved Looks</span>
@@ -429,7 +433,37 @@
           <p id="trend-desc" class="trend-desc"></p>
         </div>
 
+        <div id="stylist-inspiration-banner" class="info-banner stylist-inspiration-banner hidden">
+          <span id="stylist-inspiration-text"></span>
+          <button type="button" id="clear-inspiration-btn" class="btn btn-sm btn-ghost">Clear</button>
+        </div>
+
         <div id="stylist-results" class="stylist-results"></div>
+      </section>
+
+      <!-- 3B. EXPLORE STYLES -->
+      <section id="view-explore" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h2>Explore Styles</h2>
+            <p class="view-sub">AI-generated outfit examples with style, proportion, and color theory breakdowns. Click any look to generate one from your own wardrobe.</p>
+          </div>
+          <button type="button" id="explore-shuffle-btn" class="btn btn-secondary">
+            Shuffle AI Inspiration
+          </button>
+        </div>
+
+        <div class="explore-toolbar">
+          <div class="quick-pills" id="explore-category-tabs">
+            <button type="button" class="pill active" data-explore-cat="all">All Styles</button>
+            <button type="button" class="pill" data-explore-cat="minimal">Minimal &amp; Tailored</button>
+            <button type="button" class="pill" data-explore-cat="casual">Casual &amp; Heritage</button>
+            <button type="button" class="pill" data-explore-cat="editorial">Editorial &amp; Date</button>
+            <button type="button" class="pill" data-explore-cat="utility">Utility &amp; Sport</button>
+          </div>
+        </div>
+
+        <div id="explore-grid" class="explore-grid"></div>
       </section>
 
       <!-- 4. SAVED LOOKS -->
@@ -502,6 +536,7 @@
                   <span>Default Starting Tab</span>
                   <select id="set-default-view">
                     <option value="wardrobe">Wardrobe</option>
+                    <option value="explore">Explore Styles</option>
                     <option value="stylist">Outfit Stylist</option>
                     <option value="stats">Wardrobe Stats</option>
                   </select>
@@ -602,6 +637,10 @@
       <button type="button" class="mnav-btn" data-view="stylist">
         <svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.3L20 10l-4.5 3.7L17 20l-5-3.2L7 20l1.5-6.3L4 10l5.8-1.7z"/></svg>
         <span>Stylist</span>
+      </button>
+      <button type="button" class="mnav-btn" data-view="explore">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+        <span>Explore</span>
       </button>
       <button type="button" class="mnav-btn" data-view="saved">
         <svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
