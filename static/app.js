@@ -1,6 +1,6 @@
 /* Atelier Wardrobe & AI Stylist Frontend (Zero-Server-Storage Architecture) */
 
-import { GoogleDriveStore, LocalBrowserStore } from "/static/storage.js";
+import { GoogleDriveStore, LocalBrowserStore } from "./storage.js";
 
 const FALLBACK_SUBCATEGORIES = {
   tops: ["T-Shirt", "Button-Up Shirt", "Crewneck Sweater", "Turtleneck", "Cardigan", "Hoodie / Sweatshirt", "Knit Top", "Polo", "Tank / Camisole", "Blouse"],

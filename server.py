@@ -154,6 +154,15 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                 self._send_file(target, cache_control="no-cache")
                 return
 
+            # Also serve static assets from root (matches Cloudflare Pages output layout)
+            rel_root = path.lstrip("/")
+            if rel_root:
+                static_root = STATIC_DIR.resolve()
+                root_candidate = (static_root / rel_root).resolve()
+                if str(root_candidate).startswith(str(static_root)) and root_candidate.is_file():
+                    self._send_file(root_candidate, cache_control="no-cache")
+                    return
+
             self._send_file(STATIC_DIR / "index.html", cache_control="no-cache")
         except Exception as exc:
             self._send_json(500, {"error": f"Server error: {exc}"})

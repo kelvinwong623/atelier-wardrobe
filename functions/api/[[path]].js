@@ -1,0 +1,177 @@
+/** Cloudflare Pages Functions catch-all API router for /api/* (Zero-Server-Storage). */
+
+import { evaluateAccess } from "../_lib/access.js";
+import {
+  analyzeGarment,
+  DEFAULT_SUBCATEGORIES,
+  recommendOutfits,
+  TREND_PROFILES,
+} from "../_lib/ai_stylist.js";
+import { FASHION_COLORS } from "../_lib/color_utils.js";
+import { buildStarterBundle } from "../_lib/starter_wardrobe.js";
+import { fetchWeatherForCity, fetchWeatherForCoords, searchCities } from "../_lib/weather.js";
+
+function jsonResponse(status, payload) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+export async function onRequest(context) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const method = request.method.toUpperCase();
+
+  try {
+    if (method === "GET") {
+      if (path === "/api/health") {
+        return jsonResponse(200, {
+          status: "ok",
+          storage_mode: "zero-server-storage",
+          runtime: "cloudflare-pages",
+          has_server_gemini_key: Boolean(String(env.GEMINI_API_KEY || "").trim()),
+        });
+      }
+
+      if (path === "/api/config") {
+        return jsonResponse(200, {
+          google_client_id: String(env.GOOGLE_CLIENT_ID || "").trim(),
+          has_server_gemini_key: Boolean(String(env.GEMINI_API_KEY || "").trim()),
+          storage_policy: "zero-server-storage",
+          default_subcategories: DEFAULT_SUBCATEGORIES,
+          fashion_colors: FASHION_COLORS.map(([name, hex, undertone, is_neutral]) => ({
+            name,
+            hex,
+            undertone,
+            is_neutral,
+          })),
+        });
+      }
+
+      if (path === "/api/trends") {
+        return jsonResponse(200, {
+          trends: Object.entries(TREND_PROFILES).map(([key, v]) => ({
+            key,
+            label: v.label,
+            description: v.description,
+          })),
+        });
+      }
+
+      if (path === "/api/starter-wardrobe") {
+        return jsonResponse(200, buildStarterBundle());
+      }
+
+      if (path === "/api/cities") {
+        const q = url.searchParams.get("q") || "";
+        return jsonResponse(200, { cities: await searchCities(q, 8) });
+      }
+
+      if (path === "/api/weather") {
+        const city = url.searchParams.get("city") || "";
+        const lat = url.searchParams.get("lat");
+        const lon = url.searchParams.get("lon");
+        const label = url.searchParams.get("label") || city;
+        try {
+          const wx =
+            lat && lon
+              ? await fetchWeatherForCoords(Number(lat), Number(lon), label)
+              : await fetchWeatherForCity(city);
+          return jsonResponse(200, wx);
+        } catch (err) {
+          return jsonResponse(400, { error: err.message || "Weather lookup failed." });
+        }
+      }
+
+      return jsonResponse(404, { error: "Endpoint not found." });
+    }
+
+    if (method === "POST") {
+      let body = {};
+      try {
+        const text = await request.text();
+        body = text ? JSON.parse(text) : {};
+      } catch {
+        return jsonResponse(400, { error: "Invalid JSON body." });
+      }
+
+      if (path === "/api/access/verify") {
+        const access = evaluateAccess(String(body.email || ""), env);
+        return jsonResponse(access.allowed ? 200 : 403, access);
+      }
+
+      if (path === "/api/analyze" || path === "/api/recommend") {
+        const userEmail = String(
+          request.headers.get("X-Atelier-User-Email") || body.user_email || ""
+        );
+        const access = evaluateAccess(userEmail, env);
+        if (!access.allowed) {
+          return jsonResponse(403, access);
+        }
+      }
+
+      if (path === "/api/analyze") {
+        const imageData = String(body.image_data || "");
+        let imageB64 = "";
+        let mime = "image/jpeg";
+        if (imageData) {
+          if (imageData.startsWith("data:")) {
+            const commaIdx = imageData.indexOf(",");
+            const header = commaIdx >= 0 ? imageData.slice(0, commaIdx) : "";
+            imageB64 = commaIdx >= 0 ? imageData.slice(commaIdx + 1) : "";
+            const m = header.match(/data:([^;]+)/);
+            if (m) mime = m[1];
+          } else {
+            imageB64 = imageData;
+          }
+        }
+        const result = await analyzeGarment({
+          imageB64: imageB64 || null,
+          mimeType: mime,
+          filename: String(body.filename || ""),
+          hint: String(body.hint || ""),
+          dominantHex: String(body.dominant_hex || "#3F3F46"),
+          secondaryHex: String(body.secondary_hex || ""),
+          extractedHexes: Array.isArray(body.extracted_hexes) ? body.extracted_hexes.map(String) : null,
+          existingSubcategories:
+            body.existing_subcategories && typeof body.existing_subcategories === "object"
+              ? body.existing_subcategories
+              : null,
+          geminiApiKey: String(body.gemini_api_key || ""),
+          env,
+        });
+        return jsonResponse(200, { analysis: result });
+      }
+
+      if (path === "/api/recommend") {
+        const wardrobe = body.wardrobe || [];
+        if (!Array.isArray(wardrobe)) {
+          return jsonResponse(400, { error: "Wardrobe must be a list of items." });
+        }
+        const result = await recommendOutfits({
+          wardrobe,
+          occasion: String(body.occasion || ""),
+          tempF: Number(body.temp_f ?? 68),
+          condition: String(body.condition || "mild"),
+          trend: String(body.trend || "balanced"),
+          anchorItemId: body.anchor_item_id || null,
+          limit: Number(body.limit ?? 3),
+          geminiApiKey: String(body.gemini_api_key || ""),
+          env,
+        });
+        return jsonResponse(200, result);
+      }
+
+      return jsonResponse(404, { error: "Endpoint not found." });
+    }
+
+    return jsonResponse(405, { error: "Method not allowed." });
+  } catch (err) {
+    return jsonResponse(500, { error: `Server error: ${err.message || err}` });
+  }
+}

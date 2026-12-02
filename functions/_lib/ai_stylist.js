@@ -1,0 +1,709 @@
+/** AI garment scanning (Gemini Vision + Local Smart Scan) and fashion outfit engine for Cloudflare Pages. */
+
+import {
+  evaluatePaletteHarmony,
+  extractItemColors,
+  nearestFashionColor,
+  normalizeColorList,
+} from "./color_utils.js";
+
+export const CATEGORIES = ["tops", "bottoms", "outerwear", "dresses", "shoes", "accessories"];
+
+export const DEFAULT_SUBCATEGORIES = {
+  tops: ["T-Shirt", "Button-Up Shirt", "Crewneck Sweater", "Turtleneck", "Cardigan", "Hoodie / Sweatshirt", "Knit Top", "Polo", "Tank / Camisole", "Blouse"],
+  bottoms: ["Straight Jeans", "Wide-Leg Jeans", "Slim Jeans", "Tailored Trousers", "Chinos", "Shorts", "Midi Skirt", "Mini Skirt", "Joggers / Sweatpants", "Cargo Pants"],
+  outerwear: ["Overcoat", "Trench Coat", "Blazer", "Field / Utility Jacket", "Bomber Jacket", "Denim Jacket", "Leather Jacket", "Puffer / Parka", "Rain Shell"],
+  dresses: ["Midi Dress", "Maxi Dress", "Mini Dress", "Slip Dress", "Shirt Dress", "Jumpsuit / Romper"],
+  shoes: ["Low-Top Sneakers", "Running Sneakers", "Chelsea Boots", "Lace-Up Boots", "Loafers", "Dress Shoes / Oxfords", "Heels / Pumps", "Sandals / Slides", "Flats / Mules"],
+  accessories: ["Tote Bag", "Crossbody Bag", "Backpack", "Belt", "Scarf", "Hat / Cap", "Beanie", "Watch / Jewelry", "Sunglasses"],
+};
+
+export const TREND_PROFILES = {
+  balanced: {
+    label: "Current Mix (2026 Editorial)",
+    description: "Balanced modern styling blending clean tailoring, relaxed proportions, and tonal layers.",
+    preferred_colors: ["ivory", "espresso", "navy", "charcoal", "camel", "burgundy", "olive", "cream", "denim"],
+    preferred_fits: ["relaxed", "tailored", "straight", "boxy", "regular"],
+    preferred_tags: ["minimal", "tailored", "classic", "casual", "elevated", "layered"],
+    tip: "Modern Editorial Balance: Clean anchor pieces paired with one relaxed or tactile element.",
+  },
+  "quiet-luxury": {
+    label: "Quiet Luxury & Tailoring",
+    description: "Understated tonal neutrals, crisp tailoring, cashmere/wool textures, and zero loud logos.",
+    preferred_colors: ["ivory", "cream", "oatmeal", "camel", "espresso", "charcoal", "navy", "black", "stone", "taupe"],
+    preferred_fits: ["tailored", "relaxed", "wide", "straight"],
+    preferred_tags: ["minimal", "tailored", "classic", "elevated", "smart", "knit", "linen", "wool"],
+    tip: "Quiet Luxury: Stick to rich neutrals and let drape, texture, and tailoring do the talking.",
+  },
+  "90s-relaxed": {
+    label: "90s Relaxed Heritage",
+    description: "Straight or wide-leg denim, boxy tees, vintage leather or suede layers, and clean retro sneakers.",
+    preferred_colors: ["denim", "white", "black", "grey", "navy", "espresso", "burgundy", "olive"],
+    preferred_fits: ["relaxed", "boxy", "wide", "straight", "oversized"],
+    preferred_tags: ["vintage", "90s", "denim", "casual", "street", "retro", "relaxed"],
+    tip: "90s Heritage Proportion: Ground a boxy or relaxed top with straight-leg denim and clean low-profile shoes.",
+  },
+  "utility-earth": {
+    label: "Utility & Gorpcore Edge",
+    description: "Earth-toned layers, weatherproof technical shells, cargo/utility textures, and sturdy footwear.",
+    preferred_colors: ["olive", "sage", "khaki", "sand", "charcoal", "black", "rust", "terracotta", "forest"],
+    preferred_fits: ["relaxed", "oversized", "regular"],
+    preferred_tags: ["utility", "gorpcore", "outdoor", "technical", "cargo", "street", "layered"],
+    tip: "Utility Styling: Pair rugged earth tones or technical outerwear with clean neutral base layers.",
+  },
+  "espresso-burgundy": {
+    label: "Espresso, Burgundy & Cream",
+    description: "2026 standout palette: deep espresso and wine/burgundy tones softened with butter cream or ivory.",
+    preferred_colors: ["espresso", "chocolate", "burgundy", "oxblood", "ivory", "butter", "cream", "camel", "sand"],
+    preferred_fits: ["tailored", "relaxed", "regular"],
+    preferred_tags: ["editorial", "elevated", "date", "autumn", "smart", "classic"],
+    tip: "Espresso & Burgundy Trend: Swap stark black for rich espresso brown or oxblood, brightened with warm ivory.",
+  },
+  "smart-athleisure": {
+    label: "Smart Athleisure",
+    description: "Structured coats or crisp overshirts layered cleanly over relaxed knits, joggers, or sleek sneakers.",
+    preferred_colors: ["grey", "black", "white", "navy", "sage", "stone", "charcoal"],
+    preferred_fits: ["relaxed", "slim", "regular", "boxy"],
+    preferred_tags: ["athleisure", "sporty", "minimal", "casual", "travel", "comfort"],
+    tip: "High-Low Sport Chic: Elevate comfortable basics by topping them with a structured jacket or trench.",
+  },
+  "preppy-layered": {
+    label: "Preppy Layered",
+    description: "Crisp oxfords, fine knits draped or layered, tailored chinos/pleated bottoms, and loafers.",
+    preferred_colors: ["navy", "powder", "ivory", "camel", "burgundy", "forest", "khaki", "white"],
+    preferred_fits: ["regular", "tailored", "relaxed"],
+    preferred_tags: ["preppy", "ivy", "classic", "smart", "layered", "knit"],
+    tip: "Modern Prep: Contrast crisp shirting with textured knitwear and heritage loafers or clean sneakers.",
+  },
+};
+
+function extractJsonBlock(text) {
+  let cleaned = String(text || "").trim();
+  const fence = cleaned.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/);
+  if (fence) cleaned = fence[1];
+  else {
+    const brace = cleaned.match(/(\{[\s\S]*\})/);
+    if (brace) cleaned = brace[1];
+  }
+  return JSON.parse(cleaned);
+}
+
+async function callGemini(apiKey, prompt, imageB64 = null, mimeType = "image/jpeg") {
+  if (!apiKey) return null;
+  const parts = [{ text: prompt }];
+  if (imageB64) {
+    parts.push({ inline_data: { mime_type: mimeType || "image/jpeg", data: imageB64 } });
+  }
+  const url =
+    "https://generativelanguage.googleapis.com/v1beta/models/" +
+    `gemini-2.5-flash:generateContent?key=${apiKey.trim()}`;
+  try {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts }],
+        generationConfig: { temperature: 0.25, responseMimeType: "application/json" },
+      }),
+    });
+    if (!resp.ok) return null;
+    const body = await resp.json();
+    const textParts = body.candidates?.[0]?.content?.parts || [];
+    const combined = textParts.map((p) => p.text || "").join("\n");
+    return extractJsonBlock(combined);
+  } catch {
+    return null;
+  }
+}
+
+function normalizeSubcategory(cat, rawSubcat) {
+  const cleaned = String(rawSubcat || "").trim().slice(0, 50);
+  const defaults = DEFAULT_SUBCATEGORIES[cat] || [];
+  if (!cleaned) return defaults[0] || "Everyday Piece";
+  const low = cleaned.toLowerCase();
+  const synonyms = {
+    "boxy t-shirt": "T-Shirt",
+    "t-shirt / top": "T-Shirt",
+    "casual top": "T-Shirt",
+    tee: "T-Shirt",
+    "crewneck knit": "Crewneck Sweater",
+    "knitwear / sweater": "Crewneck Sweater",
+    sweater: "Crewneck Sweater",
+    jeans: "Straight Jeans",
+    trousers: "Tailored Trousers",
+    "active / lounge pants": "Joggers / Sweatpants",
+    skirt: "Midi Skirt",
+    coat: "Overcoat",
+    "field / shell jacket": "Field / Utility Jacket",
+    jacket: "Field / Utility Jacket",
+    dress: "Midi Dress",
+    sneakers: "Low-Top Sneakers",
+    boots: "Chelsea Boots",
+    "dress shoes / loafers": "Loafers",
+    sandals: "Sandals / Slides",
+    accessory: "Tote Bag",
+  };
+  if (synonyms[low]) return synonyms[low];
+  const found = defaults.find((o) => o.toLowerCase() === low);
+  if (found) return found;
+  return cleaned
+    .split(/\s+/)
+    .map((w) => (w === w.toLowerCase() ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+    .join(" ");
+}
+
+function normalizeGarmentFields(raw, fallbackHex = "#3F3F46") {
+  let cat = String(raw.category || "tops").toLowerCase().trim();
+  if (!CATEGORIES.includes(cat)) {
+    const alias = {
+      top: "tops", shirt: "tops", shirts: "tops",
+      bottom: "bottoms", pants: "bottoms", jeans: "bottoms",
+      coat: "outerwear", jacket: "outerwear", dress: "dresses",
+      shoe: "shoes", footwear: "shoes", accessory: "accessories",
+    };
+    cat = alias[cat] || "tops";
+  }
+
+  let rawPrimary = String(raw.primary_hex || fallbackHex).trim();
+  if (!/^#[0-9a-fA-F]{6}$/.test(rawPrimary)) rawPrimary = fallbackHex;
+  const rawSecondary = String(raw.secondary_hex || "").trim();
+
+  const colors = normalizeColorList(raw.colors, rawPrimary, rawSecondary);
+  const primaryHex = colors[0].hex;
+  const primaryColor = colors[0].name;
+  const subcat = normalizeSubcategory(cat, raw.subcategory);
+
+  let formality = parseInt(raw.formality ?? 2, 10);
+  if (Number.isNaN(formality)) formality = 2;
+  formality = Math.max(1, Math.min(5, formality));
+
+  let seasons = raw.seasons || ["spring", "summer", "fall"];
+  if (typeof seasons === "string") {
+    seasons = seasons.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  }
+  let validSeasons = seasons.filter((s) => ["spring", "summer", "fall", "winter"].includes(s));
+  if (!validSeasons.length) validSeasons = ["spring", "fall"];
+
+  let tempMin = parseInt(raw.temp_min_f ?? 50, 10);
+  let tempMax = parseInt(raw.temp_max_f ?? 78, 10);
+  if (Number.isNaN(tempMin)) tempMin = 50;
+  if (Number.isNaN(tempMax)) tempMax = 78;
+  if (tempMin > tempMax) [tempMin, tempMax] = [tempMax, tempMin];
+
+  let weatherTags = raw.weather_tags || [];
+  if (typeof weatherTags === "string") {
+    weatherTags = weatherTags.split(",").map((w) => w.trim().toLowerCase()).filter(Boolean);
+  }
+  let styleTags = raw.style_tags || [];
+  if (typeof styleTags === "string") {
+    styleTags = styleTags.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
+  }
+
+  return {
+    name: String(raw.name || `${primaryColor} ${subcat}`).trim().slice(0, 80),
+    category: cat,
+    subcategory: subcat,
+    colors,
+    primary_color: primaryColor.slice(0, 40),
+    primary_hex: primaryHex.toUpperCase(),
+    pattern: String(raw.pattern || "Solid").trim().slice(0, 40),
+    fabric: String(raw.fabric || "Cotton").trim().slice(0, 40),
+    fit: String(raw.fit || "Regular").trim().slice(0, 30),
+    formality,
+    seasons: validSeasons,
+    temp_min_f: Math.max(-10, Math.min(110, tempMin)),
+    temp_max_f: Math.max(-10, Math.min(115, tempMax)),
+    weather_tags: weatherTags.slice(0, 6),
+    style_tags: styleTags.slice(0, 8),
+    notes: String(raw.notes || "").trim().slice(0, 300),
+  };
+}
+
+function localSmartScan({
+  filename = "",
+  hint = "",
+  dominantHex = "#3F3F46",
+  secondaryHex = "",
+  extractedHexes = null,
+}) {
+  const text = `${filename} ${hint}`.toLowerCase();
+  const rawHexList = extractedHexes?.length
+    ? extractedHexes
+    : [dominantHex, ...(secondaryHex ? [secondaryHex] : [])];
+  const colors = normalizeColorList(rawHexList, dominantHex, secondaryHex);
+  const colorName = colors[0].name;
+
+  const rules = [
+    [["trench"], "outerwear", "Trench Coat", "Cotton Gabardine", 3, ["spring", "fall"], 42, 66, ["water-resistant", "windproof"], ["classic", "layered", "tailored"]],
+    [["puffer", "parka"], "outerwear", "Puffer / Parka", "Technical Nylon", 2, ["winter", "fall"], 5, 45, ["insulated", "windproof", "water-resistant"], ["utility", "winter", "layered"]],
+    [["overcoat", "coat"], "outerwear", "Overcoat", "Wool Blend", 4, ["fall", "winter"], 18, 58, ["windproof", "insulated"], ["classic", "layered", "tailored"]],
+    [["blazer", "suit jacket", "sport coat"], "outerwear", "Blazer", "Wool", 4, ["spring", "fall", "winter"], 45, 72, [], ["tailored", "smart", "minimal"]],
+    [["bomber"], "outerwear", "Bomber Jacket", "Nylon / Twill", 2, ["spring", "fall"], 45, 68, ["windproof"], ["casual", "street", "layered"]],
+    [["denim jacket"], "outerwear", "Denim Jacket", "Denim", 2, ["spring", "fall"], 48, 72, [], ["90s", "casual", "denim"]],
+    [["leather"], "outerwear", "Leather Jacket", "Leather", 3, ["spring", "fall", "winter"], 40, 66, ["windproof"], ["classic", "street", "elevated"]],
+    [["rain", "shell", "windbreaker", "anorak"], "outerwear", "Rain Shell", "Technical Shell", 2, ["spring", "fall"], 42, 70, ["waterproof", "windproof"], ["utility", "gorpcore"]],
+    [["jacket"], "outerwear", "Field / Utility Jacket", "Cotton Twill", 2, ["spring", "fall"], 42, 68, ["windproof"], ["casual", "layered", "utility"]],
+    [["hoodie", "sweatshirt"], "tops", "Hoodie / Sweatshirt", "Cotton Fleece", 1, ["fall", "winter", "spring"], 38, 68, ["insulated"], ["casual", "athleisure", "relaxed"]],
+    [["cardigan"], "tops", "Cardigan", "Knit Wool / Cotton", 3, ["fall", "winter", "spring"], 42, 70, ["insulated"], ["layered", "preppy", "cozy"]],
+    [["turtleneck"], "tops", "Turtleneck", "Merino Knit", 3, ["fall", "winter"], 25, 60, ["insulated"], ["quiet-luxury", "minimal", "tailored"]],
+    [["pullover", "sweater", "knit", "crewneck"], "tops", "Crewneck Sweater", "Knit Cotton", 2, ["fall", "winter", "spring"], 38, 66, ["insulated"], ["cozy", "layered", "casual"]],
+    [["polo"], "tops", "Polo", "Pique Cotton", 3, ["spring", "summer", "fall"], 58, 88, ["breathable"], ["preppy", "smart", "classic"]],
+    [["blouse"], "tops", "Blouse", "Silk / Viscose", 3, ["spring", "summer", "fall"], 55, 85, ["breathable"], ["elevated", "smart"]],
+    [["oxford", "button", "dress shirt"], "tops", "Button-Up Shirt", "Cotton", 3, ["spring", "summer", "fall"], 52, 82, ["breathable"], ["smart", "classic", "tailored"]],
+    [["tank", "camisole"], "tops", "Tank / Camisole", "Ribbed Cotton", 1, ["summer", "spring"], 68, 100, ["breathable"], ["summer", "minimal", "layered"]],
+    [["tee", "t-shirt", "tshirt", "top", "shirt"], "tops", "T-Shirt", "Cotton", 1, ["spring", "summer", "fall"], 60, 95, ["breathable"], ["casual", "minimal", "everyday"]],
+    [["wide"], "bottoms", "Wide-Leg Jeans", "Denim", 2, ["spring", "fall", "winter"], 32, 78, [], ["90s", "relaxed", "denim"]],
+    [["jean", "denim"], "bottoms", "Straight Jeans", "Denim", 2, ["spring", "fall", "winter"], 30, 78, [], ["casual", "denim", "90s", "everyday"]],
+    [["cargo"], "bottoms", "Cargo Pants", "Cotton Ripstop", 2, ["spring", "fall"], 45, 78, [], ["utility", "gorpcore", "street"]],
+    [["chino"], "bottoms", "Chinos", "Cotton Twill", 3, ["spring", "summer", "fall"], 48, 84, [], ["preppy", "smart", "classic"]],
+    [["trouser", "slack", "pleated", "pant"], "bottoms", "Tailored Trousers", "Wool / Twill", 4, ["spring", "summer", "fall", "winter"], 40, 82, [], ["tailored", "smart", "minimal"]],
+    [["short", "bermuda"], "bottoms", "Shorts", "Cotton / Linen", 1, ["summer", "spring"], 70, 105, ["breathable"], ["casual", "summer"]],
+    [["skirt", "midi", "maxi"], "bottoms", "Midi Skirt", "Viscose / Cotton", 3, ["spring", "summer", "fall"], 55, 88, ["breathable"], ["elevated", "chic"]],
+    [["jogger", "sweatpant", "legging", "track"], "bottoms", "Joggers / Sweatpants", "Fleece / Tech", 1, ["fall", "winter", "spring"], 35, 72, [], ["athleisure", "comfort", "sporty"]],
+    [["jumpsuit", "romper"], "dresses", "Jumpsuit / Romper", "Cotton / Linen", 3, ["spring", "summer", "fall"], 58, 88, ["breathable"], ["elevated", "chic"]],
+    [["slip"], "dresses", "Slip Dress", "Silk Blend", 4, ["spring", "summer", "fall"], 58, 90, ["breathable"], ["elevated", "date", "quiet-luxury"]],
+    [["dress", "gown"], "dresses", "Midi Dress", "Cotton / Silk Blend", 3, ["spring", "summer", "fall"], 58, 90, ["breathable"], ["elevated", "chic"]],
+    [["runner", "running"], "shoes", "Running Sneakers", "Mesh", 1, ["spring", "summer", "fall"], 40, 95, ["breathable"], ["athleisure", "sporty"]],
+    [["sneaker", "trainer"], "shoes", "Low-Top Sneakers", "Leather / Mesh", 2, ["spring", "summer", "fall", "winter"], 30, 95, [], ["casual", "minimal", "everyday"]],
+    [["chelsea", "boot", "combat"], "shoes", "Chelsea Boots", "Leather", 3, ["fall", "winter", "spring"], 15, 65, ["water-resistant"], ["classic", "utility", "layered"]],
+    [["loafer", "oxford shoe", "derby"], "shoes", "Loafers", "Leather", 4, ["spring", "summer", "fall"], 42, 85, [], ["tailored", "smart", "quiet-luxury"]],
+    [["heel", "pump"], "shoes", "Heels / Pumps", "Leather", 4, ["spring", "summer", "fall"], 50, 88, [], ["elevated", "date", "formal"]],
+    [["flat", "mule"], "shoes", "Flats / Mules", "Leather", 3, ["spring", "summer", "fall"], 52, 88, [], ["minimal", "chic"]],
+    [["sandal", "slide", "flip"], "shoes", "Sandals / Slides", "Leather / Rubber", 1, ["summer"], 72, 105, ["breathable"], ["summer", "casual"]],
+    [["scarf"], "accessories", "Scarf", "Wool / Silk", 3, ["fall", "winter", "spring"], 15, 65, ["insulated"], ["layered", "classic"]],
+    [["beanie"], "accessories", "Beanie", "Knit Wool", 1, ["winter", "fall"], 10, 50, ["insulated"], ["casual", "winter"]],
+    [["hat", "cap"], "accessories", "Hat / Cap", "Cotton Twill", 1, ["spring", "summer", "fall"], 45, 98, [], ["casual", "sporty"]],
+    [["belt"], "accessories", "Belt", "Leather", 3, ["spring", "summer", "fall", "winter"], 10, 100, [], ["classic", "tailored"]],
+    [["watch", "ring", "necklace", "jewelry"], "accessories", "Watch / Jewelry", "Metal / Leather", 3, ["spring", "summer", "fall", "winter"], 10, 100, [], ["minimal", "elevated"]],
+    [["sunglass"], "accessories", "Sunglasses", "Acetate", 2, ["spring", "summer", "fall"], 40, 105, [], ["summer", "classic"]],
+    [["bag", "tote", "crossbody", "backpack"], "accessories", "Tote Bag", "Leather / Canvas", 2, ["spring", "summer", "fall", "winter"], 15, 100, [], ["everyday", "minimal"]],
+  ];
+
+  const matched = rules.find(([kws]) => kws.some((kw) => text.includes(kw)));
+  let cat = "tops", subcat = "T-Shirt", fabric = "Cotton", formality = 2;
+  let seasons = ["spring", "summer", "fall"], tmin = 52, tmax = 82;
+  let wtags = ["breathable"], stags = ["everyday", "minimal"], fit = "Regular";
+
+  if (matched) {
+    [, cat, subcat, fabric, formality, seasons, tmin, tmax, wtags, stags] = matched;
+    wtags = [...wtags];
+    if (text.includes("linen")) {
+      fabric = "Linen";
+      if (!wtags.includes("breathable")) wtags.push("breathable");
+    } else if (text.includes("wool") || text.includes("cashmere")) {
+      fabric = "Wool / Cashmere";
+      if (!wtags.includes("insulated")) wtags.push("insulated");
+    } else if (text.includes("rain") || text.includes("gore") || text.includes("shell")) {
+      wtags = Array.from(new Set([...wtags, "waterproof", "windproof"]));
+    }
+    if (text.includes("oversized") || text.includes("boxy")) fit = "Oversized";
+    else if (text.includes("relaxed") || text.includes("wide")) fit = "Relaxed";
+    else if (text.includes("slim") || text.includes("fitted")) fit = "Slim";
+    else if (text.includes("tailored")) fit = "Tailored";
+  }
+
+  let pattern = colors.length >= 3 ? "Multi-Tone" : "Solid";
+  for (const [kw, pName] of [
+    ["stripe", "Striped"], ["plaid", "Plaid"], ["check", "Checked"],
+    ["floral", "Floral"], ["polka", "Polka Dot"], ["knit", "Textured Knit"],
+    ["rib", "Ribbed"], ["camo", "Camo"], ["colorblock", "Colorblock"],
+  ]) {
+    if (text.includes(kw)) {
+      pattern = pName;
+      break;
+    }
+  }
+
+  const normalized = normalizeGarmentFields(
+    {
+      name: `${colorName} ${subcat}`,
+      category: cat,
+      subcategory: subcat,
+      colors,
+      pattern,
+      fabric,
+      fit,
+      formality,
+      seasons,
+      temp_min_f: tmin,
+      temp_max_f: tmax,
+      weather_tags: wtags,
+      style_tags: stags,
+      notes: "Auto-categorized via Local Color & Smart Scan. Adjust any field manually if needed.",
+    },
+    dominantHex
+  );
+  normalized.ai_source = "local-smart-scan";
+  normalized.ai_confidence = matched ? 0.75 : 0.58;
+  return normalized;
+}
+
+export async function analyzeGarment({
+  imageB64 = null,
+  mimeType = "image/jpeg",
+  filename = "",
+  hint = "",
+  dominantHex = "#3F3F46",
+  secondaryHex = "",
+  extractedHexes = null,
+  existingSubcategories = null,
+  geminiApiKey = "",
+  env = {},
+}) {
+  const apiKey = String(geminiApiKey || env.GEMINI_API_KEY || "").trim();
+  if (apiKey && imageB64) {
+    const mergedSubcats = {};
+    for (const c of CATEGORIES) {
+      const base = [...(DEFAULT_SUBCATEGORIES[c] || [])];
+      const extra = existingSubcategories && Array.isArray(existingSubcategories[c]) ? existingSubcategories[c] : [];
+      for (const sc of extra) {
+        if (typeof sc === "string" && sc.trim() && !base.includes(sc.trim())) base.push(sc.trim());
+      }
+      mergedSubcats[c] = base;
+    }
+
+    const prompt =
+      "You are an expert fashion archivist and wardrobe stylist. " +
+      "Analyze the clothing item in this photo and return ONLY a JSON object with these exact keys:\n" +
+      '{\n' +
+      '  "name": "concise 2-5 word item title e.g. Navy Merino Crewneck Sweater",\n' +
+      '  "category": "one of: tops, bottoms, outerwear, dresses, shoes, accessories",\n' +
+      '  "subcategory": "prefer choosing an exact match from Existing Subcategories below when accurate, or create a concise 1-3 word Title-Case subcategory",\n' +
+      '  "colors": ["#RRGGBB main color first", "#RRGGBB optional 2nd color", "#RRGGBB optional 3rd+ colors if multi-colored"],\n' +
+      '  "pattern": "Solid, Striped, Plaid, Floral, Textured Knit, Colorblock, Graphic, etc.",\n' +
+      '  "fabric": "likely material e.g. Cotton, Denim, Wool, Linen, Leather, Technical Nylon",\n' +
+      '  "fit": "one of: Slim, Regular, Relaxed, Oversized, Tailored, Boxy, Straight, Wide",\n' +
+      '  "formality": 1 to 5 integer (1=athletic/lounge, 2=casual, 3=smart-casual, 4=business/dressy, 5=formal),\n' +
+      '  "seasons": ["subset of spring, summer, fall, winter"],\n' +
+      '  "temp_min_f": integer minimum comfortable Fahrenheit temperature,\n' +
+      '  "temp_max_f": integer maximum comfortable Fahrenheit temperature,\n' +
+      '  "weather_tags": ["subset of waterproof, water-resistant, windproof, insulated, breathable"],\n' +
+      '  "style_tags": ["3 to 5 style keywords e.g. minimal, quiet-luxury, 90s, tailored, utility, preppy"],\n' +
+      '  "notes": "one short styling tip for wearing this piece"\n' +
+      '}\n' +
+      `Existing Subcategories by category: ${JSON.stringify(mergedSubcats)}\n` +
+      (hint ? `User hint/label: ${hint}\n` : "");
+
+    const aiRaw = await callGemini(apiKey, prompt, imageB64, mimeType);
+    if (aiRaw) {
+      const normalized = normalizeGarmentFields(aiRaw, dominantHex);
+      normalized.ai_source = "gemini";
+      normalized.ai_confidence = 0.94;
+      return normalized;
+    }
+  }
+
+  return localSmartScan({ filename, hint, dominantHex, secondaryHex, extractedHexes });
+}
+
+function inferOccasionTarget(occasion) {
+  const low = String(occasion || "").toLowerCase().trim();
+  if (!low) return [2.3, "Everyday Versatile", ["casual", "everyday", "minimal"]];
+  const mapping = [
+    [["wedding", "gala", "cocktail", "black tie", "formal", "ceremony"], 4.6, "Formal / Special Event", ["formal", "elevated", "tailored"]],
+    [["interview", "presentation", "client", "boardroom", "conference", "work", "office", "business"], 3.6, "Work / Smart Tailored", ["tailored", "smart", "classic", "minimal"]],
+    [["date", "dinner", "gallery", "museum", "theater", "bar", "night out", "anniversary"], 3.2, "Date / Evening Out", ["elevated", "chic", "date", "tailored"]],
+    [["brunch", "coffee", "lunch", "shopping", "casual", "hangout", "weekend", "walk"], 2.0, "Casual Daytime", ["casual", "everyday", "90s", "relaxed"]],
+    [["gym", "workout", "run", "hike", "errand", "flight", "travel", "airport"], 1.3, "Active / Travel Comfort", ["athleisure", "sporty", "comfort", "utility", "travel"]],
+    [["rain", "commute", "outdoor", "festival", "concert"], 2.1, "Outdoor / All-Weather", ["utility", "layered", "street"]],
+  ];
+  for (const [kws, targetForm, label, tags] of mapping) {
+    if (kws.some((k) => low.includes(k))) return [targetForm, label, tags];
+  }
+  return [2.5, occasion, ["elevated", "casual"]];
+}
+
+function scoreWeatherFit(items, tempF, condition) {
+  let score = 16;
+  const tips = [];
+  const cond = String(condition || "mild").toLowerCase();
+  const hasOuter = items.some((i) => i.category === "outerwear");
+  const allWeatherTags = new Set(items.flatMap((i) => i.weather_tags || []));
+  const allText = items.map((i) => `${i.name || ""} ${i.subcategory || ""} ${i.fabric || ""}`.toLowerCase()).join(" ");
+
+  let inRange = 0;
+  for (const it of items) {
+    const tmin = Number(it.temp_min_f ?? 45);
+    const tmax = Number(it.temp_max_f ?? 82);
+    if (tmin - 5 <= tempF && tempF <= tmax + 5) inRange += 1;
+    else if (tempF < tmin - 12 || tempF > tmax + 12) score -= 3.5;
+  }
+  if (items.length) score += (inRange / items.length) * 4;
+
+  if (tempF <= 58) {
+    if (hasOuter) {
+      score += 3.5;
+      tips.push(`Thermal Layering: Outerwear included for ${tempF}°F temperatures.`);
+    } else score -= 5;
+  } else if (tempF >= 78) {
+    if (hasOuter) score -= 5.5;
+    if (allWeatherTags.has("breathable") || ["linen", "cotton", "short"].some((f) => allText.includes(f))) {
+      score += 3;
+      tips.push(`Warm-Weather Breathability: Lightweight fabrics keep ${tempF}°F comfortable.`);
+    }
+  }
+
+  if (cond === "rainy" || cond === "snowy") {
+    if (allWeatherTags.has("waterproof") || allWeatherTags.has("water-resistant")) {
+      score += 3.5;
+      tips.push(`Weather Protection: Water-resistant piece selected for ${cond} conditions.`);
+    } else if (hasOuter) score += 1;
+    else score -= 4;
+    if (allText.includes("sandal") || allText.includes("suede")) score -= 5;
+  } else if (cond === "windy") {
+    if (allWeatherTags.has("windproof") || hasOuter) {
+      score += 2.5;
+      tips.push("Wind-Ready Layer: Outer layer blocks wind chill.");
+    }
+  } else if (cond === "hot" || cond === "humid") {
+    if (allText.includes("wool") || allText.includes("fleece")) score -= 6;
+    else if (allWeatherTags.has("breathable")) score += 2.5;
+  }
+
+  return [Math.round(Math.max(0, Math.min(24, score)) * 10) / 10, tips];
+}
+
+function scoreOccasionFit(items, occasion) {
+  const [targetForm, occLabel, occTags] = inferOccasionTarget(occasion);
+  const formalities = items.map((i) => Number(i.formality ?? 2));
+  const avgForm = formalities.reduce((a, b) => a + b, 0) / formalities.length;
+  let score = Math.max(4, 15 - Math.abs(avgForm - targetForm) * 4);
+  const spread = Math.max(...formalities) - Math.min(...formalities);
+  if (spread >= 3) score -= 3.5;
+  else if (spread <= 1) score += 2.5;
+
+  const itemTags = new Set(items.flatMap((i) => (i.style_tags || []).map((t) => t.toLowerCase())));
+  const overlap = occTags.filter((t) => itemTags.has(t)).length;
+  score += Math.min(3, overlap * 1.2);
+
+  return [Math.round(Math.max(0, Math.min(20, score)) * 10) / 10, [`Occasion Fit (${occLabel}): Piece formalities align at ${avgForm.toFixed(1)}/5.`]];
+}
+
+function scoreProportionTexture(items) {
+  let score = 6;
+  const tips = [];
+  const byCat = Object.fromEntries(items.map((i) => [i.category, i]));
+  const top = byCat.tops;
+  const bottom = byCat.bottoms;
+  const outer = byCat.outerwear;
+
+  if (top && bottom) {
+    const tf = String(top.fit || "Regular").toLowerCase();
+    const bf = String(bottom.fit || "Regular").toLowerCase();
+    if (
+      (["relaxed", "oversized", "boxy"].includes(tf) && ["slim", "tailored", "regular", "straight"].includes(bf)) ||
+      (["relaxed", "wide", "straight"].includes(bf) && ["slim", "tailored", "regular"].includes(tf))
+    ) {
+      score += 2;
+      tips.push("Proportion Balance: Contrasting volumes between top and bottom create an intentional silhouette.");
+    } else if (outer && ["tailored", "relaxed"].includes(String(outer.fit || "").toLowerCase())) {
+      score += 1.5;
+    }
+  }
+
+  const fabrics = new Set(items.map((i) => String(i.fabric || "").toLowerCase()).filter(Boolean));
+  if (fabrics.size >= 2) {
+    score += 2;
+    tips.push("Texture Contrast: Mixing materials (e.g., denim, knit, leather, cotton) adds visual richness.");
+  }
+  return [Math.round(Math.min(10, score) * 10) / 10, tips];
+}
+
+function scoreTrendFit(items, trendKey) {
+  const profile = TREND_PROFILES[trendKey] || TREND_PROFILES.balanced;
+  let score = 4.5;
+  for (const it of items) {
+    const cnames = extractItemColors(it).map((c) => c.name.toLowerCase()).join(" ");
+    const fit = String(it.fit || "").toLowerCase();
+    const tags = (it.style_tags || []).map((t) => String(t).toLowerCase());
+    if (profile.preferred_colors.some((pc) => cnames.includes(pc))) score += 1;
+    if (profile.preferred_fits.includes(fit)) score += 0.6;
+    if (tags.some((pt) => profile.preferred_tags.includes(pt))) score += 0.8;
+  }
+  return [Math.round(Math.min(10, score) * 10) / 10, [profile.tip]];
+}
+
+function buildSwapOptions(combo, byCat) {
+  const selectedIds = new Set(combo.map((i) => i.id));
+  const swaps = {};
+  for (const it of combo) {
+    const cat = it.category;
+    const alts = (byCat[cat] || []).filter((cand) => !selectedIds.has(cand.id));
+    swaps[cat] = alts.slice(0, 8).map((a) => ({
+      id: a.id,
+      name: a.name,
+      colors: extractItemColors(a),
+      primary_color: a.primary_color || "",
+      primary_hex: a.primary_hex || "#3F3F46",
+      image_data: a.image_data || a.image_path || "",
+    }));
+  }
+  return swaps;
+}
+
+export async function recommendOutfits({
+  wardrobe = [],
+  occasion = "",
+  tempF = 68,
+  condition = "mild",
+  trend = "balanced",
+  anchorItemId = null,
+  limit = 3,
+  geminiApiKey = "",
+  env = {},
+}) {
+  if (!wardrobe.length) {
+    return {
+      outfits: [],
+      missing_categories: [...CATEGORIES],
+      trend_info: TREND_PROFILES[trend] || TREND_PROFILES.balanced,
+    };
+  }
+
+  const byCat = Object.fromEntries(CATEGORIES.map((c) => [c, []]));
+  for (const item of wardrobe) {
+    const cat = item.category || "tops";
+    if (byCat[cat]) byCat[cat].push(item);
+  }
+
+  const anchorItem = wardrobe.find((i) => i.id === anchorItemId) || null;
+  const needOuter = tempF <= 62 || ["rainy", "snowy", "windy"].includes(String(condition).toLowerCase());
+  let outerChoices =
+    needOuter && byCat.outerwear.length ? byCat.outerwear : [null, ...byCat.outerwear.slice(0, 4)];
+  if (tempF >= 78 && !["rainy", "windy"].includes(String(condition).toLowerCase())) {
+    outerChoices = [null];
+  }
+  const shoeChoices = byCat.shoes.length ? byCat.shoes : [null];
+  const accChoices = [null, ...byCat.accessories.slice(0, 3)];
+
+  let candidates = [];
+  if (byCat.tops.length && byCat.bottoms.length) {
+    for (const top of byCat.tops.slice(0, 10)) {
+      for (const bottom of byCat.bottoms.slice(0, 10)) {
+        for (const outer of outerChoices.slice(0, 5)) {
+          for (const shoe of shoeChoices.slice(0, 5)) {
+            for (const acc of accChoices.slice(0, 3)) {
+              const combo = [top, bottom];
+              if (outer) combo.push(outer);
+              if (shoe) combo.push(shoe);
+              if (acc) combo.push(acc);
+              candidates.push(combo);
+            }
+          }
+        }
+      }
+    }
+  }
+  if (byCat.dresses.length) {
+    for (const dress of byCat.dresses.slice(0, 8)) {
+      for (const outer of outerChoices.slice(0, 5)) {
+        for (const shoe of shoeChoices.slice(0, 5)) {
+          for (const acc of accChoices.slice(0, 3)) {
+            const combo = [dress];
+            if (outer) combo.push(outer);
+            if (shoe) combo.push(shoe);
+            if (acc) combo.push(acc);
+            candidates.push(combo);
+          }
+        }
+      }
+    }
+  }
+  if (!candidates.length) {
+    const avail = CATEGORIES.filter((c) => byCat[c].length);
+    if (avail.length) {
+      candidates = [avail.map((c) => byCat[c][0])];
+    }
+  }
+
+  if (anchorItem) {
+    const anchored = candidates.filter((c) => c.some((it) => it.id === anchorItem.id));
+    if (anchored.length) candidates = anchored;
+  }
+
+  const scored = candidates.slice(0, 1200).map((combo) => {
+    const colorRes = evaluatePaletteHarmony(combo);
+    const [wxScore, wxTips] = scoreWeatherFit(combo, tempF, condition);
+    const [occScore, occTips] = scoreOccasionFit(combo, occasion);
+    const [propScore, propTips] = scoreProportionTexture(combo);
+    const [trendScore, trendTips] = scoreTrendFit(combo, trend);
+    const total = Math.round((colorRes.score + wxScore + occScore + propScore + trendScore) * 10) / 10;
+    const allTips = Array.from(new Set([...colorRes.tips, ...wxTips, ...propTips, ...occTips, ...trendTips]));
+
+    return {
+      items: combo,
+      score: Math.min(100, total),
+      breakdown: { color: colorRes.score, weather: wxScore, occasion: occScore, proportion: propScore, trend: trendScore },
+      harmony_type: colorRes.harmony_type,
+      color_palette: colorRes.colors,
+      tips_applied: allTips.slice(0, 6),
+      item_ids: combo.map((i) => i.id),
+    };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+
+  const picked = [];
+  const seenCores = new Set();
+  for (const entry of scored) {
+    const coreKey = entry.items
+      .filter((i) => ["tops", "bottoms", "dresses"].includes(i.category))
+      .map((i) => i.id)
+      .sort()
+      .join(",");
+    if (seenCores.has(coreKey) && scored.length > limit * 2) continue;
+    seenCores.add(coreKey);
+    entry.swap_options = buildSwapOptions(entry.items, byCat);
+    picked.push(entry);
+    if (picked.length >= limit) break;
+  }
+
+  if (picked.length < limit) {
+    const sigs = new Set(picked.map((p) => p.item_ids.join(",")));
+    for (const entry of scored) {
+      const sig = entry.item_ids.join(",");
+      if (!sigs.has(sig)) {
+        entry.swap_options = buildSwapOptions(entry.items, byCat);
+        picked.push(entry);
+        sigs.add(sig);
+      }
+      if (picked.length >= limit) break;
+    }
+  }
+
+  const apiKey = String(geminiApiKey || env.GEMINI_API_KEY || "").trim();
+  if (apiKey && picked.length) {
+    const summaryPayload = picked.map((o, idx) => ({
+      index: idx,
+      pieces: o.items.map((i) => `${i.name} (${i.primary_color}, ${i.fabric}, ${i.fit})`),
+      harmony: o.harmony_type,
+    }));
+    const prompt =
+      "You are a modern personal fashion stylist. Write one crisp, practical 2-sentence styling insight " +
+      `for each outfit below tailored to: Occasion='${occasion || "Everyday"}', Temp=${tempF}F, ` +
+      `Weather=${condition}, Trend='${(TREND_PROFILES[trend] || TREND_PROFILES.balanced).label}'.\n` +
+      `Outfits: ${JSON.stringify(summaryPayload)}\n` +
+      'Return ONLY JSON: {"notes": ["note 0", "note 1", "note 2"]}';
+    const aiNotes = await callGemini(apiKey, prompt);
+    if (aiNotes && Array.isArray(aiNotes.notes)) {
+      aiNotes.notes.slice(0, picked.length).forEach((note, idx) => {
+        if (typeof note === "string" && note.trim()) picked[idx].stylist_note = note.trim();
+      });
+    }
+  }
+
+  picked.forEach((o, idx) => {
+    if (!o.stylist_note) {
+      const piecesStr = o.items.slice(0, 3).map((i) => i.name).join(" + ");
+      o.stylist_note = `${o.harmony_type}: ${piecesStr} balances color, ${tempF}°F comfort, and ${(TREND_PROFILES[trend] || TREND_PROFILES.balanced).label} proportions.`;
+    }
+    o.rank = idx + 1;
+  });
+
+  const missing = ["tops", "bottoms", "shoes"].filter((c) => !byCat[c].length && !byCat.dresses.length);
+  return {
+    outfits: picked,
+    missing_categories: missing,
+    trend_info: TREND_PROFILES[trend] || TREND_PROFILES.balanced,
+  };
+}

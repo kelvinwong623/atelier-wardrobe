@@ -1,0 +1,86 @@
+/** Allowlist, guest mode, and developer-role access control for Cloudflare Pages. */
+
+export const GUEST_EMAIL = "guest@local.browser";
+
+export const DEFAULT_WHITELIST = new Set([
+  "kelvinwong623@gmail.com",
+  "plateskpl@gmail.com",
+  "test@atelier.dev",
+]);
+
+export const DEFAULT_DEVELOPERS = new Set([
+  "kelvinwong623@gmail.com",
+  "test@atelier.dev",
+]);
+
+function parseEmailSet(raw, fallbackSet) {
+  const clean = String(raw || "").trim();
+  if (!clean) return new Set(fallbackSet);
+  return new Set(
+    clean
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
+
+export function evaluateAccess(email, env = {}) {
+  const clean = String(email || "").trim().toLowerCase();
+
+  if (clean === GUEST_EMAIL) {
+    return {
+      allowed: true,
+      email: GUEST_EMAIL,
+      is_guest: true,
+      is_developer: false,
+      role: "guest",
+      features: {
+        all_features: false,
+        developer_tools: false,
+        cloud_storage: false,
+      },
+    };
+  }
+
+  if (!clean || !clean.includes("@")) {
+    return {
+      allowed: false,
+      email: clean,
+      is_guest: false,
+      is_developer: false,
+      role: "blocked",
+      features: { all_features: false, developer_tools: false, cloud_storage: false },
+      error: "A valid allowlisted email address is required.",
+    };
+  }
+
+  const whitelist = parseEmailSet(env.ATELIER_WHITELIST_EMAILS, DEFAULT_WHITELIST);
+  const developers = parseEmailSet(env.ATELIER_DEVELOPER_EMAILS, DEFAULT_DEVELOPERS);
+  const allowed = whitelist.has(clean) || developers.has(clean);
+  const isDev = allowed && developers.has(clean);
+
+  if (!allowed) {
+    return {
+      allowed: false,
+      email: clean,
+      is_guest: false,
+      is_developer: false,
+      role: "blocked",
+      features: { all_features: false, developer_tools: false, cloud_storage: false },
+      error: `'${clean}' is not on the Atelier Wardrobe allowlist.`,
+    };
+  }
+
+  return {
+    allowed: true,
+    email: clean,
+    is_guest: false,
+    is_developer: isDev,
+    role: isDev ? "developer" : "member",
+    features: {
+      all_features: isDev,
+      developer_tools: isDev,
+      cloud_storage: true,
+    },
+  };
+}
