@@ -904,16 +904,28 @@ def recommend_outfits(
     }
 
 
-def _call_gemini_image(api_key: str, prompt: str) -> Optional[str]:
+def _call_gemini_image(api_key: str, prompt: str, ref_image_data_url: str = "") -> Optional[str]:
     if not api_key:
         return None
+    parts: List[Dict[str, Any]] = [{"text": prompt}]
+    raw_ref = (ref_image_data_url or "").strip()
+    if raw_ref:
+        mime = "image/jpeg"
+        b64 = raw_ref
+        if raw_ref.startswith("data:") and "," in raw_ref:
+            header, b64 = raw_ref.split(",", 1)
+            m = re.search(r"data:([^;]+)", header)
+            if m:
+                mime = m.group(1)
+        if b64:
+            parts.append({"inline_data": {"mime_type": mime, "data": b64}})
     for model in ("gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation"):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key.strip()}"
         req = urllib.request.Request(
             url,
             data=json.dumps(
                 {
-                    "contents": [{"parts": [{"text": prompt}]}],
+                    "contents": [{"parts": parts}],
                     "generationConfig": {"responseModalities": ["IMAGE"]},
                 }
             ).encode("utf-8"),
@@ -938,6 +950,7 @@ def generate_explore_look(
     gender: str = "female",
     category: str = "all",
     style_prompt: str = "",
+    model_photo_data: str = "",
     gemini_api_key: str = "",
 ) -> Dict[str, Any]:
     """Generate a new Explore lookbook card using strictly the user's own Gemini API key."""
@@ -964,11 +977,18 @@ def generate_explore_look(
     trend_key = concept.get("trendKey") if concept.get("trendKey") in TREND_PROFILES else "balanced"
     pieces = concept.get("pieces") if isinstance(concept.get("pieces"), list) else []
     pieces_desc = ", ".join(f"{p.get('colorName', '')} {p.get('name', '')}".strip() for p in pieces if isinstance(p, dict))
+    has_ref = bool((model_photo_data or "").strip())
     img_prompt = (
-        f"Full-body editorial fashion lookbook photograph of a stylish {clean_gender} model wearing: {pieces_desc}. "
+        f"Using the person in the provided reference photo as the model (preserving their face, likeness, hair, and build), "
+        f"generate a full-body editorial fashion lookbook photograph of this exact person wearing: {pieces_desc}. "
         "Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks."
+        if has_ref
+        else (
+            f"Full-body editorial fashion lookbook photograph of a stylish {clean_gender} model wearing: {pieces_desc}. "
+            "Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks."
+        )
     )
-    generated_image = _call_gemini_image(api_key, img_prompt)
+    generated_image = _call_gemini_image(api_key, img_prompt, model_photo_data)
     fallback_slug = (
         "editorial-balanced"
         if trend_key == "balanced"

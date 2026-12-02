@@ -264,6 +264,7 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                         gender=str(body.get("gender", "female")),
                         category=str(body.get("category", "all")),
                         style_prompt=str(body.get("style_prompt", "")),
+                        model_photo_data=str(body.get("model_photo_data", "")),
                         gemini_api_key=str(body.get("gemini_api_key", "")),
                     )
                     self._send_json(200, {"look": look})

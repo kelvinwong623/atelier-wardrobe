@@ -81,6 +81,7 @@ const state = {
     compact_grid: localStorage.getItem("atelier_compact_grid") === "true",
     default_view: "wardrobe",
     explore_model_gender: localStorage.getItem("atelier_explore_gender") || "female",
+    explore_model_photo: "",
   },
   wardrobe: [],
   outfits: [],
@@ -700,9 +701,65 @@ function applyAppearanceSettings() {
   $$("#explore-gender-pills [data-explore-gender], #setting-explore-gender-pills [data-explore-gender]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.exploreGender === exploreGender);
   });
+  updateCustomModelPhotoUI();
   if ($("#set-font-size")) $("#set-font-size").value = fontSize;
   if ($("#set-default-view")) $("#set-default-view").value = state.settings.default_view || "wardrobe";
   if ($("#set-compact-grid")) $("#set-compact-grid").checked = compact;
+}
+
+function updateCustomModelPhotoUI() {
+  const photo = String(state.settings.explore_model_photo || "");
+  const hasPhoto = Boolean(photo);
+
+  const chip = $("#explore-custom-model-chip");
+  const chipThumb = $("#explore-custom-model-thumb");
+  const exploreUploadBtn = $("#explore-upload-photo-btn");
+  if (chip && chipThumb && exploreUploadBtn) {
+    chip.classList.toggle("hidden", !hasPhoto);
+    if (hasPhoto) chipThumb.src = photo;
+    else chipThumb.removeAttribute("src");
+    exploreUploadBtn.textContent = hasPhoto ? "Change Photo" : "+ My Model Photo";
+  }
+
+  const setThumb = $("#setting-model-photo-thumb");
+  const setRemoveBtn = $("#setting-remove-model-btn");
+  const setUploadBtn = $("#setting-upload-model-btn");
+  if (setThumb && setRemoveBtn && setUploadBtn) {
+    setThumb.classList.toggle("hidden", !hasPhoto);
+    setRemoveBtn.classList.toggle("hidden", !hasPhoto);
+    if (hasPhoto) setThumb.src = photo;
+    else setThumb.removeAttribute("src");
+    setUploadBtn.textContent = hasPhoto ? "Replace Person Photo" : "Upload Person Photo";
+  }
+}
+
+function compressModelPhotoFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read photo file."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Unsupported image format."));
+      img.onload = () => {
+        const maxDim = 512;
+        let w = img.naturalWidth || 400;
+        let h = img.naturalHeight || 400;
+        if (w > maxDim || h > maxDim) {
+          const scale = maxDim / Math.max(w, h);
+          w = Math.round(w * scale);
+          h = Math.round(h * scale);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.78));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 /* ---------- LAUNCH & STORAGE BOOTSTRAP ---------- */
@@ -864,6 +921,7 @@ async function enterLocalStorage(overrideEmail = "") {
     compact_grid: sameAccount ? Boolean(existing.settings?.compact_grid) : (localStorage.getItem("atelier_compact_grid") === "true"),
     default_view: (sameAccount && existing.settings?.default_view) || "wardrobe",
     explore_model_gender: (sameAccount && existing.settings?.explore_model_gender) || localStorage.getItem("atelier_explore_gender") || "female",
+    explore_model_photo: (sameAccount && existing.settings?.explore_model_photo) || "",
     setup_completed: isExistingAccount,
   };
   state.wardrobe = sameAccount ? (existing.items || []).map(upgradeWardrobeItem) : [];
@@ -901,6 +959,7 @@ async function enterGuestMode(silentResume = false) {
     compact_grid: isGuestData ? Boolean(existing.settings?.compact_grid) : false,
     default_view: (isGuestData && existing.settings?.default_view) || "wardrobe",
     explore_model_gender: (isGuestData && existing.settings?.explore_model_gender) || localStorage.getItem("atelier_explore_gender") || "female",
+    explore_model_photo: (isGuestData && existing.settings?.explore_model_photo) || "",
     setup_completed: true,
   };
   state.wardrobe = isGuestData ? (existing.items || []).map(upgradeWardrobeItem) : [];
@@ -969,6 +1028,7 @@ async function enterGoogleDriveStorage(clientId) {
       compact_grid: driveLoaded.settings?.compact_grid ?? (localStorage.getItem("atelier_compact_grid") === "true"),
       default_view: driveLoaded.settings?.default_view || "wardrobe",
       explore_model_gender: driveLoaded.settings?.explore_model_gender || localStorage.getItem("atelier_explore_gender") || "female",
+      explore_model_photo: driveLoaded.settings?.explore_model_photo || "",
       setup_completed: true,
     };
     state.wardrobe = (driveLoaded.items || []).map(upgradeWardrobeItem);
@@ -3426,6 +3486,35 @@ function bindEvents() {
     if (btn) setExploreGender(btn.dataset.exploreGender);
   });
 
+  const triggerModelPhotoPicker = () => $("#explore-model-photo-input")?.click();
+  $("#explore-upload-photo-btn")?.addEventListener("click", triggerModelPhotoPicker);
+  $("#setting-upload-model-btn")?.addEventListener("click", triggerModelPhotoPicker);
+
+  $("#explore-model-photo-input")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const dataUrl = await compressModelPhotoFile(file);
+      state.settings.explore_model_photo = dataUrl;
+      applyAppearanceSettings();
+      await persistSettingsOnly();
+      toast("Saved your custom model photo for Explore AI generation!");
+    } catch (err) {
+      toast(err.message || "Could not load photo.", true);
+    }
+  });
+
+  const removeCustomModelPhoto = async () => {
+    if (!state.settings.explore_model_photo) return;
+    state.settings.explore_model_photo = "";
+    applyAppearanceSettings();
+    await persistSettingsOnly();
+    toast("Removed custom model photo.");
+  };
+  $("#explore-remove-photo-btn")?.addEventListener("click", removeCustomModelPhoto);
+  $("#setting-remove-model-btn")?.addEventListener("click", removeCustomModelPhoto);
+
   $("#explore-category-tabs")?.addEventListener("click", (e) => {
     const tab = e.target.closest("[data-explore-cat]");
     if (!tab) return;
@@ -3453,6 +3542,7 @@ function bindEvents() {
         body: JSON.stringify({
           gender: state.settings.explore_model_gender || "female",
           category: state.exploreCategory || "all",
+          model_photo_data: state.settings.explore_model_photo || "",
           gemini_api_key: userKey,
         }),
       });

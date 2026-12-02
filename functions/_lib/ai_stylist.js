@@ -708,8 +708,27 @@ export async function recommendOutfits({
   };
 }
 
-async function callGeminiImage(apiKey, prompt) {
+function parseDataUrl(dataUrl) {
+  const raw = String(dataUrl || "").trim();
+  if (!raw) return null;
+  if (raw.startsWith("data:")) {
+    const commaIdx = raw.indexOf(",");
+    if (commaIdx < 0) return null;
+    const header = raw.slice(0, commaIdx);
+    const data = raw.slice(commaIdx + 1);
+    const m = header.match(/data:([^;]+)/);
+    return { mimeType: m ? m[1] : "image/jpeg", data };
+  }
+  return { mimeType: "image/jpeg", data: raw };
+}
+
+async function callGeminiImage(apiKey, prompt, refImageDataUrl = "") {
   if (!apiKey) return null;
+  const parts = [{ text: prompt }];
+  const parsedRef = parseDataUrl(refImageDataUrl);
+  if (parsedRef?.data) {
+    parts.push({ inline_data: { mime_type: parsedRef.mimeType, data: parsedRef.data } });
+  }
   const models = ["gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation"];
   for (const model of models) {
     try {
@@ -718,7 +737,7 @@ async function callGeminiImage(apiKey, prompt) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
+          contents: [{ parts }],
           generationConfig: { responseModalities: ["IMAGE"] },
         }),
       });
@@ -743,6 +762,7 @@ export async function generateExploreLook({
   gender = "female",
   category = "all",
   stylePrompt = "",
+  modelPhotoData = "",
   geminiApiKey = "",
 }) {
   const apiKey = String(geminiApiKey || "").trim();
@@ -792,10 +812,11 @@ export async function generateExploreLook({
     .filter(Boolean)
     .join(", ");
 
-  const imgPrompt =
-    `Full-body editorial fashion lookbook photograph of a stylish ${cleanGender} model wearing: ${piecesDesc}. ` +
-    "Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks.";
-  const generatedImage = await callGeminiImage(apiKey, imgPrompt);
+  const hasRefPhoto = Boolean(String(modelPhotoData || "").trim());
+  const imgPrompt = hasRefPhoto
+    ? `Using the person in the provided reference photo as the model (preserving their face, likeness, hair, and build), generate a full-body editorial fashion lookbook photograph of this exact person wearing: ${piecesDesc}. Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks.`
+    : `Full-body editorial fashion lookbook photograph of a stylish ${cleanGender} model wearing: ${piecesDesc}. Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks.`;
+  const generatedImage = await callGeminiImage(apiKey, imgPrompt, modelPhotoData);
 
   const fallbackSlug =
     trendKey === "balanced" ? "editorial-balanced" : trendKey === "90s-relaxed" ? "90s-heritage" : trendKey;

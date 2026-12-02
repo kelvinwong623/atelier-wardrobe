@@ -182,6 +182,7 @@ export async function onRequest(context) {
             gender: String(body.gender || "female"),
             category: String(body.category || "all"),
             stylePrompt: String(body.style_prompt || ""),
+            modelPhotoData: String(body.model_photo_data || ""),
             geminiApiKey: String(body.gemini_api_key || ""),
           });
           return jsonResponse(200, { look });
