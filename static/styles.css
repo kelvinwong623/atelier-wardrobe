@@ -1899,6 +1899,37 @@ button, input, select, textarea {
   margin: 0 0 6px;
 }
 
+.storage-choice-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.storage-choice-card:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.storage-choice-card input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.storage-choice-card strong {
+  display: block;
+  font-size: 0.9rem;
+}
+.storage-choice-card small {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  line-height: 1.35;
+  margin-top: 2px;
+}
+
 .storage-status-pill.is-guest {
   background: #FEF3C7;
   color: #92400E;
@@ -2088,6 +2119,37 @@ button, input, select, textarea {
   font-size: 1.8rem;
   font-weight: 400;
   margin: 0 0 6px;
+}
+
+.storage-choice-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.storage-choice-card:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.storage-choice-card input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.storage-choice-card strong {
+  display: block;
+  font-size: 0.9rem;
+}
+.storage-choice-card small {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  line-height: 1.35;
+  margin-top: 2px;
 }
 
 .storage-status-pill.is-guest {
