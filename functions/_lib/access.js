@@ -1,6 +1,12 @@
-/** Allowlist, guest mode, and developer-role access control for Cloudflare Pages. */
+/** Allowlist, site password gate, guest mode, and developer-role access control. */
 
+export const DEFAULT_SITE_PASSWORD = "kelvinwong";
 export const GUEST_EMAIL = "guest@local.browser";
+
+export function verifySitePassword(password, env = {}) {
+  const expected = String(env.ATELIER_SITE_PASSWORD || DEFAULT_SITE_PASSWORD);
+  return String(password || "") === expected;
+}
 
 export const DEFAULT_WHITELIST = new Set([
   "kelvinwong623@gmail.com",

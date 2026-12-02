@@ -52,6 +52,15 @@ class AtelierStatelessTest(unittest.TestCase):
         cls.server.server_close()
 
     def test_whitelist_and_developer_accounts(self) -> None:
+        # Site password gate
+        st, wrong = api_req(self.base_url, "POST", "/api/access/unlock", {"password": "wrongpassword"})
+        self.assertEqual(st, 403)
+        self.assertFalse(wrong["unlocked"])
+
+        st, ok = api_req(self.base_url, "POST", "/api/access/unlock", {"password": "kelvinwong"})
+        self.assertEqual(st, 200)
+        self.assertTrue(ok["unlocked"])
+
         # Developer account
         st, dev = api_req(self.base_url, "POST", "/api/access/verify", {"email": "kelvinwong623@gmail.com"})
         self.assertEqual(st, 200)

@@ -1,6 +1,6 @@
 /** Cloudflare Pages Functions catch-all API router for /api/* (Zero-Server-Storage). */
 
-import { evaluateAccess } from "../_lib/access.js";
+import { evaluateAccess, verifySitePassword } from "../_lib/access.js";
 import {
   analyzeGarment,
   DEFAULT_SUBCATEGORIES,
@@ -98,6 +98,14 @@ export async function onRequest(context) {
         body = text ? JSON.parse(text) : {};
       } catch {
         return jsonResponse(400, { error: "Invalid JSON body." });
+      }
+
+      if (path === "/api/access/unlock") {
+        const ok = verifySitePassword(String(body.password || ""), env);
+        if (!ok) {
+          return jsonResponse(403, { unlocked: false, error: "Incorrect password. Please try again." });
+        }
+        return jsonResponse(200, { unlocked: true });
       }
 
       if (path === "/api/access/verify") {

@@ -9,8 +9,33 @@
 <body>
   <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
-  <!-- START / BLOCKED ACCESS GATE PAGE -->
-  <main id="blocked-screen" class="auth-screen hidden" aria-live="polite">
+  <!-- 1. BLOCKED / PASSWORD GATE PAGE -->
+  <main id="blocked-screen" class="blocked-screen hidden" aria-live="polite">
+    <section class="blocked-card">
+      <div id="gate-lock-icon" class="blocked-icon" aria-hidden="true">🔒</div>
+      <div class="brand-mark" style="justify-content:center;margin-bottom:6px;">
+        <span class="brand-dot"></span>
+        <span>ATELIER WARDROBE</span>
+      </div>
+      <h1 id="gate-title">Website Locked</h1>
+      <p id="blocked-reason" class="muted" style="margin:0;">
+        Enter the access password to continue to the sign-in page.
+      </p>
+      <form id="site-unlock-form" class="auth-form" style="text-align:left;margin-top:8px;">
+        <label class="field">
+          <span>Access Password</span>
+          <input type="password" id="site-password-input" required placeholder="Enter password" autocomplete="current-password" />
+        </label>
+        <p id="site-password-error" class="form-error hidden"></p>
+        <button type="submit" id="site-unlock-btn" class="btn btn-primary btn-full">
+          Unlock Website
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <!-- 2. SIGN-IN PAGE (SHOWN AFTER UNLOCKING) -->
+  <main id="auth-screen" class="auth-screen hidden" aria-live="polite">
     <div class="auth-shell">
       <section class="auth-hero">
         <div class="brand-mark">
@@ -24,16 +49,15 @@
         <ul class="auth-features">
           <li><strong>Allowlist Access</strong> — Existing accounts sign straight into their closet; new allowlisted accounts complete quick setup.</li>
           <li><strong>Zero Server Storage</strong> — Photos and outfits stay in your Google Drive or local browser, never on our server.</li>
-          <li><strong>Cloud Sync Anywhere</strong> — Sign in with an allowlisted account to sync across mobile and PC via Google Drive.</li>
+          <li><strong>Cloud Sync Anywhere</strong> — Sign in with an allowlisted Gmail account to sync across mobile and PC via Google Drive.</li>
         </ul>
       </section>
 
       <section class="auth-card">
         <div class="gate-header">
-          <div id="gate-lock-icon" class="blocked-icon" aria-hidden="true">🔒</div>
-          <h2 id="gate-title" style="margin:0;font-family:var(--font-serif);font-weight:400;">Access Restricted</h2>
-          <p id="blocked-reason" class="muted" style="margin:4px 0 0;font-size:0.9rem;">
-            Sign in with an allowlisted Gmail account to access your wardrobe, or continue as a Guest locally.
+          <h2 style="margin:0;font-family:var(--font-serif);font-weight:400;">Sign In</h2>
+          <p id="auth-status-msg" class="muted" style="margin:4px 0 0;font-size:0.9rem;">
+            Sign in with an allowlisted Gmail account, or continue as a Guest locally.
           </p>
           <div id="blocked-email-pill" class="blocked-email-pill hidden"></div>
         </div>

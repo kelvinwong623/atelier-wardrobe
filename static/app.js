@@ -616,7 +616,14 @@ async function bootstrap() {
   const isLocalHost = ["localhost", "127.0.0.1"].includes(window.location.hostname);
   $("#dev-test-signin-wrap").classList.toggle("hidden", !isLocalHost);
 
-  // Only auto-resume if user already signed in locally (or Guest); otherwise start on gate page
+  // Every visitor starts on the Blocked / Password Gate page until unlocked
+  const unlocked = sessionStorage.getItem("atelier_site_unlocked") === "true";
+  if (!unlocked) {
+    showBlockedScreen();
+    return;
+  }
+
+  // If already unlocked in this session, auto-resume local/guest session or show Sign-In page
   const lastMode = localStorage.getItem("atelier_last_storage_mode");
   if (lastMode === "local") {
     const existing = await LocalBrowserStore.loadAll().catch(() => ({ settings: null }));
@@ -631,36 +638,46 @@ async function bootstrap() {
     }
   }
 
-  showGateScreen();
+  showAuthScreen();
 }
 
-function showGateScreen(blockedEmail = "", blockedReason = "") {
-  state.access = { allowed: false, email: blockedEmail || "", is_guest: false, is_developer: false, role: "blocked", features: {} };
+function showBlockedScreen() {
+  state.access = { allowed: false, email: "", is_guest: false, is_developer: false, role: "blocked", features: {} };
+  $("#auth-screen").classList.add("hidden");
   $("#setup-screen").classList.add("hidden");
   $("#app-shell").classList.add("hidden");
   $("#blocked-screen").classList.remove("hidden");
+  $("#site-password-error").classList.add("hidden");
+  $("#site-password-input").value = "";
+}
 
-  const lockIcon = $("#gate-lock-icon");
-  const titleEl = $("#gate-title");
-  const reasonEl = $("#blocked-reason");
+function showAuthScreen(blockedEmail = "", blockedReason = "") {
+  state.access = { allowed: false, email: blockedEmail || "", is_guest: false, is_developer: false, role: "blocked", features: {} };
+  $("#blocked-screen").classList.add("hidden");
+  $("#setup-screen").classList.add("hidden");
+  $("#app-shell").classList.add("hidden");
+  $("#auth-screen").classList.remove("hidden");
+
+  const statusEl = $("#auth-status-msg");
   const pill = $("#blocked-email-pill");
+  const errEl = $("#gdrive-error");
 
   if (blockedEmail) {
-    lockIcon.textContent = "✕";
-    titleEl.textContent = "Access Denied";
-    reasonEl.textContent = blockedReason || `'${blockedEmail}' is not on the Atelier Wardrobe allowlist.`;
+    statusEl.textContent = "Sign in with an allowlisted Gmail account, or continue as a Guest locally.";
     pill.textContent = blockedEmail;
     pill.classList.remove("hidden");
+    errEl.textContent = blockedReason || `'${blockedEmail}' is not on the Atelier Wardrobe allowlist.`;
+    errEl.classList.remove("hidden");
   } else {
-    lockIcon.textContent = "🔒";
-    titleEl.textContent = "Access Restricted";
-    reasonEl.textContent = "Sign in with an allowlisted Gmail account to access your wardrobe, or continue as a Guest locally.";
+    statusEl.textContent = "Sign in with an allowlisted Gmail account, or continue as a Guest locally.";
     pill.classList.add("hidden");
+    errEl.classList.add("hidden");
   }
 }
 
 function showSetupScreen(allowDriveChoice = true) {
   $("#blocked-screen").classList.add("hidden");
+  $("#auth-screen").classList.add("hidden");
   $("#app-shell").classList.add("hidden");
   $("#setup-screen").classList.remove("hidden");
 
@@ -689,7 +706,7 @@ function showSetupScreen(allowDriveChoice = true) {
 async function enterLocalStorage(overrideEmail = "") {
   const emailInput = String(overrideEmail || "").trim().toLowerCase();
   if (!emailInput || !emailInput.includes("@")) {
-    showGateScreen();
+    showAuthScreen();
     return false;
   }
 
@@ -697,7 +714,7 @@ async function enterLocalStorage(overrideEmail = "") {
   if (!access.allowed) {
     localStorage.removeItem("atelier_last_storage_mode");
     localStorage.removeItem("atelier_last_email");
-    showGateScreen(emailInput, access.error);
+    showAuthScreen(emailInput, access.error);
     return false;
   }
 
@@ -792,7 +809,7 @@ async function enterGoogleDriveStorage(clientId) {
     drive.disconnect();
     localStorage.removeItem("atelier_last_storage_mode");
     localStorage.removeItem("atelier_last_email");
-    showGateScreen(profile.email || "", access.error);
+    showAuthScreen(profile.email || "", access.error);
     return;
   }
 
@@ -867,6 +884,7 @@ async function enterGoogleDriveStorage(clientId) {
 
 async function enterApp() {
   $("#blocked-screen").classList.add("hidden");
+  $("#auth-screen").classList.add("hidden");
   $("#setup-screen").classList.add("hidden");
   $("#app-shell").classList.remove("hidden");
   await loadTrends();
@@ -2094,6 +2112,36 @@ async function addStarterBundle() {
 /* ---------- EVENT WIRING ---------- */
 
 function bindEvents() {
+  $("#site-unlock-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = $("#site-password-error");
+    errEl.classList.add("hidden");
+    const btn = $("#site-unlock-btn");
+    btn.disabled = true;
+    try {
+      const res = await fetch("/api/access/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: $("#site-password-input").value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.unlocked) {
+        errEl.textContent = data.error || "Incorrect password. Please try again.";
+        errEl.classList.remove("hidden");
+        $("#site-password-input").select();
+        return;
+      }
+      sessionStorage.setItem("atelier_site_unlocked", "true");
+      showAuthScreen();
+      toast("Website unlocked! Choose how to sign in.");
+    } catch (err) {
+      errEl.textContent = err.message || "Could not verify password.";
+      errEl.classList.remove("hidden");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   $("#dev-test-signin-btn").addEventListener("click", async () => {
     const ok = await enterLocalStorage("test@atelier.dev");
     if (ok && state.settings.setup_completed) {
@@ -2975,7 +3023,7 @@ function bindEvents() {
     localStorage.removeItem("atelier_last_email");
     state.wardrobe = [];
     state.outfits = [];
-    showGateScreen();
+    showAuthScreen();
   });
 
   $("#wipe-local-btn").addEventListener("click", async () => {

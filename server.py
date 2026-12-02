@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from app.access import evaluate_access
+from app.access import evaluate_access, verify_site_password
 from app.ai_stylist import DEFAULT_SUBCATEGORIES, TREND_PROFILES, analyze_garment, recommend_outfits
 from app.color_utils import FASHION_COLORS
 from app.starter_wardrobe import build_starter_bundle
@@ -181,6 +181,14 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
             return
 
         try:
+            if path == "/api/access/unlock":
+                ok = verify_site_password(str(body.get("password", "")))
+                if not ok:
+                    self._send_json(403, {"unlocked": False, "error": "Incorrect password. Please try again."})
+                    return
+                self._send_json(200, {"unlocked": True})
+                return
+
             if path == "/api/access/verify":
                 access = evaluate_access(str(body.get("email", "")))
                 self._send_json(200 if access["allowed"] else 403, access)

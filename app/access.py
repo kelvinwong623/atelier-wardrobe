@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import hmac
 import os
 from typing import Any, Dict, Set
 
+DEFAULT_SITE_PASSWORD = "kelvinwong"
 GUEST_EMAIL = "guest@local.browser"
 
 DEFAULT_WHITELIST: Set[str] = {
@@ -17,6 +19,12 @@ DEFAULT_DEVELOPERS: Set[str] = {
     "kelvinwong623@gmail.com",
     "test@atelier.dev",
 }
+
+
+def verify_site_password(password: str) -> bool:
+    """Verify the site access password (constant-time)."""
+    expected = os.environ.get("ATELIER_SITE_PASSWORD", DEFAULT_SITE_PASSWORD)
+    return hmac.compare_digest(str(password or ""), expected)
 
 
 def _parse_email_set(env_var: str, default_set: Set[str]) -> Set[str]:
