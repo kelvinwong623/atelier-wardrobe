@@ -847,10 +847,20 @@ export async function generateWeeklyExploreLooks({
   gender = "female",
   modelPhotoData = "",
   geminiApiKey = "",
+  env = {},
 }) {
-  const apiKey = String(geminiApiKey || "").trim();
+  const hasUserPhoto = Boolean(String(modelPhotoData || "").trim());
+  // Weekly trends without a user photo use the website/owner's Gemini AI;
+  // when a user provides their own photo, strictly use the user's own Gemini quota.
+  const apiKey = hasUserPhoto
+    ? String(geminiApiKey || "").trim()
+    : String(env.GEMINI_API_KEY || geminiApiKey || "").trim();
   if (!apiKey) {
-    throw new Error("Add your own free Gemini API key in Settings to generate 10 new weekly AI trends.");
+    throw new Error(
+      hasUserPhoto
+        ? "Add your own free Gemini API key in Settings to generate AI lookbook images with your own photo."
+        : "Website owner GEMINI_API_KEY is not configured yet for live weekly AI generation."
+    );
   }
 
   const cleanGender = gender === "male" ? "male" : "female";

@@ -127,6 +127,14 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                 )
                 return
 
+            if path == "/api/weekly-trends":
+                wt_file = STATIC_DIR / "weekly-trends.json"
+                if wt_file.exists():
+                    self._send_json(200, json.loads(wt_file.read_text(encoding="utf-8")))
+                else:
+                    self._send_json(200, {"week_key": "", "looks": []})
+                return
+
             if path == "/api/starter-wardrobe":
                 self._send_json(200, build_starter_bundle())
                 return
@@ -286,12 +294,26 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                     self._send_json(403, access)
                     return
                 try:
+                    model_photo = str(body.get("model_photo_data", ""))
                     looks = generate_weekly_explore_looks(
                         gender=str(body.get("gender", "female")),
-                        model_photo_data=str(body.get("model_photo_data", "")),
+                        model_photo_data=model_photo,
                         gemini_api_key=str(body.get("gemini_api_key", "")),
                     )
-                    self._send_json(200, {"looks": looks})
+                    if not model_photo.strip():
+                        wt_file = STATIC_DIR / "weekly-trends.json"
+                        wt_file.write_text(
+                            json.dumps(
+                                {
+                                    "week_key": str(body.get("week_key", "")),
+                                    "updated_at": "",
+                                    "looks": looks,
+                                },
+                                indent=2,
+                            ),
+                            encoding="utf-8",
+                        )
+                    self._send_json(200, {"looks": looks, "shared_on_site": not model_photo.strip()})
                 except ValueError as exc:
                     self._send_json(400, {"error": str(exc)})
                 return

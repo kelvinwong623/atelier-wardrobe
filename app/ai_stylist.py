@@ -1022,10 +1022,23 @@ def generate_weekly_explore_looks(
     model_photo_data: str = "",
     gemini_api_key: str = "",
 ) -> List[Dict[str, Any]]:
-    """Generate 10 weekly fashion trend looks using strictly the user's own Gemini API key."""
-    api_key = (gemini_api_key or "").strip()
+    """Generate 10 weekly fashion trend looks.
+
+    Without a user photo, uses the website owner's GEMINI_API_KEY so visitors' quota is not used.
+    When a user provides their own photo, strictly requires the user's own Gemini API key.
+    """
+    has_user_photo = bool((model_photo_data or "").strip())
+    api_key = (
+        (gemini_api_key or "").strip()
+        if has_user_photo
+        else (os.environ.get("GEMINI_API_KEY", "") or gemini_api_key or "").strip()
+    )
     if not api_key:
-        raise ValueError("Add your own free Gemini API key in Settings to generate 10 new weekly AI trends.")
+        raise ValueError(
+            "Add your own free Gemini API key in Settings to generate AI lookbook images with your own photo."
+            if has_user_photo
+            else "Website owner GEMINI_API_KEY is not configured yet for live weekly AI generation."
+        )
 
     clean_gender = "male" if gender == "male" else "female"
     trend_keys = list(TREND_PROFILES.keys())

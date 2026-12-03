@@ -65,6 +65,18 @@ export async function onRequest(context) {
         });
       }
 
+      if (path === "/api/weekly-trends") {
+        if (env.WEEKLY_TRENDS_KV) {
+          const kvData = await env.WEEKLY_TRENDS_KV.get("current", "json");
+          if (kvData) return jsonResponse(200, kvData);
+        }
+        const assetRes = await env.ASSETS?.fetch(new URL("/weekly-trends.json", url.origin));
+        if (assetRes && assetRes.ok) {
+          return jsonResponse(200, await assetRes.json());
+        }
+        return jsonResponse(200, { week_key: "", looks: [] });
+      }
+
       if (path === "/api/starter-wardrobe") {
         return jsonResponse(200, buildStarterBundle());
       }
@@ -194,12 +206,20 @@ export async function onRequest(context) {
 
       if (path === "/api/explore-weekly") {
         try {
+          const modelPhoto = String(body.model_photo_data || "");
           const looks = await generateWeeklyExploreLooks({
             gender: String(body.gender || "female"),
-            modelPhotoData: String(body.model_photo_data || ""),
+            modelPhotoData: modelPhoto,
             geminiApiKey: String(body.gemini_api_key || ""),
+            env,
           });
-          return jsonResponse(200, { looks });
+          if (!modelPhoto.trim() && env.WEEKLY_TRENDS_KV) {
+            await env.WEEKLY_TRENDS_KV.put(
+              "current",
+              JSON.stringify({ week_key: String(body.week_key || ""), updated_at: new Date().toISOString(), looks })
+            );
+          }
+          return jsonResponse(200, { looks, shared_on_site: !modelPhoto.trim() });
         } catch (err) {
           return jsonResponse(400, { error: err.message || "Weekly trends generation failed." });
         }

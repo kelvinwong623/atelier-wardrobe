@@ -104,6 +104,7 @@ const state = {
   pendingSwap: null,
   exploreCategory: "all",
   exploreExamples: [],
+  siteWeeklyTrends: null,
   activeInspiration: null,
 };
 
@@ -1186,6 +1187,7 @@ function switchView(viewName) {
     populateAnchorSelect();
   } else if (viewName === "explore") {
     renderExploreGrid();
+    loadSiteWeeklyTrends();
   } else if (viewName === "stats") {
     renderStats();
   }
@@ -2370,11 +2372,28 @@ function getCurrentWeekInfo() {
   return { weekKey, weekNum, label: `Week ${weekNum}, ${d.getUTCFullYear()}` };
 }
 
+async function loadSiteWeeklyTrends() {
+  try {
+    const data = await api("/api/weekly-trends");
+    if (data && Array.isArray(data.looks) && data.looks.length) {
+      state.siteWeeklyTrends = data;
+      if (state.activeView === "explore") {
+        renderExploreGrid();
+      }
+    }
+  } catch {
+    // fallback to built-in weekly rotation
+  }
+}
+
 function getWeeklyTrendsPool() {
   const { weekKey, weekNum } = getCurrentWeekInfo();
   const cached = state.settings.weekly_trends;
   if (cached && cached.week_key === weekKey && Array.isArray(cached.looks) && cached.looks.length) {
     return cached.looks;
+  }
+  if (state.siteWeeklyTrends && Array.isArray(state.siteWeeklyTrends.looks) && state.siteWeeklyTrends.looks.length) {
+    return state.siteWeeklyTrends.looks;
   }
   const base = [...EXPLORE_CURATED_EXAMPLES];
   const shift = weekNum % base.length;
@@ -2397,10 +2416,15 @@ function renderExploreCardHtml(ex, { isSavedSection = false } = {}) {
 
   return `
     <article class="explore-card" data-explore-id="${esc(ex.id)}">
+      ${
+        isSavedSection
+          ? ""
+          : `
       <div class="explore-lookbook-wrap">
         <img class="explore-lookbook-img" src="${esc(imgSrc)}" alt="${esc(ex.title)} (${gender} lookbook)" loading="lazy" />
         <span class="explore-ai-badge">${ex.imageGeneratedByUserKey ? "My Gemini AI" : "AI Lookbook"}</span>
-      </div>
+      </div>`
+      }
 
       <div class="explore-body">
         <div class="explore-title-row">
@@ -3695,9 +3719,10 @@ function bindEvents() {
   });
 
   $("#explore-weekly-ai-btn")?.addEventListener("click", async () => {
+    const customPhoto = String(state.settings.explore_model_photo || "").trim();
     const userKey = String(state.settings.gemini_api_key || "").trim();
-    if (!userKey) {
-      toast("Add your own free Gemini API key in Settings to generate 10 new weekly AI trends.", true);
+    if (customPhoto && !userKey) {
+      toast("Using your own model photo requires your own free Gemini API key in Settings.", true);
       switchView("account");
       $("#set-gemini-key")?.focus();
       return;
@@ -3706,26 +3731,37 @@ function bindEvents() {
     btn.disabled = true;
     btn.textContent = "Generating 10 Weekly Trends...";
     try {
+      const { weekKey } = getCurrentWeekInfo();
       const data = await api("/api/explore-weekly", {
         method: "POST",
         body: JSON.stringify({
+          week_key: weekKey,
           gender: state.settings.explore_model_gender || "female",
-          model_photo_data: state.settings.explore_model_photo || "",
-          gemini_api_key: userKey,
+          model_photo_data: customPhoto,
+          gemini_api_key: customPhoto ? userKey : "",
         }),
       });
       if (Array.isArray(data.looks) && data.looks.length) {
-        const { weekKey } = getCurrentWeekInfo();
-        state.settings.weekly_trends = { week_key: weekKey, looks: data.looks };
-        await persistSettingsOnly();
+        if (customPhoto) {
+          state.settings.weekly_trends = { week_key: weekKey, looks: data.looks };
+          await persistSettingsOnly();
+        } else {
+          state.siteWeeklyTrends = { week_key: weekKey, looks: data.looks };
+          state.settings.weekly_trends = null;
+          await persistSettingsOnly();
+        }
         renderExploreGrid();
-        toast(`Generated ${data.looks.length} new AI fashion trends for ${weekKey}!`);
+        toast(
+          customPhoto
+            ? `Generated ${data.looks.length} weekly trends with your photo using your Gemini quota!`
+            : `Updated shared website Weekly 10 trends for ${weekKey}!`
+        );
       }
     } catch (err) {
       toast(err.message, true);
     } finally {
       btn.disabled = false;
-      btn.textContent = "Refresh Weekly 10 with AI (My Key)";
+      btn.textContent = "Refresh Weekly 10 (Site AI)";
     }
   });
 
@@ -3791,11 +3827,13 @@ function bindEvents() {
       } else {
         const found = getWeeklyTrendsPool().find((t) => t.id === id);
         if (found) {
-          saved.unshift({ ...found, saved_at: new Date().toISOString() });
+          // Do not save photos into Saved Trends — keep only the style formula metadata
+          const { imageUrl, image_data, model_photo_data, imageGeneratedByUserKey, ...trendWithoutPhoto } = found;
+          saved.unshift({ ...trendWithoutPhoto, saved_at: new Date().toISOString() });
           state.settings.saved_trends = saved;
           await persistSettingsOnly();
           renderExploreGrid();
-          toast(`Saved "${found.title}" to Saved Trends!`);
+          toast(`Saved "${found.title}" to Saved Trends (without photo).`);
         }
       }
       return;

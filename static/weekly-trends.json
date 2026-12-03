@@ -1,0 +1,626 @@
+{
+  "week_key": "2026-W49",
+  "updated_at": "2026-12-03T08:00:00Z",
+  "looks": [
+    {
+      "id": "exp-quiet-luxury",
+      "title": "Tonal Cashmere & Wool Tailoring",
+      "imageUrl": "/explore/quiet-luxury.jpg",
+      "category": "minimal",
+      "trendKey": "quiet-luxury",
+      "trendLabel": "Quiet Luxury & Tailoring",
+      "occasion": "Work / Office Presentation",
+      "weatherLabel": "Mild / Cool (58\u00b0F)",
+      "pieces": [
+        {
+          "slot": "Outer",
+          "type": "coat",
+          "name": "Camel Wool Overcoat",
+          "colorName": "Camel",
+          "hex": "#C19A6B"
+        },
+        {
+          "slot": "Top",
+          "type": "top",
+          "name": "Ivory Fine-Knit Crewneck",
+          "colorName": "Ivory",
+          "hex": "#F5F0E6"
+        },
+        {
+          "slot": "Bottom",
+          "type": "bottom",
+          "name": "Espresso Pleated Trousers",
+          "colorName": "Espresso",
+          "hex": "#3D2B1F"
+        },
+        {
+          "slot": "Shoes",
+          "type": "shoes",
+          "name": "Dark Brown Leather Loafers",
+          "colorName": "Chocolate",
+          "hex": "#5C3A21"
+        }
+      ],
+      "palette": [
+        {
+          "name": "Espresso",
+          "hex": "#3D2B1F",
+          "pct": 60
+        },
+        {
+          "name": "Ivory",
+          "hex": "#F5F0E6",
+          "pct": 30
+        },
+        {
+          "name": "Camel",
+          "hex": "#C19A6B",
+          "pct": 10
+        }
+      ],
+      "explanation": {
+        "aesthetic": "Understated luxury built on rich fabrics, clean lines, and zero loud logos.",
+        "proportion": "Structured wool overcoat frames a fluid pleated trouser for an elongated vertical silhouette.",
+        "colorTheory": "Warm analogous neutrals (Espresso, Ivory, Camel) create high-contrast depth without harsh black."
+      }
+    },
+    {
+      "id": "exp-espresso-burgundy",
+      "title": "Espresso, Oxblood & Butter Cream",
+      "imageUrl": "/explore/espresso-burgundy.jpg",
+      "category": "editorial",
+      "trendKey": "espresso-burgundy",
+      "trendLabel": "Espresso, Burgundy & Cream",
+      "occasion": "Dinner / Date Night",
+      "weatherLabel": "Crisp Evening (55\u00b0F)",
+      "pieces": [
+        {
+          "slot": "Outer",
+          "type": "coat",
+          "name": "Oxblood Leather Jacket",
+          "colorName": "Oxblood",
+          "hex": "#4A1525"
+        },
+        {
+          "slot": "Top",
+          "type": "top",
+          "name": "Butter Cream Silk Knit",
+          "colorName": "Butter Cream",
+          "hex": "#F3E5AB"
+        },
+        {
+          "slot": "Bottom",
+          "type": "bottom",
+          "name": "Espresso Straight Trousers",
+          "colorName": "Espresso",
+          "hex": "#3D2B1F"
+        },
+        {
+          "slot": "Shoes",
+          "type": "shoes",
+          "name": "Burgundy Chelsea Boots",
+          "colorName": "Burgundy",
+          "hex": "#6B1D2F"
+        }
+      ],
+      "palette": [
+        {
+          "name": "Espresso",
+          "hex": "#3D2B1F",
+          "pct": 60
+        },
+        {
+          "name": "Butter Cream",
+          "hex": "#F3E5AB",
+          "pct": 30
+        },
+        {
+          "name": "Burgundy",
+          "hex": "#6B1D2F",
+          "pct": 10
+        }
+      ],
+      "explanation": {
+        "aesthetic": "2026's signature evening palette\u2014replacing stark black with deep wine and roasted coffee tones.",
+        "proportion": "Cropped jacket hits at the waist to balance high-rise straight trousers.",
+        "colorTheory": "Sandwich Method: Burgundy/Oxblood repeats at the jacket and boots, framing warm Butter Cream at the center."
+      }
+    },
+    {
+      "id": "exp-90s-heritage",
+      "title": "90s Boxy Tee & Vintage Denim",
+      "imageUrl": "/explore/90s-heritage.jpg",
+      "category": "casual",
+      "trendKey": "90s-relaxed",
+      "trendLabel": "90s Relaxed Heritage",
+      "occasion": "Casual Coffee / Weekend",
+      "weatherLabel": "Sunny & Mild (66\u00b0F)",
+      "pieces": [
+        {
+          "slot": "Outer",
+          "type": "coat",
+          "name": "Vintage Charcoal Blazer",
+          "colorName": "Charcoal",
+          "hex": "#3F3F46"
+        },
+        {
+          "slot": "Top",
+          "type": "top",
+          "name": "Crisp White Boxy Tee",
+          "colorName": "Crisp White",
+          "hex": "#FAFAFA"
+        },
+        {
+          "slot": "Bottom",
+          "type": "bottom",
+          "name": "Straight Indigo Denim",
+          "colorName": "Denim Blue",
+          "hex": "#4A6FA5"
+        },
+        {
+          "slot": "Shoes",
+          "type": "shoes",
+          "name": "Low-Top Retro Sneakers",
+          "colorName": "White / Gum",
+          "hex": "#EAE6DF"
+        }
+      ],
+      "palette": [
+        {
+          "name": "Denim Blue",
+          "hex": "#4A6FA5",
+          "pct": 60
+        },
+        {
+          "name": "Crisp White",
+          "hex": "#FAFAFA",
+          "pct": 30
+        },
+        {
+          "name": "Charcoal",
+          "hex": "#3F3F46",
+          "pct": 10
+        }
+      ],
+      "explanation": {
+        "aesthetic": "Effortless off-duty 90s minimalism that feels intentional rather than sloppy.",
+        "proportion": "Relaxed boxy tee and straight-leg jeans grounded by a slightly oversized tailored blazer.",
+        "colorTheory": "Cool-toned denim blue and charcoal anchored by bright white at the top and shoes."
+      }
+    },
+    {
+      "id": "exp-utility-earth",
+      "title": "Olive Field Jacket & Earth Layers",
+      "imageUrl": "/explore/utility-earth.jpg",
+      "category": "utility",
+      "trendKey": "utility-earth",
+      "trendLabel": "Utility & Gorpcore Edge",
+      "occasion": "Travel / Errands",
+      "weatherLabel": "Windy / Light Rain (54\u00b0F)",
+      "pieces": [
+        {
+          "slot": "Outer",
+          "type": "coat",
+          "name": "Olive Technical Shell",
+          "colorName": "Olive",
+          "hex": "#556B2F"
+        },
+        {
+          "slot": "Top",
+          "type": "top",
+          "name": "Oatmeal Waffle Knit",
+          "colorName": "Oatmeal",
+          "hex": "#C8B8A6"
+        },
+        {
+          "slot": "Bottom",
+          "type": "bottom",
+          "name": "Charcoal Utility Cargo",
+          "colorName": "Charcoal",
+          "hex": "#3F3F46"
+        },
+        {
+          "slot": "Shoes",
+          "type": "shoes",
+          "name": "Trail / Lug-Sole Boots",
+          "colorName": "Obsidian Black",
+          "hex": "#18181B"
+        }
+      ],
+      "palette": [
+        {
+          "name": "Olive",
+          "hex": "#556B2F",
+          "pct": 60
+        },
+        {
+          "name": "Charcoal",
+          "hex": "#3F3F46",
+          "pct": 30
+        },
+        {
+          "name": "Oatmeal",
+          "hex": "#C8B8A6",
+          "pct": 10
+        }
+      ],
+      "explanation": {
+        "aesthetic": "Functional outdoor-inspired layering refined with matte textures and muted earth tones.",
+        "proportion": "Roomy utility shell over a textured mid-layer balances tapered cargo trousers.",
+        "colorTheory": "Earthy Olive and Oatmeal soften dark Charcoal and Black for an organic, weather-ready palette."
+      }
+    },
+    {
+      "id": "exp-preppy-layered",
+      "title": "Modern Ivy Oxford & Knit",
+      "imageUrl": "/explore/preppy-layered.jpg",
+      "category": "casual",
+      "trendKey": "preppy-layered",
+      "trendLabel": "Preppy Layered",
+      "occasion": "Brunch / Gallery Visit",
+      "weatherLabel": "Breezy (62\u00b0F)",
+      "pieces": [
+        {
+          "slot": "Outer",
+          "type": "coat",
+          "name": "Navy Tailored Trench",
+          "colorName": "Classic Navy",
+          "hex": "#1E3A5F"
+        },
+        {
+          "slot": "Top",
+          "type": "top",
+          "name": "Powder Blue Oxford Shirt",
+          "colorName": "Powder Blue",
+          "hex": "#93C5FD"
+        },
+        {
+          "slot": "Bottom",
+          "type": "bottom",
+          "name": "Sand Pleated Chinos",
+          "colorName": "Sand",
+          "hex": "#D6C5B3"
+        },
+        {
+          "slot": "Shoes",
+          "type": "shoes",
+          "name": "Cognac Penny Loafers",
+          "colorName": "Cognac",
+          "hex": "#9A5B32"
+        }
+      ],
+      "palette": [
+        {
+          "name": "Classic Navy",
+          "hex": "#1E3A5F",
+          "pct": 60
+        },
+        {
+          "name": "Sand",
+          "hex": "#D6C5B3",
+          "pct": 30
+        },
+        {
+          "name": "Cognac",
+          "hex": "#9A5B32",
+          "pct": 10
+        }
+      ],
+      "explanation": {
+        "aesthetic": "Contemporary Ivy League styling\u2014crisp shirting paired with relaxed chinos and heritage leather.",
+        "proportion": "Longline trench adds movement over structured shirting and clean-hemmed trousers.",
+        "colorTheory": "Complementary warm/cool balance: cool Navy & Powder Blue against warm Sand & Cognac."
+      }
+    },
+    {
+      "id": "exp-smart-athleisure",
+      "title": "Structured Coat & Sleek Knitwear",
+      "imageUrl": "/explore/smart-athleisure.jpg",
+      "category": "utility",
+      "trendKey": "smart-athleisure",
+      "trendLabel": "Smart Athleisure",
+      "occasion": "Travel / Flight & City Walk",
+      "weatherLabel": "Cool & Clear (60\u00b0F)",
+      "pieces": [
+        {
+          "slot": "Outer",
+          "type": "coat",
+          "name": "Slate Wool Topcoat",
+          "colorName": "Slate Blue",
+          "hex": "#64748B"
+        },
+        {
+          "slot": "Top",
+          "type": "top",
+          "name": "Heather Grey Hoodie",
+          "colorName": "Heather Grey",
+          "hex": "#9CA3AF"
+        },
+        {
+          "slot": "Bottom",
+          "type": "bottom",
+          "name": "Obsidian Tailored Joggers",
+          "colorName": "Obsidian Black",
+          "hex": "#18181B"
+        },
+        {
+          "slot": "Shoes",
+          "type": "shoes",
+          "name": "Minimal White Sneakers",
+          "colorName": "Crisp White",
+          "hex": "#FAFAFA"
+        }
+      ],
+      "palette": [
+        {
+          "name": "Obsidian Black",
+          "hex": "#18181B",
+          "pct": 60
+        },
+        {
+          "name": "Heather Grey",
+          "hex": "#9CA3AF",
+          "pct": 30
+        },
+        {
+          "name": "Slate Blue",
+          "hex": "#64748B",
+          "pct": 10
+        }
+      ],
+      "explanation": {
+        "aesthetic": "High-low sport chic: elevating cozy knitwear by topping it with sharp tailoring.",
+        "proportion": "Long tailored coat streamlines relaxed fleece and tapered joggers.",
+        "colorTheory": "Monochromatic cool grayscale accented by muted Slate Blue and crisp white sneakers."
+      }
+    },
+    {
+      "id": "exp-editorial-balanced",
+      "title": "2026 Editorial Olive & Ivory Mix",
+      "imageUrl": "/explore/editorial-balanced.jpg",
+      "category": "editorial",
+      "trendKey": "balanced",
+      "trendLabel": "Current Mix (2026 Editorial)",
+      "occasion": "Creative Studio / Dinner",
+      "weatherLabel": "Mild (64\u00b0F)",
+      "pieces": [
+        {
+          "slot": "Outer",
+          "type": "coat",
+          "name": "Taupe Relaxed Blazer",
+          "colorName": "Taupe",
+          "hex": "#8B7D70"
+        },
+        {
+          "slot": "Top",
+          "type": "top",
+          "name": "Ivory Ribbed Tank",
+          "colorName": "Ivory",
+          "hex": "#F5F0E6"
+        },
+        {
+          "slot": "Bottom",
+          "type": "bottom",
+          "name": "Forest Wide-Leg Trousers",
+          "colorName": "Forest Green",
+          "hex": "#1B4332"
+        },
+        {
+          "slot": "Accessory",
+          "type": "bag",
+          "name": "Cognac Crossbody Bag",
+          "colorName": "Cognac",
+          "hex": "#9A5B32"
+        }
+      ],
+      "palette": [
+        {
+          "name": "Forest Green",
+          "hex": "#1B4332",
+          "pct": 60
+        },
+        {
+          "name": "Ivory",
+          "hex": "#F5F0E6",
+          "pct": 30
+        },
+        {
+          "name": "Cognac",
+          "hex": "#9A5B32",
+          "pct": 10
+        }
+      ],
+      "explanation": {
+        "aesthetic": "Modern editorial balance combining a fitted base layer with fluid wide-leg tailoring.",
+        "proportion": "Fitted ribbed top tucks cleanly into high-waisted wide trousers to define the waist.",
+        "colorTheory": "Deep Forest Green acts as a rich neutral anchor while Ivory brightens the face and Cognac warms the look."
+      }
+    },
+    {
+      "id": "exp-monochrome-minimal",
+      "title": "Architectural Charcoal Monochrome",
+      "imageUrl": "/explore/monochrome-minimal.jpg",
+      "category": "minimal",
+      "trendKey": "quiet-luxury",
+      "trendLabel": "Quiet Luxury & Tailoring",
+      "occasion": "Evening Cocktail / Gallery",
+      "weatherLabel": "Cool Evening (56\u00b0F)",
+      "pieces": [
+        {
+          "slot": "Outer",
+          "type": "coat",
+          "name": "Obsidian Minimal Coat",
+          "colorName": "Obsidian Black",
+          "hex": "#18181B"
+        },
+        {
+          "slot": "Top",
+          "type": "top",
+          "name": "Charcoal Merino Turtleneck",
+          "colorName": "Charcoal",
+          "hex": "#3F3F46"
+        },
+        {
+          "slot": "Bottom",
+          "type": "bottom",
+          "name": "Slate Tailored Trousers",
+          "colorName": "Slate",
+          "hex": "#52525B"
+        },
+        {
+          "slot": "Shoes",
+          "type": "shoes",
+          "name": "Black Leather Derby",
+          "colorName": "Obsidian Black",
+          "hex": "#18181B"
+        }
+      ],
+      "palette": [
+        {
+          "name": "Obsidian Black",
+          "hex": "#18181B",
+          "pct": 60
+        },
+        {
+          "name": "Charcoal",
+          "hex": "#3F3F46",
+          "pct": 30
+        },
+        {
+          "name": "Slate",
+          "hex": "#52525B",
+          "pct": 10
+        }
+      ],
+      "explanation": {
+        "aesthetic": "Sleek architectural minimalism where tonal shifts and fabric texture replace color contrast.",
+        "proportion": "Slim knit turtleneck beneath an enveloping coat creates sharp, clean column lines.",
+        "colorTheory": "Tonal grayscale gradation prevents flat all-black outfits by separating matte wool, fine knit, and polished leather."
+      }
+    },
+    {
+      "id": "exp-coastal-linen",
+      "title": "Mediterranean Linen & Sand",
+      "imageUrl": "/explore/coastal-linen.jpg",
+      "category": "minimal",
+      "trendKey": "quiet-luxury",
+      "trendLabel": "Quiet Luxury & Tailoring",
+      "occasion": "Warm Brunch / Resort Walk",
+      "weatherLabel": "Sunny & Warm (76\u00b0F)",
+      "pieces": [
+        {
+          "slot": "Outer",
+          "type": "coat",
+          "name": "Sand Linen Overshirt",
+          "colorName": "Sand",
+          "hex": "#D6C5B3"
+        },
+        {
+          "slot": "Top",
+          "type": "top",
+          "name": "Ivory Cotton Tee",
+          "colorName": "Ivory",
+          "hex": "#F5F0E6"
+        },
+        {
+          "slot": "Bottom",
+          "type": "bottom",
+          "name": "Ecru Wide-Leg Linen",
+          "colorName": "Cream",
+          "hex": "#EFECE6"
+        },
+        {
+          "slot": "Shoes",
+          "type": "shoes",
+          "name": "Cognac Leather Sandals",
+          "colorName": "Cognac",
+          "hex": "#9A5B32"
+        }
+      ],
+      "palette": [
+        {
+          "name": "Ecru / Ivory",
+          "hex": "#F5F0E6",
+          "pct": 60
+        },
+        {
+          "name": "Sand",
+          "hex": "#D6C5B3",
+          "pct": 30
+        },
+        {
+          "name": "Cognac",
+          "hex": "#9A5B32",
+          "pct": 10
+        }
+      ],
+      "explanation": {
+        "aesthetic": "Breezy coastal tailoring using breathable natural linen and relaxed, sunlit silhouettes.",
+        "proportion": "Open overshirt over a tucked tee elongates wide-leg linen trousers without feeling heavy.",
+        "colorTheory": "Warm tonal creams and sand keep the look cool and bright, anchored by rich Cognac leather."
+      }
+    },
+    {
+      "id": "exp-street-varsity",
+      "title": "Forest Varsity & Tailored Street",
+      "imageUrl": "/explore/street-varsity.jpg",
+      "category": "casual",
+      "trendKey": "90s-relaxed",
+      "trendLabel": "90s Relaxed Heritage",
+      "occasion": "Casual Coffee / Weekend",
+      "weatherLabel": "Crisp Daylight (59\u00b0F)",
+      "pieces": [
+        {
+          "slot": "Outer",
+          "type": "coat",
+          "name": "Forest Varsity Bomber",
+          "colorName": "Forest Green",
+          "hex": "#1B4332"
+        },
+        {
+          "slot": "Top",
+          "type": "top",
+          "name": "Heather Grey Sweatshirt",
+          "colorName": "Heather Grey",
+          "hex": "#9CA3AF"
+        },
+        {
+          "slot": "Bottom",
+          "type": "bottom",
+          "name": "Charcoal Pleated Trousers",
+          "colorName": "Charcoal",
+          "hex": "#3F3F46"
+        },
+        {
+          "slot": "Shoes",
+          "type": "shoes",
+          "name": "Retro White Sneakers",
+          "colorName": "Crisp White",
+          "hex": "#FAFAFA"
+        }
+      ],
+      "palette": [
+        {
+          "name": "Charcoal",
+          "hex": "#3F3F46",
+          "pct": 60
+        },
+        {
+          "name": "Forest Green",
+          "hex": "#1B4332",
+          "pct": 30
+        },
+        {
+          "name": "Crisp White",
+          "hex": "#FAFAFA",
+          "pct": 10
+        }
+      ],
+      "explanation": {
+        "aesthetic": "Elevated varsity streetwear\u2014blending sporty heritage outerwear with tailored pleated bottoms.",
+        "proportion": "Boxy bomber jacket hits at the hip to frame relaxed, full-length pleated trousers.",
+        "colorTheory": "Deep Forest Green pops against cool Charcoal and Heather Grey, echoed by crisp white sneakers."
+      }
+    }
+  ]
+}
