@@ -308,6 +308,7 @@ function migrateSettings(raw = {}, fallbacks = {}) {
     explore_model_gender: s.explore_model_gender || localStorage.getItem("atelier_explore_gender") || "female",
     explore_model_photo: s.explore_model_photo || "",
     saved_trends: Array.isArray(s.saved_trends) ? s.saved_trends : [],
+    saved_trips: Array.isArray(s.saved_trips) ? s.saved_trips : [],
     weekly_trends: s.weekly_trends || null,
     schema_version: CURRENT_SCHEMA_VERSION,
     setup_completed: true,
@@ -1336,6 +1337,9 @@ function syncUserUI() {
   $("#trip-planner-body")?.classList.toggle("hidden", !hasTripPlanner);
   if ($("#trip-temp-unit-label")) {
     $("#trip-temp-unit-label").textContent = s.preferred_unit === "C" ? "°C" : "°F";
+  }
+  if (hasTripPlanner && typeof renderSavedTrips === "function") {
+    renderSavedTrips();
   }
 
   $("#sidebar-dev-badge").classList.toggle("hidden", !isDev);
@@ -4363,6 +4367,84 @@ function bindEvents() {
     pill.classList.toggle("active");
   });
 
+  function serializeTripPlan(plan) {
+    const stripItem = ({ image_data, back_image_data, ...meta }) => meta;
+    return {
+      id: plan.savedTripId || uid(),
+      created_at: plan.created_at || new Date().toISOString(),
+      destination: plan.destination || "Upcoming Trip",
+      days: plan.days || 4,
+      temp_f: plan.temp_f ?? 68,
+      condition: plan.condition || "mild",
+      strategy: plan.strategy || "minimalist",
+      strategy_info: plan.strategy_info || {},
+      summary: plan.summary || {},
+      packing_tips: Array.isArray(plan.packing_tips) ? plan.packing_tips : [],
+      packing_list: (plan.packing_list || []).map(stripItem),
+      days_plan: (plan.days_plan || []).map((d) => ({
+        ...d,
+        items: (d.items || []).map(stripItem),
+      })),
+    };
+  }
+
+  function renderSavedTrips() {
+    const listEl = $("#saved-trips-list");
+    const emptyEl = $("#saved-trips-empty");
+    const countEl = $("#saved-trips-count");
+    if (!listEl || !emptyEl || !countEl) return;
+    const trips = Array.isArray(state.settings.saved_trips) ? state.settings.saved_trips : [];
+    countEl.textContent = String(trips.length);
+    emptyEl.classList.toggle("hidden", trips.length > 0);
+    if (!trips.length) {
+      listEl.innerHTML = "";
+      return;
+    }
+    listEl.innerHTML = trips
+      .map((t) => {
+        const sum = t.summary || {};
+        return `
+          <article class="saved-trip-card">
+            <div>
+              <strong>${esc(t.destination || "Trip")} · ${Number(t.days || sum.total_days || 0)} Days</strong>
+              <p class="muted" style="margin:2px 0 0;font-size:0.8rem;">
+                ${esc(t.strategy_info?.label || t.strategy || "")} · ${toDisplayTemp(t.temp_f ?? 68)} (${esc(t.condition || "mild")})
+              </p>
+            </div>
+            <div class="trip-summary-pills">
+              <span class="stat-pill"><strong>${sum.unique_pieces ?? (t.packing_list || []).length}</strong> Pieces</span>
+              <span class="stat-pill"><strong>${sum.pieces_saved ?? 0}</strong> Reuses Saved</span>
+            </div>
+            <div class="saved-trip-actions">
+              <button type="button" class="btn btn-sm btn-primary" data-open-trip="${esc(t.id)}">Open Trip</button>
+              <button type="button" class="btn btn-sm btn-danger" data-delete-trip="${esc(t.id)}">Delete</button>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+
+    listEl.querySelectorAll("[data-open-trip]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const trip = (state.settings.saved_trips || []).find((x) => x.id === btn.dataset.openTrip);
+        if (!trip) return;
+        renderTripPlanResults({ ...trip, savedTripId: trip.id });
+        $("#trip-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        toast(`Opened saved trip "${trip.destination}".`);
+      });
+    });
+
+    listEl.querySelectorAll("[data-delete-trip]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.deleteTrip;
+        state.settings.saved_trips = (state.settings.saved_trips || []).filter((x) => x.id !== id);
+        await persistSettingsOnly();
+        renderSavedTrips();
+        toast("Removed saved trip.");
+      });
+    });
+  }
+
   function renderTripPlanResults(plan) {
     const root = $("#trip-results");
     if (!root) return;
@@ -4450,6 +4532,9 @@ function bindEvents() {
       })
       .join("");
 
+    const isAlreadySaved = Boolean(
+      plan.savedTripId && (state.settings.saved_trips || []).some((t) => t.id === plan.savedTripId)
+    );
     const tipsHtml = (plan.packing_tips || []).map((t) => `<li>${esc(t)}</li>`).join("");
 
     root.innerHTML = `
@@ -4459,10 +4544,15 @@ function bindEvents() {
             <h3>${esc(plan.destination || "Your Trip")} · ${summary.total_days} Days</h3>
             <p class="muted" style="margin:2px 0 0;">${esc(plan.strategy_info?.label || "")} · ${toDisplayTemp(plan.temp_f ?? 68)} (${esc(plan.condition || "mild")})</p>
           </div>
-          <div class="trip-summary-pills">
-            <span class="stat-pill"><strong>${summary.unique_pieces}</strong> Pieces Packed</span>
-            <span class="stat-pill"><strong>${summary.pieces_saved}</strong> Reuses Saved</span>
-            <span class="stat-pill"><strong>${summary.reused_pieces}</strong> Versatile Items</span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="trip-summary-pills">
+              <span class="stat-pill"><strong>${summary.unique_pieces}</strong> Pieces Packed</span>
+              <span class="stat-pill"><strong>${summary.pieces_saved}</strong> Reuses Saved</span>
+              <span class="stat-pill"><strong>${summary.reused_pieces}</strong> Versatile Items</span>
+            </div>
+            <button type="button" id="save-current-trip-btn" class="btn btn-sm btn-primary" ${isAlreadySaved ? "disabled" : ""}>
+              ${isAlreadySaved ? "Saved ✓" : "Save Trip"}
+            </button>
           </div>
         </div>
         ${tipsHtml ? `<ul class="trip-tips-list">${tipsHtml}</ul>` : ""}
@@ -4478,6 +4568,19 @@ function bindEvents() {
         ${daysHtml}
       </div>
     `;
+
+    $("#save-current-trip-btn")?.addEventListener("click", async (e) => {
+      const saveBtn = e.currentTarget;
+      const savedObj = serializeTripPlan(plan);
+      plan.savedTripId = savedObj.id;
+      const existing = Array.isArray(state.settings.saved_trips) ? state.settings.saved_trips : [];
+      state.settings.saved_trips = [savedObj, ...existing.filter((x) => x.id !== savedObj.id)];
+      await persistSettingsOnly();
+      renderSavedTrips();
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Saved ✓";
+      toast(`Saved "${savedObj.destination}" (${savedObj.days} days) to Saved Trips!`);
+    });
 
     root.querySelectorAll("[data-save-trip-day]").forEach((btn) => {
       btn.addEventListener("click", async () => {
