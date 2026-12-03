@@ -3217,12 +3217,58 @@ function renderStats() {
   }
 
   const formalityLabels = {
-    1: "1 · Lounge / Active",
-    2: "2 · Casual Everyday",
-    3: "3 · Smart Casual",
-    4: "4 · Business / Dressy",
-    5: "5 · Formal Event",
+    1: "Lounge",
+    2: "Casual",
+    3: "Smart",
+    4: "Business",
+    5: "Formal",
   };
+  const catColors = {
+    tops: "#EA580C",
+    bottoms: "#3B82F6",
+    outerwear: "#15803D",
+    dresses: "#A855F7",
+    shoes: "#D97706",
+    accessories: "#0D9488",
+  };
+
+  function buildDonutSvg(segments, centerValue, centerLabel) {
+    const r = 56;
+    const c = 2 * Math.PI * r;
+    const sum = segments.reduce((acc, s) => acc + s.value, 0) || 1;
+    let offset = 0;
+    const circles = segments
+      .filter((s) => s.value > 0)
+      .map((s) => {
+        const len = (s.value / sum) * c;
+        const dash = `${len.toFixed(2)} ${(c - len).toFixed(2)}`;
+        const seg = `<circle cx="90" cy="90" r="${r}" fill="none" stroke="${esc(s.color)}" stroke-width="22" stroke-dasharray="${dash}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 90 90)" />`;
+        offset += len;
+        return seg;
+      })
+      .join("");
+    return `
+      <svg class="stats-donut-svg" viewBox="0 0 180 180" role="img" aria-label="${esc(centerLabel)}">
+        <circle cx="90" cy="90" r="${r}" fill="none" stroke="var(--surface-alt)" stroke-width="22" />
+        ${circles}
+        <text x="90" y="88" text-anchor="middle" class="stats-donut-center-num">${esc(String(centerValue))}</text>
+        <text x="90" y="106" text-anchor="middle" class="stats-donut-center-lbl">${esc(centerLabel)}</text>
+      </svg>
+    `;
+  }
+
+  const catSegments = Object.entries(catLabels).map(([key, label]) => ({
+    key,
+    label,
+    value: catCounts[key],
+    color: catColors[key] || "#71717A",
+  }));
+  const maxSeasonCount = Math.max(1, ...Object.values(seasonCounts));
+  const maxFormalityCount = Math.max(1, ...Object.values(formalityCounts));
+  const utilSegments = [
+    { label: "Worn", value: wornAtLeastOnce, color: "var(--sage)" },
+    { label: "Unworn", value: Math.max(0, total - wornAtLeastOnce), color: "var(--border)" },
+  ];
 
   root.innerHTML = `
     <div class="stats-kpi-grid">
@@ -3249,28 +3295,25 @@ function renderStats() {
     </div>
 
     <div class="stats-grid-2">
-      <!-- Category & Subcategory Breakdown -->
+      <!-- Category Donut Chart & Subcategories -->
       <div class="card stats-card">
         <h3>By Category &amp; Subcategory</h3>
         <p class="stats-card-sub">Click any category or subcategory to filter your closet.</p>
-        <div class="stat-bar-list">
-          ${Object.entries(catLabels)
-            .map(([key, label]) => {
-              const c = catCounts[key];
-              const wPct = pct(c);
-              return `
-                <div class="stat-bar-row clickable" data-stat-jump-cat="${key}">
-                  <div class="stat-bar-top">
-                    <span class="stat-bar-label">${esc(label)}</span>
-                    <span class="stat-bar-count">${c} ${c === 1 ? "piece" : "pieces"} (${wPct}%)</span>
+        <div class="stats-donut-wrap">
+          ${buildDonutSvg(catSegments, total, "Pieces")}
+          <div class="stats-legend-list">
+            ${catSegments
+              .map((seg) => {
+                const wPct = pct(seg.value);
+                return `
+                  <div class="stats-legend-row clickable" data-stat-jump-cat="${seg.key}">
+                    <span><span class="stats-legend-dot" style="background:${seg.color}"></span>${esc(seg.label)}</span>
+                    <strong>${seg.value} <span class="muted">(${wPct}%)</span></strong>
                   </div>
-                  <div class="stat-bar-track">
-                    <div class="stat-bar-fill" style="width:${wPct}%"></div>
-                  </div>
-                </div>
-              `;
-            })
-            .join("")}
+                `;
+              })
+              .join("")}
+          </div>
         </div>
         <div class="stat-pill-grid">
           ${topSubcats
@@ -3283,31 +3326,29 @@ function renderStats() {
         </div>
       </div>
 
-      <!-- Seasonal & Weather Readiness -->
+      <!-- Seasonal Column Graph & Weather Readiness -->
       <div class="card stats-card">
         <h3>Seasonal &amp; Weather Coverage</h3>
         <p class="stats-card-sub">
-          Comfortable span: <strong>${minTempF <= maxTempF ? `${toDisplayTemp(minTempF)} to ${toDisplayTemp(maxTempF)}` : "N/A"}</strong>. Click a season to filter.
+          Temp span: <strong>${minTempF <= maxTempF ? `${toDisplayTemp(minTempF)} to ${toDisplayTemp(maxTempF)}` : "N/A"}</strong>. Click a season bar to filter.
         </p>
-        <div class="stat-bar-list">
+        <div class="stats-col-chart">
           ${[
-            ["spring", "Spring Pieces"],
-            ["summer", "Summer Pieces"],
-            ["fall", "Fall Pieces"],
-            ["winter", "Winter Pieces"],
+            ["spring", "Spring"],
+            ["summer", "Summer"],
+            ["fall", "Fall"],
+            ["winter", "Winter"],
           ]
             .map(([sKey, sLabel]) => {
               const c = seasonCounts[sKey];
-              const wPct = pct(c);
+              const hPct = Math.round((c / maxSeasonCount) * 100);
               return `
-                <div class="stat-bar-row clickable" data-stat-jump-season="${sKey}">
-                  <div class="stat-bar-top">
-                    <span class="stat-bar-label">${sLabel}</span>
-                    <span class="stat-bar-count">${c} / ${total} (${wPct}%)</span>
+                <div class="stats-col-item clickable" data-stat-jump-season="${sKey}">
+                  <span class="stats-col-val">${c}</span>
+                  <div class="stats-col-track">
+                    <div class="stats-col-bar sage-fill" style="height:${c > 0 ? Math.max(8, hPct) : 0}%"></div>
                   </div>
-                  <div class="stat-bar-track">
-                    <div class="stat-bar-fill sage-fill" style="width:${wPct}%"></div>
-                  </div>
+                  <span class="stats-col-lbl">${sLabel}</span>
                 </div>
               `;
             })
@@ -3321,12 +3362,16 @@ function renderStats() {
         </div>
       </div>
 
-      <!-- Color Palette & Undertones -->
+      <!-- Color Palette & Capsule Ratio -->
       <div class="card stats-card">
         <h3>Color Palette &amp; Capsule Ratio</h3>
         <p class="stats-card-sub">
           <strong>${neutralPct}% Neutrals</strong> vs <strong>${accentPct}% Accents</strong> · Undertones: ${undertoneCounts.warm} Warm, ${undertoneCounts.cool} Cool, ${undertoneCounts.neutral} Pure Neutral
         </p>
+        <div class="capsule-stacked-bar" title="Neutrals ${neutralPct}% vs Accents ${accentPct}%">
+          <div class="capsule-seg-neutral" style="width:${neutralPct}%"></div>
+          <div class="capsule-seg-accent" style="width:${accentPct}%"></div>
+        </div>
         <div class="stat-bar-list">
           ${topColors
             .map((c) => {
@@ -3350,24 +3395,22 @@ function renderStats() {
         </div>
       </div>
 
-      <!-- Formality & Fabric Breakdown -->
+      <!-- Formality Column Graph & Materials -->
       <div class="card stats-card">
-        <h3>Formality &amp; Materials</h3>
+        <h3>Formality Spectrum &amp; Materials</h3>
         <p class="stats-card-sub">Average closet formality: <strong>${avgFormality} / 5</strong></p>
-        <div class="stat-bar-list">
+        <div class="stats-col-chart">
           ${[1, 2, 3, 4, 5]
             .map((lvl) => {
               const c = formalityCounts[lvl];
-              const wPct = pct(c);
+              const hPct = Math.round((c / maxFormalityCount) * 100);
               return `
-                <div class="stat-bar-row">
-                  <div class="stat-bar-top">
-                    <span class="stat-bar-label">${formalityLabels[lvl]}</span>
-                    <span class="stat-bar-count">${c} (${wPct}%)</span>
+                <div class="stats-col-item">
+                  <span class="stats-col-val">${c}</span>
+                  <div class="stats-col-track">
+                    <div class="stats-col-bar" style="height:${c > 0 ? Math.max(8, hPct) : 0}%"></div>
                   </div>
-                  <div class="stat-bar-track">
-                    <div class="stat-bar-fill neutral-fill" style="width:${wPct}%"></div>
-                  </div>
+                  <span class="stats-col-lbl">${lvl}·${formalityLabels[lvl]}</span>
                 </div>
               `;
             })
@@ -3389,10 +3432,23 @@ function renderStats() {
         </ul>
       </div>
 
-      <!-- Wear Rotation -->
+      <!-- Wear Rotation Donut + Most/Unworn -->
       <div class="card stats-card">
         <h3>Wear Rotation</h3>
         <p class="stats-card-sub">${wornAtLeastOnce} of ${total} pieces logged worn at least once.</p>
+        <div class="stats-donut-wrap" style="margin-bottom:12px;">
+          ${buildDonutSvg(utilSegments, `${utilizationPct}%`, "Utilized")}
+          <div class="stats-legend-list">
+            <div class="stats-legend-row">
+              <span><span class="stats-legend-dot" style="background:var(--sage)"></span>Worn (1+ times)</span>
+              <strong>${wornAtLeastOnce}</strong>
+            </div>
+            <div class="stats-legend-row">
+              <span><span class="stats-legend-dot" style="background:var(--border)"></span>Unworn yet</span>
+              <strong>${Math.max(0, total - wornAtLeastOnce)}</strong>
+            </div>
+          </div>
+        </div>
         ${
           mostWorn.length
             ? `<div class="wear-mini-list" style="margin-bottom:12px;">
