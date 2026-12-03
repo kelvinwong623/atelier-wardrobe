@@ -223,23 +223,28 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                     return
 
             if path == "/api/analyze":
-                image_data = str(body.get("image_data", ""))
-                image_b64 = ""
-                mime = "image/jpeg"
-                if image_data:
-                    if image_data.startswith("data:"):
-                        header, _, enc = image_data.partition(",")
+                def _parse_img(raw_val: Any) -> tuple[Optional[str], str]:
+                    s = str(raw_val or "")
+                    if not s:
+                        return None, "image/jpeg"
+                    if s.startswith("data:"):
+                        header, _, enc = s.partition(",")
                         m = re.match(r"data:([^;]+)", header)
-                        mime = m.group(1) if m else "image/jpeg"
-                        image_b64 = enc
-                    else:
-                        image_b64 = image_data
+                        return (enc or None), (m.group(1) if m else "image/jpeg")
+                    return s, "image/jpeg"
+
+                image_b64, mime = _parse_img(body.get("image_data"))
+                back_b64, back_mime = _parse_img(body.get("back_image_data"))
                 raw_hexes = body.get("extracted_hexes")
                 hex_list = [str(x) for x in raw_hexes] if isinstance(raw_hexes, list) else None
                 existing_subcats = body.get("existing_subcategories")
                 result = analyze_garment(
-                    image_b64=image_b64 or None,
+                    image_b64=image_b64,
                     mime_type=mime,
+                    back_image_b64=back_b64,
+                    back_mime_type=back_mime,
+                    user_category=str(body.get("user_category", "")),
+                    image_stats=body.get("image_stats") if isinstance(body.get("image_stats"), dict) else None,
                     filename=str(body.get("filename", "")),
                     hint=str(body.get("hint", "")),
                     dominant_hex=str(body.get("dominant_hex", "#3F3F46")),

@@ -471,6 +471,10 @@ def _local_smart_scan(
 def analyze_garment(
     image_b64: Optional[str],
     mime_type: str = "image/jpeg",
+    back_image_b64: Optional[str] = None,
+    back_mime_type: str = "image/jpeg",
+    user_category: str = "",
+    image_stats: Optional[Dict[str, Any]] = None,
     filename: str = "",
     hint: str = "",
     dominant_hex: str = "#3F3F46",
@@ -480,11 +484,34 @@ def analyze_garment(
     gemini_api_key: str = "",
 ) -> Dict[str, Any]:
     """
-    Scan a clothing image and return structured wardrobe metadata.
-
-    Uses Gemini Vision when an API key is provided; falls back seamlessly to
-    Local Color & Smart Scan so the user always gets instant categorization.
+    Scan a clothing image (with optional back photo) and return structured wardrobe metadata.
+    Rejects unusable/blank/low-res photos so the user can retake or enter metadata manually.
     """
+    if isinstance(image_stats, dict):
+        w = int(image_stats.get("width") or 0)
+        h = int(image_stats.get("height") or 0)
+        buckets = int(image_stats.get("uniqueBuckets") or 0)
+        bright = float(image_stats.get("meanBrightness") if image_stats.get("meanBrightness") is not None else 128)
+        if w > 0 and h > 0 and (w < 120 or h < 120):
+            return {
+                "quality_ok": False,
+                "quality_reason": "Photo resolution is too low (under 120×120). Upload a clearer photo or enter details manually.",
+                "ai_source": "quality-check",
+            }
+        if buckets > 0 and buckets < 5:
+            return {
+                "quality_ok": False,
+                "quality_reason": "Photo looks blank or flat-colored with no visible clothing details. Retake or enter details manually.",
+                "ai_source": "quality-check",
+            }
+        if bright < 16 or bright > 248:
+            return {
+                "quality_ok": False,
+                "quality_reason": "Photo is too dark or overexposed for AI scanning. Retake in even lighting or enter details manually.",
+                "ai_source": "quality-check",
+            }
+
+    clean_user_cat = user_category.strip().lower() if user_category and user_category.strip().lower() in CATEGORIES else ""
     api_key = (gemini_api_key or "").strip()
     if api_key and image_b64:
         merged_subcats: Dict[str, List[str]] = {}
@@ -498,40 +525,98 @@ def analyze_garment(
 
         prompt = (
             "You are an expert fashion archivist and wardrobe stylist. "
-            "Analyze the clothing item in this photo and return ONLY a JSON object with these exact keys:\n"
-            '{\n'
+            + (
+                "Two photos of the SAME clothing piece are provided (Photo 1 = Front, Photo 2 = Back). Inspect both front and back details.\n"
+                if back_image_b64
+                else "Analyze the clothing item in this photo.\n"
+            )
+            + "First evaluate if the photo(s) are clear enough and actually show a wearable clothing item/shoe/accessory. "
+            "Return ONLY a JSON object with these exact keys:\n"
+            "{\n"
+            '  "quality_ok": true or false,\n'
+            '  "quality_reason": "if quality_ok is false, explain why in 1 short sentence; otherwise empty string",\n'
             '  "name": "concise 2-5 word item title e.g. Navy Merino Crewneck Sweater",\n'
             '  "category": "one of: tops, bottoms, outerwear, dresses, shoes, accessories",\n'
             '  "subcategory": "prefer choosing an exact match from Existing Subcategories below when accurate, or create a concise 1-3 word Title-Case subcategory",\n'
-            '  "colors": ["#RRGGBB main color first", "#RRGGBB optional 2nd color", "#RRGGBB optional 3rd+ colors if multi-colored"],\n'
+            '  "colors": ["#RRGGBB main color first", "#RRGGBB optional 2nd color"],\n'
             '  "pattern": "Solid, Striped, Plaid, Floral, Textured Knit, Colorblock, Graphic, etc.",\n'
             '  "fabric": "likely material e.g. Cotton, Denim, Wool, Linen, Leather, Technical Nylon",\n'
             '  "fit": "one of: Slim, Regular, Relaxed, Oversized, Tailored, Boxy, Straight, Wide",\n'
-            '  "formality": 1 to 5 integer (1=athletic/lounge, 2=casual, 3=smart-casual, 4=business/dressy, 5=formal),\n'
+            '  "formality": 1 to 5 integer,\n'
             '  "seasons": ["subset of spring, summer, fall, winter"],\n'
-            '  "temp_min_f": integer minimum comfortable Fahrenheit temperature,\n'
-            '  "temp_max_f": integer maximum comfortable Fahrenheit temperature,\n'
+            '  "temp_min_f": integer,\n'
+            '  "temp_max_f": integer,\n'
             '  "weather_tags": ["subset of waterproof, water-resistant, windproof, insulated, breathable"],\n'
-            '  "style_tags": ["3 to 5 style keywords e.g. minimal, quiet-luxury, 90s, tailored, utility, preppy"],\n'
-            '  "notes": "one short styling tip for wearing this piece"\n'
-            '}\n'
+            '  "style_tags": ["3 to 5 style keywords"],\n'
+            '  "notes": "one short styling tip",\n'
+            '  "clarification_question": "optional short question if uncertain, else empty string",\n'
+            '  "clarification_field": "category | fabric | fit | pattern | empty",\n'
+            '  "clarification_options": ["2 to 4 short choices"]\n'
+            "}\n"
             f"Existing Subcategories by category: {json.dumps(merged_subcats)}\n"
+            + (f"User pre-selected category: {clean_user_cat}\n" if clean_user_cat else "")
             + (f"User hint/label: {hint}\n" if hint else "")
         )
-        ai_raw = _call_gemini(api_key, prompt, image_b64=image_b64, mime_type=mime_type)
-        if ai_raw:
-            normalized = _normalize_garment_fields(ai_raw, fallback_hex=dominant_hex)
-            normalized["ai_source"] = "gemini"
-            normalized["ai_confidence"] = 0.94
-            return normalized
+        parts: List[Dict[str, Any]] = [
+            {"text": prompt},
+            {"inline_data": {"mime_type": mime_type or "image/jpeg", "data": image_b64}},
+        ]
+        if back_image_b64:
+            parts.append({"inline_data": {"mime_type": back_mime_type or "image/jpeg", "data": back_image_b64}})
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps({"contents": [{"parts": parts}], "generationConfig": {"temperature": 0.25, "responseMimeType": "application/json"}}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            combined = "\n".join(p.get("text", "") for p in body.get("candidates", [{}])[0].get("content", {}).get("parts", []))
+            ai_raw = _extract_json_block(combined)
+            if ai_raw:
+                if ai_raw.get("quality_ok") is False:
+                    return {
+                        "quality_ok": False,
+                        "quality_reason": str(ai_raw.get("quality_reason") or "Photo is not clear enough for AI scan. Please retake or enter details manually."),
+                        "ai_source": "gemini",
+                    }
+                if clean_user_cat and not ai_raw.get("category"):
+                    ai_raw["category"] = clean_user_cat
+                normalized = _normalize_garment_fields(ai_raw, fallback_hex=dominant_hex)
+                if clean_user_cat:
+                    normalized["category"] = clean_user_cat
+                normalized["quality_ok"] = True
+                normalized["ai_source"] = "gemini"
+                normalized["ai_confidence"] = 0.94
+                normalized["clarification_question"] = str(ai_raw.get("clarification_question") or "").strip()
+                normalized["clarification_field"] = str(ai_raw.get("clarification_field") or "").strip()
+                opts = ai_raw.get("clarification_options")
+                normalized["clarification_options"] = [str(o) for o in opts[:4]] if isinstance(opts, list) else []
+                return normalized
+        except Exception:
+            pass
 
-    return _local_smart_scan(
+    local_res = _local_smart_scan(
         filename=filename,
-        hint=hint,
+        hint=f"{hint} {clean_user_cat}".strip() if clean_user_cat else hint,
         dominant_hex=dominant_hex,
         secondary_hex=secondary_hex,
         extracted_hexes=extracted_hexes,
     )
+    if clean_user_cat:
+        local_res["category"] = clean_user_cat
+        local_res["subcategory"] = DEFAULT_SUBCATEGORIES.get(clean_user_cat, ["Item"])[0]
+        local_res["name"] = f"{local_res['primary_color']} {local_res['subcategory']}"
+    else:
+        combined_text = f"{filename} {hint}".lower()
+        if not any(k in combined_text for k in ("shirt", "tee", "sweater", "hoodie", "jean", "pant", "trouser", "short", "skirt", "coat", "jacket", "blazer", "dress", "shoe", "sneaker", "boot", "loafer", "bag", "hat", "scarf")):
+            local_res["clarification_question"] = "Which category fits this piece best?"
+            local_res["clarification_field"] = "category"
+            local_res["clarification_options"] = ["tops", "bottoms", "outerwear", "dresses", "shoes", "accessories"]
+    local_res["quality_ok"] = True
+    return local_res
 
 
 def _infer_occasion_target(occasion: str) -> Tuple[float, str, List[str]]:

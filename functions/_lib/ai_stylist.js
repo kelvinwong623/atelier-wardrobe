@@ -341,6 +341,10 @@ function localSmartScan({
 export async function analyzeGarment({
   imageB64 = null,
   mimeType = "image/jpeg",
+  backImageB64 = null,
+  backMimeType = "image/jpeg",
+  userCategory = "",
+  imageStats = null,
   filename = "",
   hint = "",
   dominantHex = "#3F3F46",
@@ -350,6 +354,38 @@ export async function analyzeGarment({
   geminiApiKey = "",
   env = {},
 }) {
+  if (imageStats && typeof imageStats === "object") {
+    const w = Number(imageStats.width || 0);
+    const h = Number(imageStats.height || 0);
+    const buckets = Number(imageStats.uniqueBuckets || 0);
+    const bright = Number(imageStats.meanBrightness ?? 128);
+    if (w > 0 && h > 0 && (w < 120 || h < 120)) {
+      return {
+        quality_ok: false,
+        quality_reason: "Photo resolution is too low (under 120×120). Upload a clearer photo or enter details manually.",
+        ai_source: "quality-check",
+      };
+    }
+    if (buckets > 0 && buckets < 5) {
+      return {
+        quality_ok: false,
+        quality_reason: "Photo looks blank or flat-colored with no visible clothing details. Retake or enter details manually.",
+        ai_source: "quality-check",
+      };
+    }
+    if (bright < 16 || bright > 248) {
+      return {
+        quality_ok: false,
+        quality_reason: "Photo is too dark or overexposed for AI scanning. Retake in even lighting or enter details manually.",
+        ai_source: "quality-check",
+      };
+    }
+  }
+
+  const cleanUserCat = CATEGORIES.includes(String(userCategory || "").toLowerCase())
+    ? String(userCategory).toLowerCase()
+    : "";
+
   const apiKey = String(geminiApiKey || "").trim();
   if (apiKey && imageB64) {
     const mergedSubcats = {};
@@ -364,8 +400,14 @@ export async function analyzeGarment({
 
     const prompt =
       "You are an expert fashion archivist and wardrobe stylist. " +
-      "Analyze the clothing item in this photo and return ONLY a JSON object with these exact keys:\n" +
+      (backImageB64
+        ? "Two photos of the SAME clothing piece are provided (Photo 1 = Front, Photo 2 = Back). Inspect both front and back details (e.g. back graphics, vents, pockets, or closures).\n"
+        : "Analyze the clothing item in this photo.\n") +
+      "First evaluate if the photo(s) are clear enough and actually show a wearable clothing item/shoe/accessory. " +
+      "Return ONLY a JSON object with these exact keys:\n" +
       '{\n' +
+      '  "quality_ok": true or false,\n' +
+      '  "quality_reason": "if quality_ok is false, explain why in 1 short sentence; otherwise empty string",\n' +
       '  "name": "concise 2-5 word item title e.g. Navy Merino Crewneck Sweater",\n' +
       '  "category": "one of: tops, bottoms, outerwear, dresses, shoes, accessories",\n' +
       '  "subcategory": "prefer choosing an exact match from Existing Subcategories below when accurate, or create a concise 1-3 word Title-Case subcategory",\n' +
@@ -379,21 +421,82 @@ export async function analyzeGarment({
       '  "temp_max_f": integer maximum comfortable Fahrenheit temperature,\n' +
       '  "weather_tags": ["subset of waterproof, water-resistant, windproof, insulated, breathable"],\n' +
       '  "style_tags": ["3 to 5 style keywords e.g. minimal, quiet-luxury, 90s, tailored, utility, preppy"],\n' +
-      '  "notes": "one short styling tip for wearing this piece"\n' +
+      '  "notes": "one short styling tip for wearing this piece",\n' +
+      '  "clarification_question": "optional short question if uncertain about fabric/fit/category/seasons, else empty string",\n' +
+      '  "clarification_field": "category | fabric | fit | pattern | empty",\n' +
+      '  "clarification_options": ["2 to 4 short choices if clarification_question is non-empty"]\n' +
       '}\n' +
       `Existing Subcategories by category: ${JSON.stringify(mergedSubcats)}\n` +
+      (cleanUserCat ? `User pre-selected category: ${cleanUserCat}\n` : "") +
       (hint ? `User hint/label: ${hint}\n` : "");
 
-    const aiRaw = await callGemini(apiKey, prompt, imageB64, mimeType);
-    if (aiRaw) {
-      const normalized = normalizeGarmentFields(aiRaw, dominantHex);
-      normalized.ai_source = "gemini";
-      normalized.ai_confidence = 0.94;
-      return normalized;
+    const parts = [{ text: prompt }, { inline_data: { mime_type: mimeType || "image/jpeg", data: imageB64 } }];
+    if (backImageB64) {
+      parts.push({ inline_data: { mime_type: backMimeType || "image/jpeg", data: backImageB64 } });
+    }
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { temperature: 0.25, responseMimeType: "application/json" },
+        }),
+      });
+      if (resp.ok) {
+        const body = await resp.json();
+        const combined = (body.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("\n");
+        const aiRaw = extractJsonBlock(combined);
+        if (aiRaw) {
+          if (aiRaw.quality_ok === false) {
+            return {
+              quality_ok: false,
+              quality_reason: String(aiRaw.quality_reason || "Photo is not clear enough for AI scan. Please retake or enter details manually."),
+              ai_source: "gemini",
+            };
+          }
+          if (cleanUserCat && !aiRaw.category) aiRaw.category = cleanUserCat;
+          const normalized = normalizeGarmentFields(aiRaw, dominantHex);
+          if (cleanUserCat) normalized.category = cleanUserCat;
+          normalized.quality_ok = true;
+          normalized.ai_source = "gemini";
+          normalized.ai_confidence = 0.94;
+          normalized.clarification_question = String(aiRaw.clarification_question || "").trim();
+          normalized.clarification_field = String(aiRaw.clarification_field || "").trim();
+          normalized.clarification_options = Array.isArray(aiRaw.clarification_options)
+            ? aiRaw.clarification_options.map(String).slice(0, 4)
+            : [];
+          return normalized;
+        }
+      }
+    } catch {
+      // fall through to local smart scan
     }
   }
 
-  return localSmartScan({ filename, hint, dominantHex, secondaryHex, extractedHexes });
+  const localRes = localSmartScan({
+    filename,
+    hint: cleanUserCat ? `${hint} ${cleanUserCat}`.trim() : hint,
+    dominantHex,
+    secondaryHex,
+    extractedHexes,
+  });
+  if (cleanUserCat) {
+    localRes.category = cleanUserCat;
+    localRes.subcategory = DEFAULT_SUBCATEGORIES[cleanUserCat]?.[0] || localRes.subcategory;
+    localRes.name = `${localRes.primary_color} ${localRes.subcategory}`;
+  } else {
+    const combinedText = `${filename} ${hint}`.toLowerCase();
+    const hasKeyword = ["shirt", "tee", "sweater", "hoodie", "jean", "pant", "trouser", "short", "skirt", "coat", "jacket", "blazer", "dress", "shoe", "sneaker", "boot", "loafer", "bag", "hat", "scarf"].some((k) => combinedText.includes(k));
+    if (!hasKeyword) {
+      localRes.clarification_question = "Which category fits this piece best?";
+      localRes.clarification_field = "category";
+      localRes.clarification_options = ["tops", "bottoms", "outerwear", "dresses", "shoes", "accessories"];
+    }
+  }
+  localRes.quality_ok = true;
+  return localRes;
 }
 
 function inferOccasionTarget(occasion) {

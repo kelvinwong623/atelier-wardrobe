@@ -98,8 +98,11 @@ const state = {
   searchQuery: "",
   favOnly: false,
   weatherCondition: "sunny",
+  stagedItems: [],
+  selectedStagedIds: [],
   scanQueue: [],
   editColors: [],
+  editPhotoSide: "front",
   pendingSaveOutfitIndex: null,
   pendingSwap: null,
   exploreCategory: "all",
@@ -509,6 +512,7 @@ function processImageFile(file) {
         const y0 = Math.floor(sampleH * 0.18);
         const y1 = Math.floor(sampleH * 0.82);
         let totalSampled = 0;
+        let lumSum = 0;
 
         for (let y = y0; y < y1; y++) {
           for (let x = x0; x < x1; x++) {
@@ -518,6 +522,7 @@ function processImageFile(file) {
             const r = pixels[idx];
             const g = pixels[idx + 1];
             const b = pixels[idx + 2];
+            lumSum += 0.299 * r + 0.587 * g + 0.114 * b;
             const key = `${Math.round(r / 28) * 28},${Math.round(g / 28) * 28},${Math.round(b / 28) * 28}`;
             const cur = buckets.get(key) || { count: 0, rSum: 0, gSum: 0, bSum: 0 };
             cur.count += 1;
@@ -556,6 +561,12 @@ function processImageFile(file) {
           secondaryHex: extractedHexes[1] || "",
           extractedHexes,
           filename: file.name,
+          stats: {
+            width: img.naturalWidth || w,
+            height: img.naturalHeight || h,
+            uniqueBuckets: buckets.size,
+            meanBrightness: totalSampled ? Math.round(lumSum / totalSampled) : 128,
+          },
         });
       };
       img.src = reader.result;
@@ -1371,6 +1382,7 @@ function renderWardrobe() {
           <h3 class="garment-title">${esc(item.name)}</h3>
           <div class="garment-meta">${esc(item.fabric)} · ${esc(item.fit)} · ${toDisplayTemp(item.temp_min_f)}–${toDisplayTemp(item.temp_max_f)}</div>
           <div class="tag-row">
+            ${item.back_image_data ? `<span class="mini-tag">Front + Back</span>` : ""}
             ${(item.seasons || []).slice(0, 3).map((s) => `<span class="mini-tag">${esc(s)}</span>`).join("")}
             ${item.manually_edited ? `<span class="mini-tag">Edited</span>` : `<span class="mini-tag">${esc(item.ai_source === "gemini" ? "Gemini AI" : "AI Scanned")}</span>`}
           </div>
@@ -1403,12 +1415,28 @@ function renderEditColorsList() {
     .join("");
 }
 
+function syncEditModalPhotoUI(item) {
+  const hasBack = Boolean(item?.back_image_data);
+  const tabs = $("#edit-photo-tabs");
+  const backBtn = $("#edit-back-photo-btn");
+  const rmBackBtn = $("#edit-remove-back-btn");
+  if (tabs) tabs.classList.toggle("hidden", !hasBack);
+  if (backBtn) backBtn.textContent = hasBack ? "↻ Replace Back Photo" : "+ Add Back Photo";
+  if (rmBackBtn) rmBackBtn.classList.toggle("hidden", !hasBack);
+  if (!hasBack) state.editPhotoSide = "front";
+  $$("#edit-photo-tabs [data-edit-photo-side]").forEach((btn) =>
+    btn.classList.toggle("active", btn.dataset.editPhotoSide === state.editPhotoSide)
+  );
+  $("#edit-img").src = state.editPhotoSide === "back" && hasBack ? item.back_image_data : item.image_data;
+}
+
 function openItemModal(itemId) {
   const item = state.wardrobe.find((i) => i.id === itemId);
   if (!item) return;
 
   $("#edit-id").value = item.id;
-  $("#edit-img").src = item.image_data;
+  state.editPhotoSide = "front";
+  syncEditModalPhotoUI(item);
   $("#edit-wear-count").textContent = item.wear_count || 0;
   $("#edit-name").value = item.name;
   $("#edit-category").value = item.category;
@@ -1460,32 +1488,149 @@ async function handleSelectedFiles(fileList) {
     const remaining = limit - state.wardrobe.length;
     if (remaining <= 0) {
       toast(
-        `Wardrobe limit reached (${state.wardrobe.length}/${limit} items). Delete an existing piece before scanning more.`,
+        `Wardrobe limit reached (${state.wardrobe.length}/${limit} items). Delete an existing piece before adding more.`,
         true
       );
       return;
     }
     if (files.length > remaining) {
-      files = files.slice(0, remaining);
       toast(
-        `Only ${remaining} slot${remaining === 1 ? "" : "s"} left under your ${limit}-item limit — scanning the first ${remaining} photo${remaining === 1 ? "" : "s"}.`,
+        `You have ${remaining} slot${remaining === 1 ? "" : "s"} left under your ${limit}-item limit. Pair Front+Back photos or remove extras before scanning.`,
         true
       );
     }
   }
-  const hint = $("#upload-hint").value.trim();
 
+  for (const file of files) {
+    try {
+      const processed = await processImageFile(file);
+      state.stagedItems.push({
+        stagedId: uid(),
+        front: processed,
+        back: null,
+        userCategory: "",
+      });
+    } catch (err) {
+      toast(`Could not load ${file.name}: ${err.message}`, true);
+    }
+  }
+
+  renderStagedItems();
+  $("#staged-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  toast(`Staged ${files.length} ${files.length === 1 ? "photo" : "photos"} — set types or pair Front + Back, then click Scan.`);
+}
+
+function updateStagedPairButton() {
+  const btn = $("#pair-staged-btn");
+  if (!btn) return;
+  const selected = state.selectedStagedIds
+    .map((id) => state.stagedItems.find((s) => s.stagedId === id))
+    .filter(Boolean);
+  const canPair =
+    selected.length === 2 &&
+    !selected[0].back &&
+    !selected[1].back &&
+    !["shoes", "accessories"].includes(selected[0].userCategory) &&
+    !["shoes", "accessories"].includes(selected[1].userCategory);
+  btn.disabled = !canPair;
+}
+
+function renderStagedItems() {
+  const sec = $("#staged-section");
+  const grid = $("#staged-grid");
+  const countEl = $("#staged-count");
+  const scanBtn = $("#start-staged-scan-btn");
+  if (!sec || !grid) return;
+
+  if (countEl) countEl.textContent = state.stagedItems.length;
+  if (scanBtn) {
+    scanBtn.textContent = `Scan ${state.stagedItems.length} ${state.stagedItems.length === 1 ? "Piece" : "Pieces"} with AI`;
+    scanBtn.disabled = state.stagedItems.length === 0;
+  }
+
+  if (!state.stagedItems.length) {
+    sec.classList.add("hidden");
+    grid.innerHTML = "";
+    state.selectedStagedIds = [];
+    updateStagedPairButton();
+    return;
+  }
+
+  sec.classList.remove("hidden");
+  grid.innerHTML = state.stagedItems
+    .map((item) => {
+      const isSelected = state.selectedStagedIds.includes(item.stagedId);
+      const canPair = !item.back && !["shoes", "accessories"].includes(item.userCategory);
+      return `
+      <article class="staged-card ${isSelected ? "is-selected" : ""}" data-staged-id="${esc(item.stagedId)}">
+        <div class="staged-photos-row ${item.back ? "has-pair" : ""}">
+          <div class="staged-photo-box">
+            <img src="${esc(item.front.dataUrl)}" alt="Front photo" />
+            <span class="staged-side-tag">Front</span>
+          </div>
+          ${
+            item.back
+              ? `
+            <div class="staged-photo-box">
+              <img src="${esc(item.back.dataUrl)}" alt="Back photo" />
+              <span class="staged-side-tag">Back</span>
+            </div>`
+              : ""
+          }
+        </div>
+        <label class="field">
+          <span>Type / Category (Optional)</span>
+          <select data-staged-cat="${esc(item.stagedId)}">
+            <option value="" ${!item.userCategory ? "selected" : ""}>Auto (Let AI decide)</option>
+            ${["tops", "bottoms", "outerwear", "dresses", "shoes", "accessories"]
+              .map((c) => `<option value="${c}" ${item.userCategory === c ? "selected" : ""}>${c}</option>`)
+              .join("")}
+          </select>
+        </label>
+        <div class="staged-actions-row">
+          ${
+            item.back
+              ? `
+            <button type="button" class="btn btn-sm btn-secondary" data-staged-swap="${esc(item.stagedId)}">⇄ Swap F/B</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-staged-unpair="${esc(item.stagedId)}">Unpair</button>
+          `
+              : `
+            <label class="checkbox-row" style="font-size:0.8rem;">
+              <input type="checkbox" data-staged-select="${esc(item.stagedId)}" ${isSelected ? "checked" : ""} ${canPair ? "" : "disabled"} />
+              <span>${canPair ? "Pair F/B" : "Single photo"}</span>
+            </label>
+          `
+          }
+          <button type="button" class="btn btn-sm btn-danger" data-staged-remove="${esc(item.stagedId)}">Remove</button>
+        </div>
+      </article>
+    `;
+    })
+    .join("");
+  updateStagedPairButton();
+}
+
+async function runStagedBatchScan() {
+  if (!state.stagedItems.length) return;
+  const limit = getWardrobeItemLimit();
+  if (limit !== null && state.wardrobe.length >= limit) {
+    toast(`Wardrobe limit reached (${state.wardrobe.length}/${limit} items).`, true);
+    return;
+  }
+
+  const hint = $("#upload-hint").value.trim();
   const progBanner = $("#batch-progress-banner");
   const progText = $("#batch-progress-text");
   const progPct = $("#batch-progress-pct");
   const progFill = $("#batch-progress-fill");
   progBanner.classList.remove("hidden");
 
+  const itemsToScan = [...state.stagedItems];
+  const total = itemsToScan.length;
   let completed = 0;
-  const total = files.length;
   const updateProgress = () => {
     const pct = Math.round((completed / total) * 100);
-    progText.textContent = `Batch scanning ${completed} of ${total} ${total === 1 ? "photo" : "photos"}...`;
+    progText.textContent = `AI scanning ${completed} of ${total} ${total === 1 ? "piece" : "pieces"}...`;
     progPct.textContent = `${pct}%`;
     progFill.style.width = `${pct}%`;
   };
@@ -1499,32 +1644,85 @@ async function handleSelectedFiles(fileList) {
   const worker = async () => {
     while (cursor < total) {
       const idx = cursor++;
-      const file = files[idx];
+      const staged = itemsToScan[idx];
       try {
-        const processed = await processImageFile(file);
         const res = await api("/api/analyze", {
           method: "POST",
           body: JSON.stringify({
-            image_data: processed.dataUrl,
-            filename: processed.filename,
+            image_data: staged.front.dataUrl,
+            back_image_data: staged.back?.dataUrl || "",
+            user_category: staged.userCategory || "",
+            image_stats: staged.front.stats || null,
+            filename: staged.front.filename,
             hint,
-            dominant_hex: processed.dominantHex,
-            secondary_hex: processed.secondaryHex,
-            extracted_hexes: processed.extractedHexes,
+            dominant_hex: staged.front.dominantHex,
+            secondary_hex: staged.front.secondaryHex,
+            extracted_hexes: staged.front.extractedHexes,
             existing_subcategories: subcatMap,
             gemini_api_key: state.settings.gemini_api_key || "",
           }),
         });
-        const analysis = res.analysis;
+        const analysis = res.analysis || {};
+        if (analysis.quality_ok === false) {
+          results[idx] = {
+            tempId: uid(),
+            image_data: staged.front.dataUrl,
+            back_image_data: staged.back?.dataUrl || "",
+            fingerprint: staged.front.fingerprint,
+            qualityRejected: true,
+            qualityReason: analysis.quality_reason || "Photo is not clear enough for AI scan. Enter details manually or discard.",
+            name: staged.front.filename.replace(/\.[^.]+$/, "") || "Custom Piece",
+            category: staged.userCategory || "tops",
+            subcategory: getSubcategoriesForCategory(staged.userCategory || "tops")[0],
+            colors: [{ name: "Charcoal", hex: staged.front.dominantHex || "#3F3F46" }],
+            pattern: "Solid",
+            fabric: "Cotton",
+            fit: "Regular",
+            formality: 2,
+            seasons: ["spring", "fall"],
+            temp_min_f: 50,
+            temp_max_f: 80,
+            weather_tags: [],
+            style_tags: [],
+            ai_source: analysis.ai_source || "quality-check",
+          };
+        } else {
+          results[idx] = {
+            tempId: uid(),
+            image_data: staged.front.dataUrl,
+            back_image_data: staged.back?.dataUrl || "",
+            fingerprint: staged.front.fingerprint,
+            ...analysis,
+            colors: normalizeItemColors(analysis),
+            clarificationQuestion: analysis.clarification_question || "",
+            clarificationField: analysis.clarification_field || "",
+            clarificationOptions: Array.isArray(analysis.clarification_options) ? analysis.clarification_options : [],
+            clarificationAnswered: false,
+          };
+        }
+      } catch (err) {
         results[idx] = {
           tempId: uid(),
-          image_data: processed.dataUrl,
-          fingerprint: processed.fingerprint,
-          ...analysis,
-          colors: normalizeItemColors(analysis),
+          image_data: staged.front.dataUrl,
+          back_image_data: staged.back?.dataUrl || "",
+          fingerprint: staged.front.fingerprint,
+          qualityRejected: true,
+          qualityReason: `AI scan failed (${err.message}). You can enter the item details manually below.`,
+          name: staged.front.filename.replace(/\.[^.]+$/, "") || "Custom Piece",
+          category: staged.userCategory || "tops",
+          subcategory: getSubcategoriesForCategory(staged.userCategory || "tops")[0],
+          colors: [{ name: "Charcoal", hex: staged.front.dominantHex || "#3F3F46" }],
+          pattern: "Solid",
+          fabric: "Cotton",
+          fit: "Regular",
+          formality: 2,
+          seasons: ["spring", "fall"],
+          temp_min_f: 50,
+          temp_max_f: 80,
+          weather_tags: [],
+          style_tags: [],
+          ai_source: "manual-backup",
         };
-      } catch (err) {
-        toast(`Failed to scan ${file.name}: ${err.message}`, true);
       } finally {
         completed += 1;
         updateProgress();
@@ -1537,8 +1735,13 @@ async function handleSelectedFiles(fileList) {
   const validResults = results.filter(Boolean);
   if (validResults.length) {
     let dupCount = 0;
+    let rejectedCount = 0;
     const pool = [...state.wardrobe, ...state.scanQueue];
     for (const item of validResults) {
+      if (item.qualityRejected) {
+        rejectedCount += 1;
+        continue;
+      }
       const match = await findDuplicateMatch(item, pool);
       if (match) {
         item.duplicateMatch = match;
@@ -1548,16 +1751,20 @@ async function handleSelectedFiles(fileList) {
       pool.push(item);
     }
 
+    state.stagedItems = [];
+    state.selectedStagedIds = [];
+    renderStagedItems();
     state.scanQueue.push(...validResults);
     renderScanQueue();
     $("#scan-queue-section").scrollIntoView({ behavior: "smooth", block: "start" });
-    if (dupCount > 0) {
+
+    if (rejectedCount > 0 || dupCount > 0) {
       toast(
-        `Scanned ${validResults.length} ${validResults.length === 1 ? "piece" : "pieces"} — ${dupCount} possible duplicate${dupCount > 1 ? "s" : ""} flagged below!`,
+        `Scanned ${validResults.length} piece(s) — ${rejectedCount} need manual entry/retake, ${dupCount} possible duplicate(s) flagged.`,
         true
       );
     } else {
-      toast(`Scanned ${validResults.length} ${validResults.length === 1 ? "piece" : "pieces"} — review & edit below before saving.`);
+      toast(`Scanned ${validResults.length} ${validResults.length === 1 ? "piece" : "pieces"} — review & confirm below to add to wardrobe.`);
     }
   }
   setTimeout(() => progBanner.classList.add("hidden"), 800);
@@ -1582,12 +1789,51 @@ function renderScanQueue() {
       }
       const dup = q.duplicateMatch;
       const showDupWarning = dup && !q.duplicateConfirmed;
+      const showQuestion = q.clarificationQuestion && !q.clarificationAnswered && !q.qualityRejected;
       return `
       <div class="queue-card ${showDupWarning ? "is-duplicate" : ""}" data-q-idx="${idx}">
         <div class="queue-thumb">
-          <img src="${esc(q.image_data)}" alt="${esc(q.name)}" />
+          <div class="queue-thumb-stack">
+            <img src="${esc(q.image_data)}" alt="${esc(q.name)} (Front)" />
+            ${
+              q.back_image_data
+                ? `<div class="queue-back-thumb"><img src="${esc(q.back_image_data)}" alt="${esc(q.name)} (Back)" /><span class="staged-side-tag">Back</span></div>`
+                : ""
+            }
+          </div>
         </div>
         <div class="queue-fields">
+          ${
+            q.qualityRejected
+              ? `
+            <div class="queue-rejected-banner" role="alert">
+              <strong>Photo Rejected by AI Scan</strong>
+              <p style="margin:0;font-size:0.84rem;">${esc(q.qualityReason || "Photo is not clear enough to scan.")}</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-secondary" data-q-manual="${idx}">Enter Details Manually</button>
+                <button type="button" class="btn btn-sm btn-danger" data-q-remove="${idx}">Discard Photo</button>
+              </div>
+            </div>
+          `
+              : `
+          ${
+            showQuestion
+              ? `
+            <div class="queue-question-banner">
+              <strong>AI Quick Question</strong>
+              <p style="margin:0;font-size:0.84rem;">${esc(q.clarificationQuestion)}</p>
+              <div class="quick-pills">
+                ${(q.clarificationOptions || [])
+                  .map(
+                    (opt) =>
+                      `<button type="button" class="pill" data-q-answer="${idx}:${esc(opt)}">${esc(opt)}</button>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+          `
+              : ""
+          }
           ${
             showDupWarning
               ? `
@@ -1606,6 +1852,11 @@ function renderScanQueue() {
               <div class="queue-dup-actions">
                 <button type="button" class="btn btn-sm btn-danger" data-q-remove="${idx}">Remove Duplicate</button>
                 <button type="button" class="btn btn-sm btn-secondary" data-q-keep-dup="${idx}">Keep &amp; Add Anyway</button>
+                ${
+                  !dup.item.back_image_data && !["shoes", "accessories"].includes(dup.item.category)
+                    ? `<button type="button" class="btn btn-sm btn-secondary" data-q-attach-back="${idx}">Attach as Back Photo</button>`
+                    : ""
+                }
               </div>
             </div>
           `
@@ -1613,7 +1864,8 @@ function renderScanQueue() {
           }
           <div class="queue-top-row">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span class="source-pill">${q.ai_source === "gemini" ? "Gemini Vision Scan" : "Color + Smart Scan"}</span>
+              <span class="source-pill">${q.manualBackup ? "Manual Entry" : q.ai_source === "gemini" ? "Gemini Vision Scan" : "Color + Smart Scan"}</span>
+              ${q.back_image_data ? `<span class="source-pill">Front + Back</span>` : ""}
               ${
                 dup && q.duplicateConfirmed
                   ? `<span class="source-pill is-kept-dup">Confirmed Keep</span>`
@@ -1733,6 +1985,8 @@ function renderScanQueue() {
           <div style="display:flex;justify-content:flex-end;">
             <button type="button" class="btn btn-primary" data-q-save="${idx}">Save Piece to Closet</button>
           </div>
+          `
+          }
         </div>
       </div>
     `;
@@ -1776,6 +2030,11 @@ async function saveQueueItem(idx) {
     );
     return false;
   }
+  const currentQ = state.scanQueue[idx];
+  if (currentQ?.qualityRejected) {
+    toast(`"${currentQ.name}" was rejected by AI. Click 'Enter Details Manually' to fill it in or Discard it.`, true);
+    return false;
+  }
   const edited = syncQueueDomFieldsToState(idx);
   const newSubInput = document.querySelector(`[data-q-new-subcat-input="${idx}"]`);
   if (newSubInput && newSubInput.value.trim()) {
@@ -1804,6 +2063,7 @@ async function saveQueueItem(idx) {
     style_tags: edited.style_tags || [],
     notes: edited.notes || "",
     image_data: edited.image_data,
+    back_image_data: edited.back_image_data || "",
     ai_source: edited.ai_source || "local-smart-scan",
     ai_confidence: edited.ai_confidence || 0.8,
     manually_edited: true,
@@ -3377,7 +3637,47 @@ function bindEvents() {
     toast("Piece removed.");
   });
 
-  // Upload & Dropzone
+  $("#edit-photo-tabs")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-edit-photo-side]");
+    if (!btn) return;
+    const item = state.wardrobe.find((i) => i.id === $("#edit-id").value);
+    if (!item) return;
+    state.editPhotoSide = btn.dataset.editPhotoSide;
+    syncEditModalPhotoUI(item);
+  });
+
+  $("#edit-back-photo-btn")?.addEventListener("click", () => $("#edit-back-photo-input")?.click());
+  $("#edit-back-photo-input")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const item = state.wardrobe.find((i) => i.id === $("#edit-id").value);
+    if (!item) return;
+    try {
+      const processed = await processImageFile(file);
+      const updated = { ...item, back_image_data: processed.dataUrl, updated_at: new Date().toISOString() };
+      await persistItem(updated);
+      state.editPhotoSide = "back";
+      syncEditModalPhotoUI(updated);
+      renderWardrobe();
+      toast("Back photo added to piece!");
+    } catch (err) {
+      toast(err.message || "Could not load back photo.", true);
+    }
+  });
+
+  $("#edit-remove-back-btn")?.addEventListener("click", async () => {
+    const item = state.wardrobe.find((i) => i.id === $("#edit-id").value);
+    if (!item || !item.back_image_data) return;
+    const updated = { ...item, back_image_data: "", updated_at: new Date().toISOString() };
+    await persistItem(updated);
+    state.editPhotoSide = "front";
+    syncEditModalPhotoUI(updated);
+    renderWardrobe();
+    toast("Removed back photo.");
+  });
+
+  // Upload & Dropzone -> Stage Photos
   const dropZone = $("#drop-zone");
   const photoInput = $("#photo-input");
   $("#pick-photos-btn").addEventListener("click", () => photoInput.click());
@@ -3395,6 +3695,98 @@ function bindEvents() {
     dropZone.classList.remove("drag-over");
     handleSelectedFiles(e.dataTransfer.files);
   });
+
+  // Staged Photos Workspace (Type pre-tag & Front+Back pairing)
+  $("#staged-grid")?.addEventListener("change", (e) => {
+    const catSel = e.target.closest("[data-staged-cat]");
+    if (catSel) {
+      const item = state.stagedItems.find((s) => s.stagedId === catSel.dataset.stagedCat);
+      if (item) {
+        item.userCategory = catSel.value;
+        if (["shoes", "accessories"].includes(item.userCategory)) {
+          state.selectedStagedIds = state.selectedStagedIds.filter((id) => id !== item.stagedId);
+          if (item.back) {
+            state.stagedItems.push({ stagedId: uid(), front: item.back, back: null, userCategory: "" });
+            item.back = null;
+          }
+        }
+        renderStagedItems();
+      }
+      return;
+    }
+    const cb = e.target.closest("[data-staged-select]");
+    if (cb) {
+      const id = cb.dataset.stagedSelect;
+      if (cb.checked) {
+        if (!state.selectedStagedIds.includes(id)) state.selectedStagedIds.push(id);
+      } else {
+        state.selectedStagedIds = state.selectedStagedIds.filter((x) => x !== id);
+      }
+      cb.closest(".staged-card")?.classList.toggle("is-selected", cb.checked);
+      updateStagedPairButton();
+    }
+  });
+
+  $("#staged-grid")?.addEventListener("click", (e) => {
+    const rmBtn = e.target.closest("[data-staged-remove]");
+    if (rmBtn) {
+      const id = rmBtn.dataset.stagedRemove;
+      state.stagedItems = state.stagedItems.filter((s) => s.stagedId !== id);
+      state.selectedStagedIds = state.selectedStagedIds.filter((x) => x !== id);
+      renderStagedItems();
+      return;
+    }
+    const swapBtn = e.target.closest("[data-staged-swap]");
+    if (swapBtn) {
+      const item = state.stagedItems.find((s) => s.stagedId === swapBtn.dataset.stagedSwap);
+      if (item && item.back) {
+        const tmp = item.front;
+        item.front = item.back;
+        item.back = tmp;
+        renderStagedItems();
+      }
+      return;
+    }
+    const unpairBtn = e.target.closest("[data-staged-unpair]");
+    if (unpairBtn) {
+      const idx = state.stagedItems.findIndex((s) => s.stagedId === unpairBtn.dataset.stagedUnpair);
+      if (idx >= 0 && state.stagedItems[idx].back) {
+        const backPhoto = state.stagedItems[idx].back;
+        state.stagedItems[idx].back = null;
+        state.stagedItems.splice(idx + 1, 0, {
+          stagedId: uid(),
+          front: backPhoto,
+          back: null,
+          userCategory: state.stagedItems[idx].userCategory || "",
+        });
+        renderStagedItems();
+      }
+    }
+  });
+
+  $("#pair-staged-btn")?.addEventListener("click", () => {
+    if (state.selectedStagedIds.length !== 2) return;
+    const [idA, idB] = state.selectedStagedIds;
+    const idxA = state.stagedItems.findIndex((s) => s.stagedId === idA);
+    const idxB = state.stagedItems.findIndex((s) => s.stagedId === idB);
+    if (idxA < 0 || idxB < 0) return;
+    const first = state.stagedItems[Math.min(idxA, idxB)];
+    const second = state.stagedItems[Math.max(idxA, idxB)];
+    first.back = second.front;
+    if (!first.userCategory && second.userCategory) first.userCategory = second.userCategory;
+    state.stagedItems.splice(Math.max(idxA, idxB), 1);
+    state.selectedStagedIds = [];
+    renderStagedItems();
+    toast("Paired as Front + Back of the same piece!");
+  });
+
+  $("#clear-staged-btn")?.addEventListener("click", () => {
+    state.stagedItems = [];
+    state.selectedStagedIds = [];
+    renderStagedItems();
+  });
+
+  $("#start-staged-scan-btn")?.addEventListener("click", runStagedBatchScan);
 
   // Scan Queue delegated interactions (category/subcat, custom subcat, multi-color, save/discard)
   $("#scan-queue").addEventListener("change", (e) => {
@@ -3484,6 +3876,55 @@ function bindEvents() {
         q.subcategory = created;
         renderScanQueue();
         toast(`Added subcategory "${created}".`);
+      }
+      return;
+    }
+    const manualBtn = e.target.closest("[data-q-manual]");
+    if (manualBtn) {
+      const idx = Number(manualBtn.dataset.qManual);
+      if (state.scanQueue[idx]) {
+        state.scanQueue[idx].qualityRejected = false;
+        state.scanQueue[idx].manualBackup = true;
+        renderScanQueue();
+        document.querySelector(`.queue-card[data-q-idx="${idx}"] input[data-q-field="name"]`)?.focus();
+        toast("Enter your item details manually and click Confirm & Add.");
+      }
+      return;
+    }
+    const answerBtn = e.target.closest("[data-q-answer]");
+    if (answerBtn) {
+      const rawVal = answerBtn.dataset.qAnswer;
+      const colonIdx = rawVal.indexOf(":");
+      const idx = Number(rawVal.slice(0, colonIdx));
+      const answer = rawVal.slice(colonIdx + 1);
+      const q = state.scanQueue[idx];
+      if (q) {
+        const field = q.clarificationField || "category";
+        if (field === "category") {
+          q.category = answer.toLowerCase();
+          q.subcategory = getSubcategoriesForCategory(q.category)[0];
+          q.name = `${q.colors?.[0]?.name || "Neutral"} ${q.subcategory}`;
+        } else {
+          q[field] = answer;
+        }
+        q.clarificationAnswered = true;
+        renderScanQueue();
+        toast(`Updated ${field} to "${answer}".`);
+      }
+      return;
+    }
+    const attachBackBtn = e.target.closest("[data-q-attach-back]");
+    if (attachBackBtn) {
+      const idx = Number(attachBackBtn.dataset.qAttachBack);
+      const q = state.scanQueue[idx];
+      const existing = q?.duplicateMatch?.item;
+      if (q && existing) {
+        const updated = { ...existing, back_image_data: q.image_data, updated_at: new Date().toISOString() };
+        await persistItem(updated);
+        state.scanQueue.splice(idx, 1);
+        renderScanQueue();
+        renderWardrobe();
+        toast(`Attached photo as Back view of "${existing.name}"!`);
       }
       return;
     }

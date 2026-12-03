@@ -164,23 +164,26 @@ export async function onRequest(context) {
       }
 
       if (path === "/api/analyze") {
-        const imageData = String(body.image_data || "");
-        let imageB64 = "";
-        let mime = "image/jpeg";
-        if (imageData) {
-          if (imageData.startsWith("data:")) {
-            const commaIdx = imageData.indexOf(",");
-            const header = commaIdx >= 0 ? imageData.slice(0, commaIdx) : "";
-            imageB64 = commaIdx >= 0 ? imageData.slice(commaIdx + 1) : "";
+        const parseImg = (raw) => {
+          const s = String(raw || "");
+          if (!s) return { b64: "", mime: "image/jpeg" };
+          if (s.startsWith("data:")) {
+            const commaIdx = s.indexOf(",");
+            const header = commaIdx >= 0 ? s.slice(0, commaIdx) : "";
             const m = header.match(/data:([^;]+)/);
-            if (m) mime = m[1];
-          } else {
-            imageB64 = imageData;
+            return { b64: commaIdx >= 0 ? s.slice(commaIdx + 1) : "", mime: m ? m[1] : "image/jpeg" };
           }
-        }
+          return { b64: s, mime: "image/jpeg" };
+        };
+        const frontImg = parseImg(body.image_data);
+        const backImg = parseImg(body.back_image_data);
         const result = await analyzeGarment({
-          imageB64: imageB64 || null,
-          mimeType: mime,
+          imageB64: frontImg.b64 || null,
+          mimeType: frontImg.mime,
+          backImageB64: backImg.b64 || null,
+          backMimeType: backImg.mime,
+          userCategory: String(body.user_category || ""),
+          imageStats: body.image_stats && typeof body.image_stats === "object" ? body.image_stats : null,
           filename: String(body.filename || ""),
           hint: String(body.hint || ""),
           dominantHex: String(body.dominant_hex || "#3F3F46"),
