@@ -19,7 +19,9 @@ export const DEFAULT_DEVELOPERS = new Set([
   "test@atelier.dev",
 ]);
 
-export const DEFAULT_TIER2 = new Set([]);
+export const DEFAULT_TIER2 = new Set([
+  "kelvinwong623@gmail.com",
+]);
 
 function parseEmailSet(raw, fallbackSet) {
   const clean = String(raw || "").trim();
@@ -43,12 +45,13 @@ export function evaluateAccess(email, env = {}, devTierOverride = null) {
       is_developer: false,
       role: "guest",
       tier: 0,
-      tier_label: "Guest (Local Only)",
+      tier_label: "Guest (Tier 0 · Lowest)",
       max_wardrobe_items: 200,
       features: {
         all_features: false,
         developer_tools: false,
         cloud_storage: false,
+        fashion_trends: false,
         trip_planner: false,
       },
     };
@@ -62,7 +65,7 @@ export function evaluateAccess(email, env = {}, devTierOverride = null) {
       is_developer: false,
       role: "blocked",
       tier: 0,
-      features: { all_features: false, developer_tools: false, cloud_storage: false, trip_planner: false },
+      features: { all_features: false, developer_tools: false, cloud_storage: false, fashion_trends: false, trip_planner: false },
       error: "A valid allowlisted email address is required.",
     };
   }
@@ -82,27 +85,38 @@ export function evaluateAccess(email, env = {}, devTierOverride = null) {
       is_developer: false,
       role: "blocked",
       tier: 0,
-      features: { all_features: false, developer_tools: false, cloud_storage: false, trip_planner: false },
+      features: { all_features: false, developer_tools: false, cloud_storage: false, fashion_trends: false, trip_planner: false },
       error: `'${clean}' is not on the Tanuki Wardrobe allowlist.`,
     };
   }
 
-  const isPreviewTier1 = isDev && Number(devTierOverride) === 1;
-  const tier = isPreviewTier1 ? 1 : isTier2 ? 2 : 1;
+  const overrideNum = isDev && devTierOverride !== null && devTierOverride !== undefined && devTierOverride !== "" ? Number(devTierOverride) : null;
+  const isPreviewTier0 = isDev && overrideNum === 0;
+  const isPreviewTier1 = isDev && overrideNum === 1;
+  const tier = isPreviewTier0 ? 0 : isPreviewTier1 ? 1 : isTier2 ? 2 : 1;
   return {
     allowed: true,
     email: clean,
-    is_guest: false,
+    is_guest: isPreviewTier0,
     is_developer: isDev,
     role: isDev ? "developer" : isTier2 ? "tier2" : "member",
     tier,
-    tier_label: isPreviewTier1 ? "Developer (Previewing Tier 1)" : isDev ? "Developer (Tier 2)" : tier === 2 ? "Tier 2 · Plus" : "Tier 1 · Standard",
-    max_wardrobe_items: isDev ? null : 400,
+    tier_label: isPreviewTier0
+      ? "Developer (Previewing Tier 0 · Guest)"
+      : isPreviewTier1
+      ? "Developer (Previewing Tier 1)"
+      : isDev
+      ? "Developer (Tier 2)"
+      : tier === 2
+      ? "Tier 2 · Plus"
+      : "Tier 1 · Standard",
+    max_wardrobe_items: isPreviewTier0 ? 200 : isDev ? null : 400,
     features: {
-      all_features: isDev && !isPreviewTier1,
+      all_features: isDev && tier === 2,
       developer_tools: isDev,
-      cloud_storage: true,
-      trip_planner: isTier2 && !isPreviewTier1,
+      cloud_storage: tier >= 1,
+      fashion_trends: tier >= 1,
+      trip_planner: tier >= 2,
     },
   };
 }

@@ -20,7 +20,9 @@ DEFAULT_DEVELOPERS: Set[str] = {
     "test@atelier.dev",
 }
 
-DEFAULT_TIER2: Set[str] = set()
+DEFAULT_TIER2: Set[str] = {
+    "kelvinwong623@gmail.com",
+}
 
 
 def verify_site_password(password: str) -> bool:
@@ -67,12 +69,13 @@ def evaluate_access(email: str, dev_tier_override: Any = None) -> Dict[str, Any]
             "is_developer": False,
             "role": "guest",
             "tier": 0,
-            "tier_label": "Guest (Local Only)",
+            "tier_label": "Guest (Tier 0 · Lowest)",
             "max_wardrobe_items": 200,
             "features": {
                 "all_features": False,
                 "developer_tools": False,
                 "cloud_storage": False,
+                "fashion_trends": False,
                 "trip_planner": False,
             },
         }
@@ -85,7 +88,7 @@ def evaluate_access(email: str, dev_tier_override: Any = None) -> Dict[str, Any]
             "is_developer": False,
             "role": "blocked",
             "tier": 0,
-            "features": {"all_features": False, "developer_tools": False, "cloud_storage": False, "trip_planner": False},
+            "features": {"all_features": False, "developer_tools": False, "cloud_storage": False, "fashion_trends": False, "trip_planner": False},
             "error": "A valid allowlisted email address is required.",
         }
 
@@ -104,25 +107,32 @@ def evaluate_access(email: str, dev_tier_override: Any = None) -> Dict[str, Any]
             "is_developer": False,
             "role": "blocked",
             "tier": 0,
-            "features": {"all_features": False, "developer_tools": False, "cloud_storage": False, "trip_planner": False},
+            "features": {"all_features": False, "developer_tools": False, "cloud_storage": False, "fashion_trends": False, "trip_planner": False},
             "error": f"'{clean}' is not on the Tanuki Wardrobe allowlist.",
         }
 
-    is_preview_t1 = is_dev and str(dev_tier_override or "").strip() == "1"
-    tier = 1 if is_preview_t1 else (2 if is_tier2 else 1)
+    override_str = str(dev_tier_override or "").strip() if is_dev else ""
+    is_preview_t0 = is_dev and override_str == "0"
+    is_preview_t1 = is_dev and override_str == "1"
+    tier = 0 if is_preview_t0 else (1 if is_preview_t1 else (2 if is_tier2 else 1))
     return {
         "allowed": True,
         "email": clean,
-        "is_guest": False,
+        "is_guest": is_preview_t0,
         "is_developer": is_dev,
         "role": "developer" if is_dev else ("tier2" if is_tier2 else "member"),
         "tier": tier,
-        "tier_label": "Developer (Previewing Tier 1)" if is_preview_t1 else ("Developer (Tier 2)" if is_dev else ("Tier 2 · Plus" if tier == 2 else "Tier 1 · Standard")),
-        "max_wardrobe_items": None if is_dev else 400,
+        "tier_label": (
+            "Developer (Previewing Tier 0 · Guest)"
+            if is_preview_t0
+            else ("Developer (Previewing Tier 1)" if is_preview_t1 else ("Developer (Tier 2)" if is_dev else ("Tier 2 · Plus" if tier == 2 else "Tier 1 · Standard")))
+        ),
+        "max_wardrobe_items": 200 if is_preview_t0 else (None if is_dev else 400),
         "features": {
-            "all_features": is_dev and not is_preview_t1,
+            "all_features": is_dev and tier == 2,
             "developer_tools": is_dev,
-            "cloud_storage": True,
-            "trip_planner": is_tier2 and not is_preview_t1,
+            "cloud_storage": tier >= 1,
+            "fashion_trends": tier >= 1,
+            "trip_planner": tier >= 2,
         },
     }

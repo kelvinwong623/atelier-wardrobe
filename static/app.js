@@ -147,7 +147,7 @@ async function api(path, options = {}) {
   const headers = {
     "Content-Type": "application/json",
     ...(state.access?.email ? { "X-Atelier-User-Email": state.access.email } : {}),
-    ...(devOverride === "1" || devOverride === "2" ? { "X-Atelier-Dev-Tier": devOverride } : {}),
+    ...(devOverride === "0" || devOverride === "1" || devOverride === "2" ? { "X-Atelier-Dev-Tier": devOverride } : {}),
     ...(options.headers || {}),
   };
   const res = await fetch(path, {
@@ -1228,13 +1228,17 @@ function updateStarterSeedButton() {
 function getDevTierOverride() {
   if (!state.access?.is_developer) return null;
   const raw = localStorage.getItem("atelier_dev_tier_override");
-  return raw === "1" ? 1 : raw === "2" ? 2 : 2;
+  return raw === "0" ? 0 : raw === "1" ? 1 : raw === "2" ? 2 : 2;
+}
+
+function hasFashionTrendsAccess() {
+  if (state.access?.is_developer) return getDevTierOverride() >= 1;
+  return Boolean(state.access?.features?.fashion_trends ?? !state.access?.is_guest);
 }
 
 function hasTripPlannerAccess() {
-  const base = Boolean(state.access?.features?.trip_planner);
-  if (state.access?.is_developer && getDevTierOverride() === 1) return false;
-  return base;
+  if (state.access?.is_developer) return getDevTierOverride() >= 2;
+  return Boolean(state.access?.features?.trip_planner);
 }
 
 function getUserGeminiKey() {
@@ -1303,8 +1307,12 @@ function syncUserUI() {
 
   const isDev = Boolean(state.access?.is_developer);
   const devTier = getDevTierOverride();
+  const hasFashionTrends = hasFashionTrendsAccess();
   const hasTripPlanner = hasTripPlannerAccess();
   const effectiveTier = isGuest ? 0 : isDev ? devTier : Number(state.access?.tier ?? 1);
+  $("#nav-explore-tier-badge")?.classList.toggle("hidden", hasFashionTrends);
+  $("#explore-locked-card")?.classList.toggle("hidden", hasFashionTrends);
+  $("#explore-body")?.classList.toggle("hidden", !hasFashionTrends);
   const tierBadge = $("#sidebar-tier-badge");
   if (tierBadge) {
     tierBadge.textContent =
@@ -1314,7 +1322,7 @@ function syncUserUI() {
   if (tierBanner) {
     if (effectiveTier === 0) {
       tierBanner.innerHTML =
-        "<strong>Account Tier: Tier 0 — Guest (Lowest Tier).</strong> Includes Local Browser Storage (up to 200 items), Local Smart Scan, Outfit Stylist, and weekly Fashion Trends. <strong>No Cloud Storage, personal Gemini API key, or Tier 2 Trip Planner.</strong>";
+        `<strong>Account Tier: Tier 0 — Guest (Lowest Tier)${isDev ? " (Dev Preview)" : ""}.</strong> Includes Local Browser Storage (up to 200 items), Local Smart Scan, Outfit Stylist, Saved Looks, and Wardrobe Stats. <strong>No Fashion Trends, Cloud Storage, personal Gemini API key, or Tier 2 Trip Planner.</strong>`;
     } else if (effectiveTier === 1) {
       tierBanner.innerHTML =
         `<strong>Account Tier: Tier 1 — Standard${isDev ? " (Dev Preview)" : ""}.</strong> Includes up to 400 items, Google Drive Cloud Storage, personal Gemini API key features, Outfit Stylist, and Fashion Trends. <strong>Trip Planner requires Tier 2.</strong>`;
@@ -1337,6 +1345,7 @@ function syncUserUI() {
     const effectiveFeatures = {
       ...(state.access.features || {}),
       tier: devTier,
+      fashion_trends: hasFashionTrends,
       trip_planner: hasTripPlanner,
     };
     $("#dev-flags-list").innerHTML = Object.entries(effectiveFeatures)
@@ -4504,12 +4513,14 @@ function bindEvents() {
   $("#dev-tier-pills")?.addEventListener("click", (e) => {
     const pill = e.target.closest(".pill[data-dev-tier]");
     if (!pill || !state.access?.is_developer) return;
-    const chosen = pill.dataset.devTier === "1" ? "1" : "2";
+    const chosen = ["0", "1", "2"].includes(pill.dataset.devTier) ? pill.dataset.devTier : "2";
     localStorage.setItem("atelier_dev_tier_override", chosen);
     syncUserUI();
     toast(
-      chosen === "1"
-        ? "Developer preview switched to Tier 1 (Trip Planner locked)."
+      chosen === "0"
+        ? "Developer preview switched to Tier 0 (Guest · Fashion Trends & Trip Planner locked)."
+        : chosen === "1"
+        ? "Developer preview switched to Tier 1 (Fashion Trends unlocked, Trip Planner locked)."
         : "Developer preview switched to Tier 2 (All features unlocked)."
     );
   });

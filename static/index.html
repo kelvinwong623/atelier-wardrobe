@@ -231,6 +231,7 @@
         <button type="button" class="nav-btn" data-view="explore">
           <svg viewBox="0 0 24 24" class="nav-icon"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
           <span>Fashion Trends</span>
+          <span id="nav-explore-tier-badge" class="nav-badge hidden">Tier 1</span>
         </button>
         <button type="button" class="nav-btn" data-view="trip">
           <svg viewBox="0 0 24 24" class="nav-icon"><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M4 6h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
@@ -544,6 +545,12 @@
 
       <!-- 3B. FASHION TRENDS -->
       <section id="view-explore" class="view hidden">
+        <div id="explore-locked-card" class="card empty-state hidden">
+          <h3>Tier 1 Feature Locked</h3>
+          <p>Fashion Trends is available for <strong>Tier 1</strong> and <strong>Tier 2</strong> allowlisted Google accounts. Guest Mode (<strong>Tier 0</strong>) includes Local Wardrobe, Smart Color Scan, Outfit Stylist, Saved Looks, and Wardrobe Stats.</p>
+        </div>
+
+        <div id="explore-body">
         <div class="view-header">
           <div>
             <h2>Fashion Trends</h2>
@@ -619,6 +626,7 @@
             <strong>Guest Mode:</strong> You can browse all 10 weekly AI fashion trends, save style formulas, and style from your closet. Sign in with Google to unlock custom person try-on and personal Gemini AI features.
           </div>
           <div id="explore-grid" class="explore-grid"></div>
+        </div>
         </div>
       </section>
 
@@ -891,10 +899,11 @@
               <div class="field" style="margin-top:12px;">
                 <span>Developer Tier Preview</span>
                 <div class="quick-pills" id="dev-tier-pills" role="group" aria-label="Developer tier preview">
+                  <button type="button" class="pill" data-dev-tier="0">Tier 0 (Guest)</button>
                   <button type="button" class="pill" data-dev-tier="1">Tier 1 (Standard)</button>
                   <button type="button" class="pill active" data-dev-tier="2">Tier 2 (Plus · Full)</button>
                 </div>
-                <small class="field-hint">Switch between Tier 1 and Tier 2 to preview locked/unlocked views and API gating.</small>
+                <small class="field-hint">Switch between Tier 0 (Guest), Tier 1, and Tier 2 to preview locked/unlocked views and API gating.</small>
               </div>
             </div>
           </div>

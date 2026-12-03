@@ -171,6 +171,16 @@ export async function onRequest(context) {
             current_tier: access.tier ?? 0,
           });
         }
+        if (
+          (path === "/api/explore-generate" || path === "/api/explore-weekly" || path === "/api/explore-tryon") &&
+          !access.features?.fashion_trends
+        ) {
+          return jsonResponse(403, {
+            error: "Fashion Trends is a Tier 1+ feature. Sign in with an allowlisted Google account to unlock it.",
+            required_tier: 1,
+            current_tier: access.tier ?? 0,
+          });
+        }
       }
 
       if (path === "/api/ai/verify-key") {
