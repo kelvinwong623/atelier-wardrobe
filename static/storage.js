@@ -5,6 +5,7 @@ const DB_VERSION = 1;
 const DRIVE_FOLDER_NAME = "Atelier Wardrobe";
 const DRIVE_DATA_FILENAME = "atelier-wardrobe.json";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+export const CURRENT_SCHEMA_VERSION = 3;
 
 function openIdb() {
   return new Promise((resolve, reject) => {
@@ -262,7 +263,7 @@ export class GoogleDriveStore {
 
   async loadAll() {
     if (!this.fileId) {
-      return { items: [], outfits: [], settings: null };
+      return { version: CURRENT_SCHEMA_VERSION, items: [], outfits: [], settings: null };
     }
     const res = await this._driveFetch(
       `https://www.googleapis.com/drive/v3/files/${this.fileId}?alt=media`
@@ -270,6 +271,7 @@ export class GoogleDriveStore {
     const payload = await res.json();
     this.lastSyncedAt = new Date().toISOString();
     return {
+      version: Number(payload.version || 1),
       items: Array.isArray(payload.items) ? payload.items : [],
       outfits: Array.isArray(payload.outfits) ? payload.outfits : [],
       settings: payload.settings || null,
@@ -278,7 +280,7 @@ export class GoogleDriveStore {
 
   async saveAll({ items = [], outfits = [], settings = null }) {
     const content = JSON.stringify({
-      version: 2,
+      version: CURRENT_SCHEMA_VERSION,
       updated_at: new Date().toISOString(),
       settings,
       items,

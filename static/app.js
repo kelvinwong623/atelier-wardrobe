@@ -1,6 +1,6 @@
 /* Atelier Wardrobe & AI Stylist Frontend (Zero-Server-Storage Architecture) */
 
-import { GoogleDriveStore, LocalBrowserStore } from "./storage.js";
+import { CURRENT_SCHEMA_VERSION, GoogleDriveStore, LocalBrowserStore } from "./storage.js";
 
 const FALLBACK_SUBCATEGORIES = {
   tops: ["T-Shirt", "Button-Up Shirt", "Crewneck Sweater", "Turtleneck", "Cardigan", "Hoodie / Sweatshirt", "Knit Top", "Polo", "Tank / Camisole", "Blouse"],
@@ -274,6 +274,41 @@ function upgradeWardrobeItem(item) {
     colors,
     primary_hex: colors[0].hex,
     primary_color: colors[0].name,
+    seasons: Array.isArray(item.seasons) && item.seasons.length ? item.seasons : ["all"],
+    wear_count: Number.isFinite(Number(item.wear_count)) ? Number(item.wear_count) : 0,
+  };
+}
+
+function upgradeOutfit(outfit) {
+  return {
+    ...outfit,
+    item_ids: Array.isArray(outfit?.item_ids) ? outfit.item_ids : [],
+    tips_applied: Array.isArray(outfit?.tips_applied) ? outfit.tips_applied : [],
+    is_favorite: Boolean(outfit?.is_favorite),
+    wear_count: Number.isFinite(Number(outfit?.wear_count)) ? Number(outfit.wear_count) : 0,
+  };
+}
+
+function migrateSettings(raw = {}, fallbacks = {}) {
+  const s = raw && typeof raw === "object" ? raw : {};
+  return {
+    ...s,
+    name: s.name || fallbacks.name || "My Wardrobe",
+    email: s.email || fallbacks.email || "",
+    preferred_unit: s.preferred_unit || "F",
+    default_city: s.default_city || "",
+    gemini_api_key: s.gemini_api_key || "",
+    custom_subcategories: s.custom_subcategories && typeof s.custom_subcategories === "object" ? s.custom_subcategories : {},
+    theme: s.theme || localStorage.getItem("atelier_theme") || "light",
+    font_size: s.font_size || localStorage.getItem("atelier_font_size") || "md",
+    compact_grid: s.compact_grid ?? (localStorage.getItem("atelier_compact_grid") === "true"),
+    default_view: s.default_view || "wardrobe",
+    explore_model_gender: s.explore_model_gender || localStorage.getItem("atelier_explore_gender") || "female",
+    explore_model_photo: s.explore_model_photo || "",
+    saved_trends: Array.isArray(s.saved_trends) ? s.saved_trends : [],
+    weekly_trends: s.weekly_trends || null,
+    schema_version: CURRENT_SCHEMA_VERSION,
+    setup_completed: true,
   };
 }
 
@@ -1065,27 +1100,24 @@ async function enterGoogleDriveStorage(clientId) {
     state.storageMode = "gdrive";
     state.gdrive = drive;
     localStorage.setItem("atelier_last_storage_mode", "gdrive");
-    state.settings = {
-      name: driveLoaded.settings?.name || profile.name || access.email.split("@")[0],
+    state.settings = migrateSettings(driveLoaded.settings, {
+      name: profile.name || access.email.split("@")[0],
       email: access.email,
-      preferred_unit: driveLoaded.settings?.preferred_unit || "F",
-      default_city: driveLoaded.settings?.default_city || "",
-      gemini_api_key: driveLoaded.settings?.gemini_api_key || "",
-      custom_subcategories: driveLoaded.settings?.custom_subcategories || {},
-      theme: driveLoaded.settings?.theme || localStorage.getItem("atelier_theme") || "light",
-      font_size: driveLoaded.settings?.font_size || localStorage.getItem("atelier_font_size") || "md",
-      compact_grid: driveLoaded.settings?.compact_grid ?? (localStorage.getItem("atelier_compact_grid") === "true"),
-      default_view: driveLoaded.settings?.default_view || "wardrobe",
-      explore_model_gender: driveLoaded.settings?.explore_model_gender || localStorage.getItem("atelier_explore_gender") || "female",
-      explore_model_photo: driveLoaded.settings?.explore_model_photo || "",
-      saved_trends: Array.isArray(driveLoaded.settings?.saved_trends) ? driveLoaded.settings.saved_trends : [],
-      weekly_trends: driveLoaded.settings?.weekly_trends || null,
-      setup_completed: true,
-    };
+    });
     state.wardrobe = (driveLoaded.items || []).map(upgradeWardrobeItem);
-    state.outfits = driveLoaded.outfits || [];
+    state.outfits = (driveLoaded.outfits || []).map(upgradeOutfit);
+    const needsSchemaUpgrade =
+      Number(driveLoaded.version || 1) < CURRENT_SCHEMA_VERSION ||
+      Number(driveLoaded.settings?.schema_version || 1) < CURRENT_SCHEMA_VERSION;
+    if (needsSchemaUpgrade) {
+      await persistAll().catch(() => {});
+    }
     await enterApp();
-    toast(`Signed in with Google Drive (${access.email}).`);
+    toast(
+      needsSchemaUpgrade
+        ? `Signed in with Google Drive — updated cloud storage to v${CURRENT_SCHEMA_VERSION} (${state.wardrobe.length} items preserved).`
+        : `Signed in with Google Drive (${access.email}).`
+    );
     return;
   }
 
@@ -1110,7 +1142,6 @@ async function enterGoogleDriveStorage(clientId) {
     font_size: localStorage.getItem("atelier_font_size") || "md",
     compact_grid: localStorage.getItem("atelier_compact_grid") === "true",
     default_view: "wardrobe",
-    explore_model_gender: localStorage.getItem("atelier_explore_gender") || "female",
     explore_model_gender: localStorage.getItem("atelier_explore_gender") || "female",
     setup_completed: false,
   };
