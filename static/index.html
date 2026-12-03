@@ -998,6 +998,13 @@
             <button type="button" id="rescan-item-btn" class="btn btn-secondary btn-sm btn-full">↻ Re-scan with AI</button>
             <button type="button" id="wear-item-btn" class="btn btn-secondary btn-sm btn-full">✓ Log Wear (<span id="edit-wear-count">0</span>)</button>
             <button type="button" id="delete-item-btn" class="btn btn-danger btn-sm btn-full">Delete Piece</button>
+            <div id="delete-confirm-box" class="delete-confirm-box hidden">
+              <p id="delete-confirm-msg" style="margin:0 0 8px;font-size:0.84rem;line-height:1.45;"></p>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="confirm-delete-yes-btn" class="btn btn-danger btn-sm flex-1">Yes, Delete</button>
+                <button type="button" id="confirm-delete-cancel-btn" class="btn btn-secondary btn-sm flex-1">Cancel</button>
+              </div>
+            </div>
           </div>
         </div>
 

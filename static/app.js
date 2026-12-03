@@ -1607,6 +1607,8 @@ function openItemModal(itemId) {
   if (!item) return;
 
   $("#edit-id").value = item.id;
+  $("#delete-confirm-box")?.classList.add("hidden");
+  $("#delete-item-btn")?.classList.remove("hidden");
   state.editPhotoSide = "front";
   syncEditModalPhotoUI(item);
   $("#edit-wear-count").textContent = item.wear_count || 0;
@@ -3840,15 +3842,58 @@ function bindEvents() {
     toast("Wear logged!");
   });
 
-  $("#delete-item-btn").addEventListener("click", async () => {
+  $("#delete-item-btn").addEventListener("click", () => {
     const id = $("#edit-id").value;
-    if (!confirm("Remove this piece from your wardrobe?")) return;
+    const affected = (state.outfits || []).filter(
+      (o) => Array.isArray(o.item_ids) && o.item_ids.includes(id)
+    );
+    const msgEl = $("#delete-confirm-msg");
+    if (msgEl) {
+      if (affected.length === 0) {
+        msgEl.textContent = "Remove this piece from your wardrobe?";
+      } else {
+        const preview = affected
+          .slice(0, 3)
+          .map((o) => `"${o.name}"`)
+          .join(", ");
+        const extra = affected.length > 3 ? ` and ${affected.length - 3} more` : "";
+        msgEl.innerHTML =
+          `This piece is used in <strong>${affected.length} saved look${affected.length === 1 ? "" : "s"}</strong> (${esc(preview)}${esc(extra)}). ` +
+          `Deleting it will also permanently delete ${affected.length === 1 ? "that 1 saved look" : `all ${affected.length} affected saved looks`}. Continue?`;
+      }
+    }
+    $("#delete-item-btn")?.classList.add("hidden");
+    $("#delete-confirm-box")?.classList.remove("hidden");
+  });
+
+  $("#confirm-delete-cancel-btn")?.addEventListener("click", () => {
+    $("#delete-confirm-box")?.classList.add("hidden");
+    $("#delete-item-btn")?.classList.remove("hidden");
+  });
+
+  $("#confirm-delete-yes-btn")?.addEventListener("click", async () => {
+    const id = $("#edit-id").value;
+    const affected = (state.outfits || []).filter(
+      (o) => Array.isArray(o.item_ids) && o.item_ids.includes(id)
+    );
+    const affectedIds = new Set(affected.map((o) => o.id));
+    if (affectedIds.size > 0) {
+      state.outfits = state.outfits.filter((o) => !affectedIds.has(o.id));
+      if (state.storageMode !== "gdrive") {
+        await Promise.all(affected.map((o) => LocalBrowserStore.deleteOutfit(o.id)));
+      }
+    }
     await removeItem(id);
     closeModal("item-modal");
     renderWardrobe();
+    renderSavedOutfits();
     renderStats();
     updateStorageIndicators();
-    toast("Piece removed.");
+    toast(
+      affected.length > 0
+        ? `Piece removed and ${affected.length} affected saved look${affected.length === 1 ? "" : "s"} deleted.`
+        : "Piece removed."
+    );
   });
 
   $("#edit-photo-tabs")?.addEventListener("click", (e) => {

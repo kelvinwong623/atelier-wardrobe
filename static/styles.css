@@ -3040,3 +3040,10 @@ code {
   margin-top: auto;
   padding-top: 4px;
 }
+.delete-confirm-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  color: var(--ink);
+}
