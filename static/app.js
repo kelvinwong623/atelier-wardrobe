@@ -1192,6 +1192,18 @@ function syncUserUI() {
   if (isGuest) $("#explore-custom-model-chip")?.classList.add("hidden");
   $("#guest-trends-note")?.classList.toggle("hidden", !isGuest);
 
+  const showApiReminder = !isGuest && !hasGemini;
+  $("#upload-api-reminder")?.classList.toggle("hidden", !showApiReminder);
+  $("#stylist-api-reminder")?.classList.toggle("hidden", !showApiReminder);
+  $("#explore-api-reminder")?.classList.toggle("hidden", !showApiReminder);
+  const genBtn = $("#explore-generate-btn");
+  if (genBtn) {
+    genBtn.disabled = !hasGemini;
+    genBtn.title = hasGemini ? "" : "Add a Gemini API key in Settings to enable";
+  }
+  const instr = $("#gemini-key-instructions");
+  if (instr) instr.open = !hasGemini;
+
   const isDev = Boolean(state.access?.is_developer);
   $("#sidebar-dev-badge").classList.toggle("hidden", !isDev);
   $("#developer-card").classList.toggle("hidden", !isDev);
@@ -2782,7 +2794,7 @@ function renderExploreCardHtml(ex, { isSavedSection = false } = {}) {
           ${
             isSavedSection
               ? `<button type="button" class="btn btn-danger btn-sm" data-remove-saved-trend="${esc(ex.id)}">Remove</button>`
-              : `${state.access?.is_guest ? "" : `<button type="button" class="btn btn-secondary btn-sm" data-tryon-trend="${esc(ex.id)}">Try On (My Photo)</button>`}
+              : `${state.access?.is_guest ? "" : `<button type="button" class="btn btn-secondary btn-sm" data-tryon-trend="${esc(ex.id)}" ${getUserGeminiKey() ? "" : 'disabled title="Add a Gemini API key in Settings to enable"'}>Try On (My Photo)</button>`}
                  <button type="button" class="btn btn-secondary btn-sm" data-toggle-save-trend="${esc(ex.id)}">${saved ? "Saved ✓" : "Save Trend"}</button>`
           }
         </div>
@@ -4483,6 +4495,16 @@ function bindEvents() {
   });
 
   // Appearance & General Settings (instant live apply + persist)
+  document.addEventListener("click", (e) => {
+    const jumpGeminiBtn = e.target.closest("[data-jump-gemini-settings]");
+    if (jumpGeminiBtn) {
+      switchView("account");
+      const wrap = $("#gemini-key-field-wrap");
+      wrap?.scrollIntoView({ behavior: "smooth", block: "center" });
+      $("#set-gemini-key")?.focus();
+    }
+  });
+
   $("#auth-theme-pills")?.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-theme-choice]");
     if (!btn) return;

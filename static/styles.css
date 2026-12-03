@@ -2871,3 +2871,12 @@ button, input, select, textarea {
   aspect-ratio: 3 / 4;
   object-fit: cover;
 }
+
+
+.api-reminder-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}

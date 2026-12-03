@@ -399,6 +399,10 @@
           </div>
 
           <div id="ai-status-banner" class="info-banner"></div>
+          <div id="upload-api-reminder" class="info-banner api-reminder-banner hidden">
+            <span><strong>Gemini AI Vision Disabled:</strong> Without a personal Gemini API key, Multimodal Photo Vision, Semantic Quality Rejection, and AI Follow-Up Questions use Local Smart Scan instead.</span>
+            <button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Add API Key in Settings →</button>
+          </div>
           <div id="batch-progress-banner" class="batch-progress hidden" aria-live="polite">
             <div class="batch-progress-top">
               <strong id="batch-progress-text">Scanning photos...</strong>
@@ -523,6 +527,11 @@
           <button type="button" id="clear-inspiration-btn" class="btn btn-sm btn-ghost">Clear</button>
         </div>
 
+        <div id="stylist-api-reminder" class="info-banner api-reminder-banner hidden">
+          <span><strong>AI Editorial Notes Disabled:</strong> Outfits still match using color theory, weather, and trends, but Gemini styling notes require your own free API key.</span>
+          <button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Add API Key in Settings →</button>
+        </div>
+
         <div id="stylist-results" class="stylist-results"></div>
       </section>
 
@@ -541,6 +550,11 @@
               + Generate AI Look (My Key)
             </button>
           </div>
+        </div>
+
+        <div id="explore-api-reminder" class="info-banner api-reminder-banner hidden" style="margin-bottom:16px;">
+          <span><strong>Personal AI Look Generation Disabled:</strong> <code>+ Generate AI Look (My Key)</code> and <code>Try On (My Photo)</code> require your own free Gemini API key. Weekly 10 trends still work!</span>
+          <button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Add API Key in Settings →</button>
         </div>
 
         <!-- SECTION 1: SAVED TRENDS -->
@@ -723,11 +737,22 @@
                   </div>
                 </div>
               </div>
-              <label id="gemini-key-field-wrap" class="field">
-                <span>Gemini API Key (Optional — Stored Only With Your Data)</span>
-                <input type="password" id="set-gemini-key" placeholder="Paste Gemini API key (leave blank to keep current)" autocomplete="off" />
-                <small id="gemini-key-status" class="field-hint"></small>
-              </label>
+              <div id="gemini-key-field-wrap" class="stack-form">
+                <label class="field">
+                  <span>Gemini API Key (Optional — Stored Only With Your Data)</span>
+                  <input type="password" id="set-gemini-key" placeholder="Paste Gemini API key (leave blank to keep current)" autocomplete="off" />
+                  <small id="gemini-key-status" class="field-hint"></small>
+                </label>
+                <details id="gemini-key-instructions" class="setup-details" open>
+                  <summary>How to get a free Gemini API key (1-minute setup)</summary>
+                  <ol style="margin:8px 0 0;padding-left:18px;font-size:0.84rem;line-height:1.5;">
+                    <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio (aistudio.google.com/apikey)</a> and sign in with your Google account.</li>
+                    <li>Click <strong>Create API key</strong> and select (or create) a Google Cloud project.</li>
+                    <li>Copy the key (starts with <code>AIza...</code>), paste it into the <strong>Gemini API Key</strong> box above, and click <strong>Save Preferences</strong>.</li>
+                    <li>Your key is saved <strong>only in your browser or Google Drive</strong>—never on Tanuki's server.</li>
+                  </ol>
+                </details>
+              </div>
               <div id="guest-ai-notice" class="info-banner hidden">
                 <strong>Guest Mode:</strong> Uses built-in Local Color &amp; Smart Scan and deterministic outfit rules. Sign in with an allowlisted Google account to use your own Gemini API key.
               </div>
