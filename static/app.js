@@ -1618,7 +1618,7 @@ async function runStagedBatchScan() {
     return;
   }
 
-  const hint = $("#upload-hint").value.trim();
+  const hint = "";
   const progBanner = $("#batch-progress-banner");
   const progText = $("#batch-progress-text");
   const progPct = $("#batch-progress-pct");
