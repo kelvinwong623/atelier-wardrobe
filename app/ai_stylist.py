@@ -1586,3 +1586,196 @@ def plan_trip_packing(
     if ai_warning:
         res["ai_warning"] = ai_warning
     return res
+
+
+def suggest_wardrobe_additions(
+    wardrobe: List[Dict[str, Any]],
+    goal: str = "expand_style",
+    trend: str = "balanced",
+    style_note: str = "",
+    gemini_api_key: str = "",
+) -> Dict[str, Any]:
+    """Suggest new pieces to expand the user's wardrobe and style (Tier 2)."""
+    by_cat: Dict[str, List[Dict[str, Any]]] = {c: [] for c in CATEGORIES}
+    subcat_set: set[str] = set()
+    neutral_count = 0
+    rain_ready = 0
+
+    for it in wardrobe:
+        c = it.get("category") or "tops"
+        if c in by_cat:
+            by_cat[c].append(it)
+        if it.get("subcategory"):
+            subcat_set.add(str(it["subcategory"]).lower())
+        meta = nearest_fashion_color(str(it.get("primary_hex") or "#3F3F46"))
+        if meta.get("is_neutral"):
+            neutral_count += 1
+        wtags = it.get("weather_tags") or []
+        if "waterproof" in wtags or "water-resistant" in wtags:
+            rain_ready += 1
+
+    total = len(wardrobe)
+    neutral_pct = round((neutral_count / total) * 100) if total else 0
+    accent_pct = 100 - neutral_pct if total else 0
+
+    def pick_pairings(cats: List[str]) -> List[str]:
+        names: List[str] = []
+        for cat in cats:
+            for item in by_cat.get(cat, []):
+                nm = item.get("name")
+                if nm and nm not in names:
+                    names.append(nm)
+                if len(names) >= 3:
+                    return names
+        return names
+
+    trend_obj = TREND_PROFILES.get(trend, TREND_PROFILES["balanced"])
+    api_key = (gemini_api_key or "").strip()
+    ai_warning = None
+
+    if api_key:
+        closet_summary = {
+            "total_pieces": total,
+            "by_category": {c: len(by_cat[c]) for c in CATEGORIES},
+            "neutral_pct": neutral_pct,
+            "rain_ready_count": rain_ready,
+            "sample_items": [
+                f"{i.get('primary_color', '')} {i.get('name', '')} ({i.get('category', '')})".strip()
+                for i in wardrobe[:18]
+            ],
+        }
+        prompt = (
+            "You are a personal fashion stylist helping a user discover new pieces to add to their wardrobe.\n"
+            f"Goal: {goal} (expand_style = push them toward fresh silhouettes/colors/trends they may not have thought would look great on them; fill_gaps = cover missing essentials/weather; unlock_outfits = maximize pairings).\n"
+            f"Target trend: {trend_obj['label']} — {trend_obj['description']}\n"
+            + (f'User note: "{style_note}"\n' if style_note else "")
+            + f"Current closet: {json.dumps(closet_summary)}\n"
+            "Return ONLY valid JSON with 4 to 5 specific piece suggestions:\n"
+            '{"suggestions":[{"name":"piece name","category":"tops|bottoms|outerwear|dresses|shoes|accessories","subcategory":"specific type","color_name":"Color","color_hex":"#HEX","why_it_fits":"2 sentences explaining why it looks great and expands their style","pairs_with":["exact item name from sample_items"],"outfits_unlocked":5,"trend_tag":"trend label"}]}'
+        )
+        ai_res, ai_err = _call_gemini_with_error(api_key, prompt, timeout=18)
+        if ai_res and isinstance(ai_res.get("suggestions"), list) and ai_res["suggestions"]:
+            import time
+
+            cleaned = []
+            for idx, s in enumerate(ai_res["suggestions"][:5]):
+                if not isinstance(s, dict):
+                    continue
+                hex_val = str(s.get("color_hex") or "")
+                cleaned.append(
+                    {
+                        "id": f"sug-ai-{int(time.time() * 1000)}-{idx}",
+                        "name": str(s.get("name") or "Curated Piece"),
+                        "category": s.get("category") if s.get("category") in CATEGORIES else "tops",
+                        "subcategory": str(s.get("subcategory") or "Editorial Piece"),
+                        "color_name": str(s.get("color_name") or "Olive"),
+                        "color_hex": hex_val if re.match(r"^#[0-9a-fA-F]{6}$", hex_val) else "#556B2F",
+                        "why_it_fits": str(s.get("why_it_fits") or "Expands your wardrobe silhouette and pairs smoothly with your existing neutrals."),
+                        "pairs_with": [str(x) for x in (s.get("pairs_with") or [])[:3]] or pick_pairings(["bottoms", "tops", "shoes"]),
+                        "outfits_unlocked": max(2, min(20, int(s.get("outfits_unlocked") or 5))),
+                        "trend_tag": str(s.get("trend_tag") or trend_obj["label"]),
+                    }
+                )
+            if cleaned:
+                return {
+                    "source": "gemini",
+                    "goal": goal,
+                    "trend_label": trend_obj["label"],
+                    "closet_snapshot": {"total": total, "neutral_pct": neutral_pct, "accent_pct": accent_pct, "rain_ready": rain_ready},
+                    "suggestions": cleaned,
+                }
+        if ai_err:
+            ai_warning = ai_err
+
+    pool = [
+        {
+            "id": "sug-sage-overshirt",
+            "name": "Washed Sage Relaxed Linen Overshirt",
+            "category": "outerwear",
+            "subcategory": "Field / Utility Jacket",
+            "color_name": "Sage",
+            "color_hex": "#6B7F6E",
+            "why_it_fits": "Introduces a soft muted earth tone that flatters both warm and cool undertones without feeling loud—an easy way to step beyond basic black/grey.",
+            "pairs_with": pick_pairings(["tops", "bottoms", "shoes"]),
+            "outfits_unlocked": max(3, min(12, len(by_cat["bottoms"]) * 2 or 5)),
+            "trend_tag": "Coastal / Relaxed Layering",
+            "priority": 95 if neutral_pct >= 70 else 80,
+        },
+        {
+            "id": "sug-espresso-loafers",
+            "name": "Espresso Leather Penny Loafers",
+            "category": "shoes",
+            "subcategory": "Loafers",
+            "color_name": "Espresso",
+            "color_hex": "#3B2314",
+            "why_it_fits": "Elevates casual tees and denim into smart-casual outfits in one step, giving you a polished alternative to sneakers.",
+            "pairs_with": pick_pairings(["bottoms", "outerwear", "tops"]),
+            "outfits_unlocked": max(4, min(14, (len(by_cat["tops"]) + len(by_cat["bottoms"])) or 6)),
+            "trend_tag": "Quiet Luxury",
+            "priority": 92 if "loafers" not in subcat_set else 60,
+        },
+        {
+            "id": "sug-cobalt-knit",
+            "name": "Cobalt Fine-Gauge Merino Crewneck",
+            "category": "tops",
+            "subcategory": "Crewneck Sweater",
+            "color_name": "Cobalt",
+            "color_hex": "#1D4ED8",
+            "why_it_fits": "Adds an unexpected editorial pop of cool color that pairs effortlessly with charcoal, ivory, sand, and indigo denim.",
+            "pairs_with": pick_pairings(["bottoms", "outerwear", "shoes"]),
+            "outfits_unlocked": max(3, min(10, len(by_cat["bottoms"]) * 2 or 4)),
+            "trend_tag": "Editorial Color Pop",
+            "priority": 94 if goal == "expand_style" else 76,
+        },
+        {
+            "id": "sug-stone-trench",
+            "name": "Stone Water-Resistant Mac Trench",
+            "category": "outerwear",
+            "subcategory": "Trench Coat",
+            "color_name": "Stone",
+            "color_hex": "#D6D3D1",
+            "why_it_fits": "Covers rainy commutes while brightening dark winter and fall looks with clean architectural drape.",
+            "pairs_with": pick_pairings(["tops", "bottoms", "shoes"]),
+            "outfits_unlocked": max(4, min(12, len(by_cat["tops"]) + 2 or 5)),
+            "trend_tag": "All-Weather Tailoring",
+            "priority": 96 if (rain_ready == 0 or goal == "fill_gaps") else 75,
+        },
+        {
+            "id": "sug-pleated-wide",
+            "name": "Oatmeal Pleated Wide-Leg Trousers",
+            "category": "bottoms",
+            "subcategory": "Tailored Trousers",
+            "color_name": "Oatmeal",
+            "color_hex": "#E7DFD3",
+            "why_it_fits": "Shifts your silhouette toward relaxed modern tailoring—lighter and softer than dark trousers while pairing with every top you own.",
+            "pairs_with": pick_pairings(["tops", "outerwear", "shoes"]),
+            "outfits_unlocked": max(4, min(14, len(by_cat["tops"]) * 2 or 6)),
+            "trend_tag": trend_obj["label"],
+            "priority": 91 if goal in ("unlock_outfits", "expand_style") else 78,
+        },
+        {
+            "id": "sug-burgundy-bag",
+            "name": "Oxblood Structured Crossbody Bag",
+            "category": "accessories",
+            "subcategory": "Bag",
+            "color_name": "Burgundy",
+            "color_hex": "#6B1D2F",
+            "why_it_fits": "A rich jewel-toned accessory lets you experiment with bold color in a low-risk 10% accent dose across neutral outfits.",
+            "pairs_with": pick_pairings(["outerwear", "tops", "shoes"]),
+            "outfits_unlocked": max(5, min(15, total or 6)),
+            "trend_tag": "60-30-10 Accent",
+            "priority": 89 if len(by_cat["accessories"]) <= 1 else 70,
+        },
+    ]
+
+    pool.sort(key=lambda x: x["priority"], reverse=True)
+    out: Dict[str, Any] = {
+        "source": "smart-engine",
+        "goal": goal,
+        "trend_label": trend_obj["label"],
+        "closet_snapshot": {"total": total, "neutral_pct": neutral_pct, "accent_pct": accent_pct, "rain_ready": rain_ready},
+        "suggestions": pool[:4],
+    }
+    if ai_warning:
+        out["ai_warning"] = ai_warning
+    return out

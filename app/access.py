@@ -77,6 +77,7 @@ def evaluate_access(email: str, dev_tier_override: Any = None) -> Dict[str, Any]
                 "cloud_storage": False,
                 "fashion_trends": False,
                 "trip_planner": False,
+                "piece_suggester": False,
             },
         }
 
@@ -88,7 +89,7 @@ def evaluate_access(email: str, dev_tier_override: Any = None) -> Dict[str, Any]
             "is_developer": False,
             "role": "blocked",
             "tier": 0,
-            "features": {"all_features": False, "developer_tools": False, "cloud_storage": False, "fashion_trends": False, "trip_planner": False},
+            "features": {"all_features": False, "developer_tools": False, "cloud_storage": False, "fashion_trends": False, "trip_planner": False, "piece_suggester": False},
             "error": "A valid allowlisted email address is required.",
         }
 
@@ -107,7 +108,7 @@ def evaluate_access(email: str, dev_tier_override: Any = None) -> Dict[str, Any]
             "is_developer": False,
             "role": "blocked",
             "tier": 0,
-            "features": {"all_features": False, "developer_tools": False, "cloud_storage": False, "fashion_trends": False, "trip_planner": False},
+            "features": {"all_features": False, "developer_tools": False, "cloud_storage": False, "fashion_trends": False, "trip_planner": False, "piece_suggester": False},
             "error": f"'{clean}' is not on the Tanuki Wardrobe allowlist.",
         }
 
@@ -134,5 +135,6 @@ def evaluate_access(email: str, dev_tier_override: Any = None) -> Dict[str, Any]
             "cloud_storage": tier >= 1,
             "fashion_trends": tier >= 1,
             "trip_planner": tier >= 2,
+            "piece_suggester": tier >= 2,
         },
     }

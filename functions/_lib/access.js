@@ -53,6 +53,7 @@ export function evaluateAccess(email, env = {}, devTierOverride = null) {
         cloud_storage: false,
         fashion_trends: false,
         trip_planner: false,
+        piece_suggester: false,
       },
     };
   }
@@ -65,7 +66,7 @@ export function evaluateAccess(email, env = {}, devTierOverride = null) {
       is_developer: false,
       role: "blocked",
       tier: 0,
-      features: { all_features: false, developer_tools: false, cloud_storage: false, fashion_trends: false, trip_planner: false },
+      features: { all_features: false, developer_tools: false, cloud_storage: false, fashion_trends: false, trip_planner: false, piece_suggester: false },
       error: "A valid allowlisted email address is required.",
     };
   }
@@ -85,7 +86,7 @@ export function evaluateAccess(email, env = {}, devTierOverride = null) {
       is_developer: false,
       role: "blocked",
       tier: 0,
-      features: { all_features: false, developer_tools: false, cloud_storage: false, fashion_trends: false, trip_planner: false },
+      features: { all_features: false, developer_tools: false, cloud_storage: false, fashion_trends: false, trip_planner: false, piece_suggester: false },
       error: `'${clean}' is not on the Tanuki Wardrobe allowlist.`,
     };
   }
@@ -117,6 +118,7 @@ export function evaluateAccess(email, env = {}, devTierOverride = null) {
       cloud_storage: tier >= 1,
       fashion_trends: tier >= 1,
       trip_planner: tier >= 2,
+      piece_suggester: tier >= 2,
     },
   };
 }

@@ -309,6 +309,7 @@ function migrateSettings(raw = {}, fallbacks = {}) {
     explore_model_photo: s.explore_model_photo || "",
     saved_trends: Array.isArray(s.saved_trends) ? s.saved_trends : [],
     saved_trips: Array.isArray(s.saved_trips) ? s.saved_trips : [],
+    saved_piece_ideas: Array.isArray(s.saved_piece_ideas) ? s.saved_piece_ideas : [],
     weekly_trends: s.weekly_trends || null,
     schema_version: CURRENT_SCHEMA_VERSION,
     setup_completed: true,
@@ -1242,6 +1243,11 @@ function hasTripPlannerAccess() {
   return Boolean(state.access?.features?.trip_planner);
 }
 
+function hasPieceSuggesterAccess() {
+  if (state.access?.is_developer) return getDevTierOverride() >= 2;
+  return Boolean(state.access?.features?.piece_suggester);
+}
+
 function getUserGeminiKey() {
   return state.access?.is_guest ? "" : String(state.settings.gemini_api_key || "").trim();
 }
@@ -1310,6 +1316,7 @@ function syncUserUI() {
   const devTier = getDevTierOverride();
   const hasFashionTrends = hasFashionTrendsAccess();
   const hasTripPlanner = hasTripPlannerAccess();
+  const hasPieceSuggester = hasPieceSuggesterAccess();
   const effectiveTier = isGuest ? 0 : isDev ? devTier : Number(state.access?.tier ?? 1);
   $("#nav-explore-tier-badge")?.classList.toggle("hidden", hasFashionTrends);
   $("#explore-locked-card")?.classList.toggle("hidden", hasFashionTrends);
@@ -1329,17 +1336,23 @@ function syncUserUI() {
         `<strong>Account Tier: Tier 1 — Standard${isDev ? " (Dev Preview)" : ""}.</strong> Includes up to 400 items, Google Drive Cloud Storage, personal Gemini API key features, Outfit Stylist, and Fashion Trends. <strong>Trip Planner requires Tier 2.</strong>`;
     } else {
       tierBanner.innerHTML =
-        `<strong>Account Tier: Tier 2 — Plus${isDev ? " (Developer)" : ""}.</strong> Full access: all Tier 1 features plus <strong>Trip Planner &amp; Smart Packing</strong>.`;
+        `<strong>Account Tier: Tier 2 — Plus${isDev ? " (Developer)" : ""}.</strong> Full access: all Tier 1 features plus <strong>Trip Planner &amp; Smart Packing</strong> and <strong>Wardrobe Piece Suggester</strong>.`;
     }
   }
   $("#nav-trip-tier-badge")?.classList.toggle("hidden", hasTripPlanner);
   $("#trip-locked-card")?.classList.toggle("hidden", hasTripPlanner);
   $("#trip-planner-body")?.classList.toggle("hidden", !hasTripPlanner);
+  $("#nav-suggester-tier-badge")?.classList.toggle("hidden", hasPieceSuggester);
+  $("#suggester-locked-card")?.classList.toggle("hidden", hasPieceSuggester);
+  $("#suggester-body")?.classList.toggle("hidden", !hasPieceSuggester);
   if ($("#trip-temp-unit-label")) {
     $("#trip-temp-unit-label").textContent = s.preferred_unit === "C" ? "°C" : "°F";
   }
   if (hasTripPlanner && typeof renderSavedTrips === "function") {
     renderSavedTrips();
+  }
+  if (hasPieceSuggester && typeof renderSavedPieceIdeas === "function") {
+    renderSavedPieceIdeas();
   }
 
   $("#sidebar-dev-badge").classList.toggle("hidden", !isDev);
@@ -1351,6 +1364,7 @@ function syncUserUI() {
       tier: devTier,
       fashion_trends: hasFashionTrends,
       trip_planner: hasTripPlanner,
+      piece_suggester: hasPieceSuggester,
     };
     $("#dev-flags-list").innerHTML = Object.entries(effectiveFeatures)
       .map(([k, v]) => `<span class="stat-pill">${esc(k)}: <strong>${typeof v === "boolean" ? (v ? "ON" : "OFF") : esc(String(v))}</strong></span>`)
@@ -2268,9 +2282,12 @@ async function loadTrends() {
   const data = await api("/api/trends");
   state.trends = data.trends || [];
   const sel = $("#trend-select");
-  sel.innerHTML = state.trends
+  const optionsHtml = state.trends
     .map((t) => `<option value="${esc(t.key)}">${esc(t.label)}</option>`)
     .join("");
+  sel.innerHTML = optionsHtml;
+  const sugSel = $("#suggester-trend");
+  if (sugSel) sugSel.innerHTML = optionsHtml;
   updateTrendDesc();
 }
 
@@ -4803,13 +4820,164 @@ function bindEvents() {
     const chosen = ["0", "1", "2"].includes(pill.dataset.devTier) ? pill.dataset.devTier : "2";
     localStorage.setItem("atelier_dev_tier_override", chosen);
     syncUserUI();
-    toast(
-      chosen === "0"
-        ? "Developer preview switched to Tier 0 (Guest · Fashion Trends & Trip Planner locked)."
-        : chosen === "1"
-        ? "Developer preview switched to Tier 1 (Fashion Trends unlocked, Trip Planner locked)."
-        : "Developer preview switched to Tier 2 (All features unlocked)."
-    );
+      toast(
+        chosen === "0"
+          ? "Developer preview switched to Tier 0 (Guest · Fashion Trends, Trip Planner & Piece Suggester locked)."
+          : chosen === "1"
+          ? "Developer preview switched to Tier 1 (Fashion Trends unlocked; Trip Planner & Piece Suggester locked)."
+          : "Developer preview switched to Tier 2 (All features unlocked)."
+      );
+    });
+
+  function renderSavedPieceIdeas() {
+    const listEl = $("#saved-ideas-list");
+    const emptyEl = $("#saved-ideas-empty");
+    const countEl = $("#saved-ideas-count");
+    if (!listEl || !emptyEl || !countEl) return;
+    const ideas = Array.isArray(state.settings.saved_piece_ideas) ? state.settings.saved_piece_ideas : [];
+    countEl.textContent = String(ideas.length);
+    emptyEl.classList.toggle("hidden", ideas.length > 0);
+    if (!ideas.length) {
+      listEl.innerHTML = "";
+      return;
+    }
+    listEl.innerHTML = ideas
+      .map(
+        (it) => `
+          <article class="saved-trip-card">
+            <div class="suggester-swatch-title">
+              <div class="suggester-swatch" style="background:${esc(it.color_hex || "#556B2F")}"></div>
+              <div>
+                <strong>${esc(it.name)}</strong>
+                <p class="muted" style="margin:2px 0 0;font-size:0.78rem;">${esc(it.category || "")} · ${esc(it.color_name || "")} · ${esc(it.trend_tag || "")}</p>
+              </div>
+            </div>
+            <p class="muted" style="margin:0;font-size:0.82rem;">${esc(it.why_it_fits || "")}</p>
+            <div class="saved-trip-actions">
+              <button type="button" class="btn btn-sm btn-danger" data-remove-idea="${esc(it.id)}">Remove</button>
+            </div>
+          </article>
+        `
+      )
+      .join("");
+
+    listEl.querySelectorAll("[data-remove-idea]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.removeIdea;
+        state.settings.saved_piece_ideas = (state.settings.saved_piece_ideas || []).filter((x) => x.id !== id);
+        await persistSettingsOnly();
+        renderSavedPieceIdeas();
+        toast("Removed piece idea.");
+      });
+    });
+  }
+
+  function renderSuggesterResults(data) {
+    const root = $("#suggester-results");
+    if (!root) return;
+    const snap = data.closet_snapshot || {};
+    const suggestions = data.suggestions || [];
+    const savedIds = new Set((state.settings.saved_piece_ideas || []).map((x) => x.name));
+
+    const cardsHtml = suggestions
+      .map((s) => {
+        const isSaved = savedIds.has(s.name);
+        const pairsHtml = (s.pairs_with || [])
+          .map((p) => `<span class="stat-pill">${esc(p)}</span>`)
+          .join("");
+        return `
+          <article class="card suggester-card">
+            <div class="suggester-card-head">
+              <div class="suggester-swatch-title">
+                <div class="suggester-swatch" style="background:${esc(s.color_hex || "#556B2F")}"></div>
+                <div>
+                  <h4 style="margin:0;">${esc(s.name)}</h4>
+                  <small class="muted">${esc(s.category || "")} · ${esc(s.subcategory || "")} · ${esc(s.color_name || "")}</small>
+                </div>
+              </div>
+              <span class="source-pill">+${Number(s.outfits_unlocked || 4)} Outfits</span>
+            </div>
+            <div class="trip-summary-pills">
+              <span class="mini-tag">${esc(s.trend_tag || data.trend_label || "")}</span>
+            </div>
+            <p style="margin:0;font-size:0.88rem;line-height:1.45;">${esc(s.why_it_fits || "")}</p>
+            ${
+              pairsHtml
+                ? `<div><small class="muted" style="display:block;margin-bottom:4px;">Pairs with in your closet:</small><div class="suggester-pairs">${pairsHtml}</div></div>`
+                : ""
+            }
+            <div style="margin-top:auto;padding-top:4px;">
+              <button type="button" class="btn btn-sm btn-primary" data-save-idea-id="${esc(s.id)}" ${isSaved ? "disabled" : ""}>
+                ${isSaved ? "Saved to Wishlist ✓" : "Save Idea"}
+              </button>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+
+    root.innerHTML = `
+      <div class="card trip-summary-top">
+        <div>
+          <h3 style="margin:0;">Recommended Additions (${suggestions.length})</h3>
+          <p class="muted" style="margin:2px 0 0;font-size:0.84rem;">
+            ${data.source === "gemini" ? "Personalized with Gemini AI" : "Smart Wardrobe Gap & Trend Engine"} · Analyzed ${snap.total || 0} pieces (${snap.neutral_pct ?? 0}% Neutrals / ${snap.accent_pct ?? 0}% Accents)
+          </p>
+        </div>
+      </div>
+      <div class="suggester-grid">${cardsHtml}</div>
+    `;
+
+    root.querySelectorAll("[data-save-idea-id]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const idea = suggestions.find((x) => x.id === btn.dataset.saveIdeaId);
+        if (!idea) return;
+        const cur = Array.isArray(state.settings.saved_piece_ideas) ? state.settings.saved_piece_ideas : [];
+        if (!cur.some((x) => x.name === idea.name)) {
+          state.settings.saved_piece_ideas = [idea, ...cur];
+          await persistSettingsOnly();
+          renderSavedPieceIdeas();
+        }
+        btn.disabled = true;
+        btn.textContent = "Saved to Wishlist ✓";
+        toast(`Saved "${idea.name}" to your Wishlist Ideas!`);
+      });
+    });
+  }
+
+  $("#suggester-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!hasPieceSuggesterAccess()) {
+      toast("Piece Suggester requires a Tier 2 allowlisted account.", true);
+      return;
+    }
+    const btn = $("#suggester-btn");
+    btn.disabled = true;
+    btn.textContent = "Finding New Pieces...";
+    try {
+      const lightWardrobe = state.wardrobe.map(({ image_data, back_image_data, ...meta }) => meta);
+      const data = await api("/api/suggest-pieces", {
+        method: "POST",
+        body: JSON.stringify({
+          wardrobe: lightWardrobe,
+          goal: $("#suggester-goal").value || "expand_style",
+          trend: $("#suggester-trend").value || "balanced",
+          style_note: $("#suggester-note").value.trim(),
+          gemini_api_key: getUserGeminiKey(),
+        }),
+      });
+      renderSuggesterResults(data);
+      if (data.ai_warning) {
+        toast(`Gemini Suggester fallback: ${data.ai_warning} Used Smart Gap Engine instead.`, true);
+      } else {
+        toast(`Found ${data.suggestions?.length || 0} new piece ideas for your wardrobe!`);
+      }
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Suggest Pieces for My Closet";
+    }
   });
 
   $("#trip-form")?.addEventListener("submit", async (e) => {

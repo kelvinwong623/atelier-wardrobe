@@ -238,6 +238,11 @@
           <span>Trip Planner</span>
           <span id="nav-trip-tier-badge" class="nav-badge hidden">Tier 2</span>
         </button>
+        <button type="button" class="nav-btn" data-view="suggester">
+          <svg viewBox="0 0 24 24" class="nav-icon"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.2 1 2h6c0-.8.3-1.5 1-2A7 7 0 0 0 12 2z"/></svg>
+          <span>Piece Suggester</span>
+          <span id="nav-suggester-tier-badge" class="nav-badge hidden">Tier 2</span>
+        </button>
         <button type="button" class="nav-btn" data-view="saved">
           <svg viewBox="0 0 24 24" class="nav-icon"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
           <span>Saved Looks</span>
@@ -736,6 +741,62 @@
         </div>
       </section>
 
+      <!-- 3D. PIECE SUGGESTER (TIER 2 FEATURE) -->
+      <section id="view-suggester" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h2>Wardrobe Piece Suggester <span class="source-pill">Tier 2</span></h2>
+            <p class="view-sub">Discover new pieces and trends that pair with your existing closet—including silhouettes or colors you might not have tried yet.</p>
+          </div>
+        </div>
+
+        <div id="suggester-locked-card" class="card empty-state hidden">
+          <h3>Tier 2 Feature Locked</h3>
+          <p>Wardrobe Piece Suggester is available exclusively for Tier 2 allowlisted accounts. All Tier 1 wardrobe, scanning, styling, and trends features remain available on your account.</p>
+        </div>
+
+        <div id="suggester-body" class="stack-form">
+          <form id="suggester-form" class="card stack-form">
+            <div class="two-col">
+              <label class="field">
+                <span>Suggestion Goal</span>
+                <select id="suggester-goal">
+                  <option value="expand_style">Explore New Styles &amp; Trends (Push Comfort Zone)</option>
+                  <option value="fill_gaps">Fill Closet &amp; Weather Gaps</option>
+                  <option value="unlock_outfits">Maximize New Outfit Combinations</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Target Fashion Trend</span>
+                <select id="suggester-trend"></select>
+              </label>
+            </div>
+            <label class="field">
+              <span>Style Preference or Curiosity (Optional)</span>
+              <input type="text" id="suggester-note" placeholder="e.g. I usually wear dark neutrals, open to trying bolder colors or relaxed tailoring..." />
+            </label>
+            <div style="display:flex;justify-content:flex-end;">
+              <button type="submit" id="suggester-btn" class="btn btn-primary">Suggest Pieces for My Closet</button>
+            </div>
+          </form>
+
+          <div id="saved-ideas-section" class="card stack-form">
+            <div class="trip-summary-top">
+              <div>
+                <h3 style="margin:0;">Saved Wishlist Ideas <span id="saved-ideas-count" class="nav-badge">0</span></h3>
+                <p class="view-sub">Bookmark suggested pieces you want to look for or try next.</p>
+              </div>
+            </div>
+            <div id="saved-ideas-empty" class="info-banner">
+              No saved piece ideas yet. Generate suggestions below and click <strong>Save Idea</strong> on any piece.
+            </div>
+            <div id="saved-ideas-list" class="saved-trips-grid"></div>
+          </div>
+
+          <div id="suggester-results" class="stack-form"></div>
+        </div>
+      </section>
+
       <!-- 4. SAVED LOOKS -->
       <section id="view-saved" class="view hidden">
         <div class="view-header">
@@ -958,6 +1019,10 @@
       <button type="button" class="mnav-btn" data-view="trip">
         <svg viewBox="0 0 24 24"><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M4 6h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
         <span>Trip</span>
+      </button>
+      <button type="button" class="mnav-btn" data-view="suggester">
+        <svg viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.2 1 2h6c0-.8.3-1.5 1-2A7 7 0 0 0 12 2z"/></svg>
+        <span>Ideas</span>
       </button>
       <button type="button" class="mnav-btn" data-view="saved">
         <svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg>

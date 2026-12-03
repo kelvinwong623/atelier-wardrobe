@@ -1429,3 +1429,181 @@ export async function planTripPacking({
     ...(aiWarning ? { ai_warning: aiWarning } : {}),
   };
 }
+
+export async function suggestWardrobeAdditions({
+  wardrobe = [],
+  goal = "expand_style",
+  trend = "balanced",
+  styleNote = "",
+  geminiApiKey = "",
+}) {
+  const byCat = Object.fromEntries(CATEGORIES.map((c) => [c, []]));
+  const subcatSet = new Set();
+  const colorCounts = new Map();
+  let neutralCount = 0;
+  let rainReady = 0;
+
+  for (const it of wardrobe) {
+    const c = it.category || "tops";
+    if (byCat[c]) byCat[c].push(it);
+    if (it.subcategory) subcatSet.add(String(it.subcategory).toLowerCase());
+    const col = String(it.primary_color || "Charcoal");
+    colorCounts.set(col, (colorCounts.get(col) || 0) + 1);
+    const meta = nearestFashionColor(String(it.primary_hex || "#3F3F46"));
+    if (meta.is_neutral) neutralCount += 1;
+    const wtags = it.weather_tags || [];
+    if (wtags.includes("waterproof") || wtags.includes("water-resistant")) rainReady += 1;
+  }
+
+  const total = wardrobe.length;
+  const neutralPct = total ? Math.round((neutralCount / total) * 100) : 0;
+  const accentPct = total ? 100 - neutralPct : 0;
+  const pickPairings = (cats) => {
+    const names = [];
+    for (const cat of cats) {
+      for (const it of byCat[cat] || []) {
+        if (it.name && !names.includes(it.name)) names.push(it.name);
+        if (names.length >= 3) return names;
+      }
+    }
+    return names;
+  };
+
+  const trendObj = TREND_PROFILES[trend] || TREND_PROFILES.balanced;
+  const apiKey = String(geminiApiKey || "").trim();
+  let aiWarning = null;
+
+  if (apiKey) {
+    const closetSummary = {
+      total_pieces: total,
+      by_category: Object.fromEntries(CATEGORIES.map((c) => [c, byCat[c].length])),
+      neutral_pct: neutralPct,
+      rain_ready_count: rainReady,
+      sample_items: wardrobe.slice(0, 18).map((i) => `${i.primary_color || ""} ${i.name} (${i.category})`.trim()),
+    };
+    const prompt =
+      `You are a personal fashion stylist helping a user discover new pieces to add to their wardrobe.\n` +
+      `Goal: ${goal} (expand_style = push them toward fresh silhouettes/colors/trends they may not have thought would look great on them; fill_gaps = cover missing essentials/weather; unlock_outfits = maximize pairings).\n` +
+      `Target trend: ${trendObj.label} — ${trendObj.description}\n` +
+      (styleNote ? `User note: "${styleNote}"\n` : "") +
+      `Current closet: ${JSON.stringify(closetSummary)}\n` +
+      "Return ONLY valid JSON with 4 to 5 specific piece suggestions:\n" +
+      '{"suggestions":[{"name":"piece name","category":"tops|bottoms|outerwear|dresses|shoes|accessories","subcategory":"specific type","color_name":"Color","color_hex":"#HEX","why_it_fits":"2 sentences explaining why it looks great and expands their style","pairs_with":["exact item name from sample_items"],"outfits_unlocked":5,"trend_tag":"trend label"}]}';
+
+    const aiRes = await callGeminiWithError(apiKey, prompt);
+    if (aiRes.data && Array.isArray(aiRes.data.suggestions) && aiRes.data.suggestions.length) {
+      const cleaned = aiRes.data.suggestions.slice(0, 5).map((s, idx) => ({
+        id: `sug-ai-${Date.now()}-${idx}`,
+        name: String(s.name || "Curated Piece"),
+        category: CATEGORIES.includes(s.category) ? s.category : "tops",
+        subcategory: String(s.subcategory || "Editorial Piece"),
+        color_name: String(s.color_name || "Olive"),
+        color_hex: /^#[0-9a-f]{6}$/i.test(String(s.color_hex || "")) ? s.color_hex : "#556B2F",
+        why_it_fits: String(s.why_it_fits || "Expands your wardrobe silhouette and pairs smoothly with your existing neutrals."),
+        pairs_with: Array.isArray(s.pairs_with) ? s.pairs_with.map(String).slice(0, 3) : pickPairings(["bottoms", "tops", "shoes"]),
+        outfits_unlocked: Math.max(2, Math.min(20, Number(s.outfits_unlocked) || 5)),
+        trend_tag: String(s.trend_tag || trendObj.label),
+      }));
+      return {
+        source: "gemini",
+        goal,
+        trend_label: trendObj.label,
+        closet_snapshot: { total, neutral_pct: neutralPct, accent_pct: accentPct, rain_ready: rainReady },
+        suggestions: cleaned,
+      };
+    }
+    if (aiRes.error) aiWarning = aiRes.error;
+  }
+
+  // Deterministic smart wardrobe-expansion & gap suggestions
+  const pool = [
+    {
+      id: "sug-sage-overshirt",
+      name: "Washed Sage Relaxed Linen Overshirt",
+      category: "outerwear",
+      subcategory: "Field / Utility Jacket",
+      color_name: "Sage",
+      color_hex: "#6B7F6E",
+      why_it_fits: "Introduces a soft muted earth tone that flatters both warm and cool undertones without feeling loud—an easy way to step beyond basic black/grey.",
+      pairs_with: pickPairings(["tops", "bottoms", "shoes"]),
+      outfits_unlocked: Math.max(3, Math.min(12, byCat.bottoms.length * 2 || 5)),
+      trend_tag: "Coastal / Relaxed Layering",
+      priority: neutralPct >= 70 ? 95 : 80,
+    },
+    {
+      id: "sug-espresso-loafers",
+      name: "Espresso Leather Penny Loafers",
+      category: "shoes",
+      subcategory: "Loafers",
+      color_name: "Espresso",
+      color_hex: "#3B2314",
+      why_it_fits: "Elevates casual tees and denim into smart-casual outfits in one step, giving you a polished alternative to sneakers.",
+      pairs_with: pickPairings(["bottoms", "outerwear", "tops"]),
+      outfits_unlocked: Math.max(4, Math.min(14, (byCat.tops.length + byCat.bottoms.length) || 6)),
+      trend_tag: "Quiet Luxury",
+      priority: !subcatSet.has("loafers") ? 92 : 60,
+    },
+    {
+      id: "sug-cobalt-knit",
+      name: "Cobalt Fine-Gauge Merino Crewneck",
+      category: "tops",
+      subcategory: "Crewneck Sweater",
+      color_name: "Cobalt",
+      color_hex: "#1D4ED8",
+      why_it_fits: "Adds an unexpected editorial pop of cool color that pairs effortlessly with charcoal, ivory, sand, and indigo denim.",
+      pairs_with: pickPairings(["bottoms", "outerwear", "shoes"]),
+      outfits_unlocked: Math.max(3, Math.min(10, byCat.bottoms.length * 2 || 4)),
+      trend_tag: "Editorial Color Pop",
+      priority: goal === "expand_style" ? 94 : 76,
+    },
+    {
+      id: "sug-stone-trench",
+      name: "Stone Water-Resistant Mac Trench",
+      category: "outerwear",
+      subcategory: "Trench Coat",
+      color_name: "Stone",
+      color_hex: "#D6D3D1",
+      why_it_fits: "Covers rainy commutes while brightening dark winter and fall looks with clean architectural drape.",
+      pairs_with: pickPairings(["tops", "bottoms", "shoes"]),
+      outfits_unlocked: Math.max(4, Math.min(12, byCat.tops.length + 2 || 5)),
+      trend_tag: "All-Weather Tailoring",
+      priority: rainReady === 0 || goal === "fill_gaps" ? 96 : 75,
+    },
+    {
+      id: "sug-pleated-wide",
+      name: "Oatmeal Pleated Wide-Leg Trousers",
+      category: "bottoms",
+      subcategory: "Tailored Trousers",
+      color_name: "Oatmeal",
+      color_hex: "#E7DFD3",
+      why_it_fits: "Shifts your silhouette toward relaxed modern tailoring—lighter and softer than dark trousers while pairing with every top you own.",
+      pairs_with: pickPairings(["tops", "outerwear", "shoes"]),
+      outfits_unlocked: Math.max(4, Math.min(14, byCat.tops.length * 2 || 6)),
+      trend_tag: trendObj.label,
+      priority: goal === "unlock_outfits" || goal === "expand_style" ? 91 : 78,
+    },
+    {
+      id: "sug-burgundy-scarf-bag",
+      name: "Oxblood Structured Crossbody Bag",
+      category: "accessories",
+      subcategory: "Bag",
+      color_name: "Burgundy",
+      color_hex: "#6B1D2F",
+      why_it_fits: "A rich jewel-toned accessory lets you experiment with bold color in a low-risk 10% accent dose across neutral outfits.",
+      pairs_with: pickPairings(["outerwear", "tops", "shoes"]),
+      outfits_unlocked: Math.max(5, Math.min(15, total || 6)),
+      trend_tag: "60-30-10 Accent",
+      priority: byCat.accessories.length <= 1 ? 89 : 70,
+    },
+  ];
+
+  pool.sort((a, b) => b.priority - a.priority);
+  return {
+    source: "smart-engine",
+    goal,
+    trend_label: trendObj.label,
+    closet_snapshot: { total, neutral_pct: neutralPct, accent_pct: accentPct, rain_ready: rainReady },
+    suggestions: pool.slice(0, 4),
+    ...(aiWarning ? { ai_warning: aiWarning } : {}),
+  };
+}

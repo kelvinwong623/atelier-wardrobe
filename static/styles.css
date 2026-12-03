@@ -3168,3 +3168,38 @@ code {
 .capsule-seg-accent {
   background: var(--accent);
 }
+
+/* PIECE SUGGESTER (TIER 2) */
+.suggester-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+.suggester-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.suggester-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.suggester-swatch-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.suggester-swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.suggester-pairs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

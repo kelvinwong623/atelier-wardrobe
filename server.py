@@ -27,6 +27,7 @@ from app.ai_stylist import (
     generate_weekly_explore_looks,
     plan_trip_packing,
     recommend_outfits,
+    suggest_wardrobe_additions,
     validate_person_photo,
     verify_gemini_api_key,
 )
@@ -215,7 +216,7 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                 self._send_json(200 if access["allowed"] else 403, access)
                 return
 
-            if path in ("/api/ai/verify-key", "/api/analyze", "/api/recommend", "/api/trip-plan"):
+            if path in ("/api/ai/verify-key", "/api/analyze", "/api/recommend", "/api/trip-plan", "/api/suggest-pieces"):
                 user_email = str(
                     self.headers.get("X-Atelier-User-Email")
                     or body.get("user_email")
@@ -236,10 +237,35 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                         },
                     )
                     return
+                if path == "/api/suggest-pieces" and not access.get("features", {}).get("piece_suggester"):
+                    self._send_json(
+                        403,
+                        {
+                            "error": "Piece Suggester is a Tier 2 feature. Sign in with a Tier 2 allowlisted account to unlock it.",
+                            "required_tier": 2,
+                            "current_tier": access.get("tier", 0),
+                        },
+                    )
+                    return
 
             if path == "/api/ai/verify-key":
                 result = verify_gemini_api_key(str(body.get("gemini_api_key", "")))
                 self._send_json(200 if result.get("valid") else 400, result)
+                return
+
+            if path == "/api/suggest-pieces":
+                wardrobe = body.get("wardrobe") or []
+                if not isinstance(wardrobe, list):
+                    self._send_json(400, {"error": "Wardrobe must be a list of items."})
+                    return
+                result = suggest_wardrobe_additions(
+                    wardrobe=wardrobe,
+                    goal=str(body.get("goal", "expand_style")),
+                    trend=str(body.get("trend", "balanced")),
+                    style_note=str(body.get("style_note", "")),
+                    gemini_api_key=str(body.get("gemini_api_key", "")),
+                )
+                self._send_json(200, result)
                 return
 
             if path == "/api/trip-plan":

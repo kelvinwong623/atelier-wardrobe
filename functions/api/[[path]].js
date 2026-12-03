@@ -9,6 +9,7 @@ import {
   generateWeeklyExploreLooks,
   planTripPacking,
   recommendOutfits,
+  suggestWardrobeAdditions,
   TREND_PROFILES,
   validatePersonPhoto,
   verifyGeminiApiKey,
@@ -156,7 +157,7 @@ export async function onRequest(context) {
         return jsonResponse(access.allowed ? 200 : 403, access);
       }
 
-      if (path === "/api/ai/verify-key" || path === "/api/analyze" || path === "/api/recommend" || path === "/api/trip-plan" || path === "/api/explore-generate" || path === "/api/explore-weekly" || path === "/api/validate-person-photo" || path === "/api/explore-tryon") {
+      if (path === "/api/ai/verify-key" || path === "/api/analyze" || path === "/api/recommend" || path === "/api/trip-plan" || path === "/api/suggest-pieces" || path === "/api/explore-generate" || path === "/api/explore-weekly" || path === "/api/validate-person-photo" || path === "/api/explore-tryon") {
         const userEmail = String(
           request.headers.get("X-Atelier-User-Email") || body.user_email || ""
         );
@@ -168,6 +169,13 @@ export async function onRequest(context) {
         if (path === "/api/trip-plan" && !access.features?.trip_planner) {
           return jsonResponse(403, {
             error: "Trip Planner is a Tier 2 feature. Sign in with a Tier 2 allowlisted account to unlock it.",
+            required_tier: 2,
+            current_tier: access.tier ?? 0,
+          });
+        }
+        if (path === "/api/suggest-pieces" && !access.features?.piece_suggester) {
+          return jsonResponse(403, {
+            error: "Piece Suggester is a Tier 2 feature. Sign in with a Tier 2 allowlisted account to unlock it.",
             required_tier: 2,
             current_tier: access.tier ?? 0,
           });
@@ -258,6 +266,21 @@ export async function onRequest(context) {
           condition: String(body.condition || "mild"),
           strategy: String(body.strategy || "minimalist"),
           trend: String(body.trend || "balanced"),
+          geminiApiKey: String(body.gemini_api_key || ""),
+        });
+        return jsonResponse(200, result);
+      }
+
+      if (path === "/api/suggest-pieces") {
+        const wardrobe = body.wardrobe || [];
+        if (!Array.isArray(wardrobe)) {
+          return jsonResponse(400, { error: "Wardrobe must be a list of items." });
+        }
+        const result = await suggestWardrobeAdditions({
+          wardrobe,
+          goal: String(body.goal || "expand_style"),
+          trend: String(body.trend || "balanced"),
+          styleNote: String(body.style_note || ""),
           geminiApiKey: String(body.gemini_api_key || ""),
         });
         return jsonResponse(200, result);
