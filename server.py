@@ -11,6 +11,7 @@ import json
 import mimetypes
 import os
 import re
+import urllib.error
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -26,6 +27,7 @@ from app.ai_stylist import (
     generate_weekly_explore_looks,
     recommend_outfits,
     validate_person_photo,
+    verify_gemini_api_key,
 )
 from app.color_utils import FASHION_COLORS
 from app.starter_wardrobe import build_starter_bundle
@@ -211,7 +213,7 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                 self._send_json(200 if access["allowed"] else 403, access)
                 return
 
-            if path in ("/api/analyze", "/api/recommend"):
+            if path in ("/api/ai/verify-key", "/api/analyze", "/api/recommend"):
                 user_email = str(
                     self.headers.get("X-Atelier-User-Email")
                     or body.get("user_email")
@@ -221,6 +223,11 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                 if not access["allowed"]:
                     self._send_json(403, access)
                     return
+
+            if path == "/api/ai/verify-key":
+                result = verify_gemini_api_key(str(body.get("gemini_api_key", "")))
+                self._send_json(200 if result.get("valid") else 400, result)
+                return
 
             if path == "/api/analyze":
                 def _parse_img(raw_val: Any) -> tuple[Optional[str], str]:

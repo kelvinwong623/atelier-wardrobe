@@ -1108,3 +1108,40 @@ export async function generateTrendTryOn({
   }
   return { imageUrl: img };
 }
+
+/** Verify that a user-supplied Gemini API key works with Gemini before saving it. */
+export async function verifyGeminiApiKey(geminiApiKey = "") {
+  const apiKey = String(geminiApiKey || "").trim();
+  if (!apiKey) {
+    return { valid: false, error: "Please enter a Gemini API key." };
+  }
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: "Reply OK" }] }],
+        generationConfig: { maxOutputTokens: 4, temperature: 0 },
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (res.ok) {
+      return { valid: true, model: "gemini-2.5-flash" };
+    }
+    const errBody = await res.json().catch(() => ({}));
+    const rawMsg = String(errBody?.error?.message || `Gemini API returned HTTP ${res.status}`);
+    if (res.status === 400 || res.status === 401 || res.status === 403 || /api key/i.test(rawMsg)) {
+      return { valid: false, error: `Invalid Gemini API key: ${rawMsg}` };
+    }
+    if (res.status === 429) {
+      return { valid: false, error: `Gemini API quota exceeded for this key: ${rawMsg}` };
+    }
+    return { valid: false, error: rawMsg };
+  } catch (err) {
+    return {
+      valid: false,
+      error: `Could not reach Gemini to verify key: ${err?.message || "network error"}`,
+    };
+  }
+}

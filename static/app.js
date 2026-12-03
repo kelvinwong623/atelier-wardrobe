@@ -1176,6 +1176,38 @@ function getUserGeminiKey() {
   return state.access?.is_guest ? "" : String(state.settings.gemini_api_key || "").trim();
 }
 
+async function verifyGeminiKeyBeforeSave(keyVal, errorEl, submitBtn, idleLabel) {
+  if (errorEl) {
+    errorEl.textContent = "";
+    errorEl.classList.add("hidden");
+  }
+  if (!keyVal) return true;
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Verifying Gemini API key...";
+  }
+  try {
+    await api("/api/ai/verify-key", {
+      method: "POST",
+      body: JSON.stringify({ gemini_api_key: keyVal }),
+    });
+    return true;
+  } catch (err) {
+    const msg = err?.message || "Could not verify Gemini API key.";
+    if (errorEl) {
+      errorEl.textContent = msg;
+      errorEl.classList.remove("hidden");
+    }
+    toast(msg, true);
+    return false;
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = idleLabel;
+    }
+  }
+}
+
 function syncUserUI() {
   const s = state.settings;
   const isGuest = Boolean(state.access?.is_guest);
@@ -3344,7 +3376,20 @@ function bindEvents() {
     state.settings.default_city = $("#setup-city").value.trim();
     state.settings.theme = $("#setup-theme").value;
     const keyVal = $("#setup-gemini-key").value.trim();
-    if (keyVal) state.settings.gemini_api_key = keyVal;
+    if (keyVal) {
+      const submitBtn = $("#setup-form button[type='submit']");
+      const ok = await verifyGeminiKeyBeforeSave(
+        keyVal,
+        $("#setup-gemini-error"),
+        submitBtn,
+        submitBtn?.textContent || "Enter My Wardrobe"
+      );
+      if (!ok) {
+        $("#setup-gemini-key")?.focus();
+        return;
+      }
+      state.settings.gemini_api_key = keyVal;
+    }
     state.settings.setup_completed = true;
 
     if (chosenStorage === "local") {
@@ -4539,20 +4584,44 @@ function bindEvents() {
   });
 
   // Preferences & Storage Management
+  $("#set-gemini-key")?.addEventListener("input", () => {
+    $("#settings-gemini-error")?.classList.add("hidden");
+  });
+  $("#setup-gemini-key")?.addEventListener("input", () => {
+    $("#setup-gemini-error")?.classList.add("hidden");
+  });
+
   $("#settings-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const keyVal = $("#set-gemini-key").value.trim();
+    const submitBtn = $("#settings-form button[type='submit']");
+    if (keyVal && !state.access?.is_guest) {
+      const ok = await verifyGeminiKeyBeforeSave(
+        keyVal,
+        $("#settings-gemini-error"),
+        submitBtn,
+        submitBtn?.textContent || "Save Preferences"
+      );
+      if (!ok) {
+        $("#set-gemini-key")?.focus();
+        return;
+      }
+      state.settings.gemini_api_key = keyVal;
+    }
     state.settings.name = $("#set-name").value.trim() || "My Wardrobe";
     state.settings.preferred_unit = $("#set-unit").value;
     state.settings.default_city = $("#set-city").value.trim();
-    const keyVal = $("#set-gemini-key").value.trim();
-    if (keyVal && !state.access?.is_guest) state.settings.gemini_api_key = keyVal;
 
     await persistAll();
     syncUserUI();
     renderWardrobe();
     renderSavedOutfits();
     renderStats();
-    toast("Preferences saved to your storage.");
+    toast(
+      keyVal && !state.access?.is_guest
+        ? "Gemini API key verified and saved! All AI features are now enabled."
+        : "Preferences saved to your storage."
+    );
   });
 
   $("#migrate-to-gdrive-btn").addEventListener("click", async () => {

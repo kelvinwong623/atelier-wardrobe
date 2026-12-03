@@ -10,6 +10,7 @@ import {
   recommendOutfits,
   TREND_PROFILES,
   validatePersonPhoto,
+  verifyGeminiApiKey,
 } from "../_lib/ai_stylist.js";
 import { FASHION_COLORS } from "../_lib/color_utils.js";
 import { buildStarterBundle } from "../_lib/starter_wardrobe.js";
@@ -153,7 +154,7 @@ export async function onRequest(context) {
         return jsonResponse(access.allowed ? 200 : 403, access);
       }
 
-      if (path === "/api/analyze" || path === "/api/recommend" || path === "/api/explore-generate" || path === "/api/explore-weekly" || path === "/api/validate-person-photo" || path === "/api/explore-tryon") {
+      if (path === "/api/ai/verify-key" || path === "/api/analyze" || path === "/api/recommend" || path === "/api/explore-generate" || path === "/api/explore-weekly" || path === "/api/validate-person-photo" || path === "/api/explore-tryon") {
         const userEmail = String(
           request.headers.get("X-Atelier-User-Email") || body.user_email || ""
         );
@@ -161,6 +162,11 @@ export async function onRequest(context) {
         if (!access.allowed) {
           return jsonResponse(403, access);
         }
+      }
+
+      if (path === "/api/ai/verify-key") {
+        const result = await verifyGeminiApiKey(String(body.gemini_api_key || ""));
+        return jsonResponse(result.valid ? 200 : 400, result);
       }
 
       if (path === "/api/analyze") {

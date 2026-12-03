@@ -187,6 +187,7 @@
           <span>Personal Gemini API Key (Optional — Uses Your Own Quota)</span>
           <input type="password" id="setup-gemini-key" placeholder="Leave blank to use built-in Local Smart Scan" autocomplete="off" />
           <small class="field-hint">Stored only in your own storage, never on our server. You can also add or change this later in Settings.</small>
+          <p id="setup-gemini-error" class="form-error hidden"></p>
         </label>
 
         <label class="checkbox-row">
@@ -742,6 +743,7 @@
                   <span>Gemini API Key (Optional — Stored Only With Your Data)</span>
                   <input type="password" id="set-gemini-key" placeholder="Paste Gemini API key (leave blank to keep current)" autocomplete="off" />
                   <small id="gemini-key-status" class="field-hint"></small>
+                  <p id="settings-gemini-error" class="form-error hidden"></p>
                 </label>
                 <details id="gemini-key-instructions" class="setup-details" open>
                   <summary>How to get a free Gemini API key (1-minute setup)</summary>

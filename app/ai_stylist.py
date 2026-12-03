@@ -1269,3 +1269,46 @@ def generate_trend_tryon(
     if not img:
         raise ValueError("Could not generate try-on image with your Gemini API key. Make sure your key has Gemini image generation enabled.")
     return {"imageUrl": img}
+
+
+def verify_gemini_api_key(gemini_api_key: str = "") -> Dict[str, Any]:
+    """Verify that a user-supplied Gemini API key works with Gemini before saving it."""
+    api_key = (gemini_api_key or "").strip()
+    if not api_key:
+        return {"valid": False, "error": "Please enter a Gemini API key."}
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"gemini-2.5-flash:generateContent?key={urllib.parse.quote(api_key, safe='')}"
+    )
+    payload = json.dumps(
+        {
+            "contents": [{"parts": [{"text": "Reply OK"}]}],
+            "generationConfig": {"maxOutputTokens": 4, "temperature": 0},
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            if 200 <= resp.status < 300:
+                return {"valid": True, "model": "gemini-2.5-flash"}
+            return {"valid": False, "error": f"Gemini API returned HTTP {resp.status}"}
+    except urllib.error.HTTPError as exc:
+        raw_msg = f"Gemini API returned HTTP {exc.code}"
+        try:
+            err_body = json.loads(exc.read().decode("utf-8"))
+            if isinstance(err_body, dict) and isinstance(err_body.get("error"), dict):
+                raw_msg = str(err_body["error"].get("message") or raw_msg)
+        except Exception:
+            pass
+        if exc.code in (400, 401, 403) or "api key" in raw_msg.lower():
+            return {"valid": False, "error": f"Invalid Gemini API key: {raw_msg}"}
+        if exc.code == 429:
+            return {"valid": False, "error": f"Gemini API quota exceeded for this key: {raw_msg}"}
+        return {"valid": False, "error": raw_msg}
+    except Exception as exc:
+        return {"valid": False, "error": f"Could not reach Gemini to verify key: {exc}"}
