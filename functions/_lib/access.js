@@ -74,7 +74,7 @@ export function evaluateAccess(email, env = {}) {
       is_developer: false,
       role: "blocked",
       features: { all_features: false, developer_tools: false, cloud_storage: false },
-      error: `'${clean}' is not on the Atelier Wardrobe allowlist.`,
+      error: `'${clean}' is not on the Tanuki Wardrobe allowlist.`,
     };
   }
 

@@ -91,7 +91,7 @@ def evaluate_access(email: str) -> Dict[str, Any]:
             "is_developer": False,
             "role": "blocked",
             "features": {"all_features": False, "developer_tools": False, "cloud_storage": False},
-            "error": f"'{clean}' is not on the Atelier Wardrobe allowlist.",
+            "error": f"'{clean}' is not on the Tanuki Wardrobe allowlist.",
         }
 
     return {

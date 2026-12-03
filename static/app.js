@@ -1181,7 +1181,7 @@ function syncUserUI() {
   const isGuest = Boolean(state.access?.is_guest);
   const hasGemini = !isGuest && Boolean((s.gemini_api_key || "").trim());
   $("#sidebar-user-name").textContent = s.name || "My Wardrobe";
-  $("#sidebar-avatar").textContent = (s.name || "A").charAt(0).toUpperCase();
+  $("#sidebar-avatar").textContent = (s.name || "T").charAt(0).toUpperCase();
   $("#sidebar-ai-mode").textContent = hasGemini ? "Gemini Vision Active" : "Smart Color Scan";
 
   $("#gemini-key-field-wrap")?.classList.toggle("hidden", isGuest);
@@ -1219,8 +1219,10 @@ function syncUserUI() {
   }
 
   $("#ai-status-banner").innerHTML = hasGemini
-    ? "<strong>Gemini AI Vision Ready:</strong> Photos are analyzed in memory by Gemini and saved straight to your browser or Google Drive (nothing stored on server)."
-    : "<strong>Local Color &amp; Smart Scan Active:</strong> Photos are analyzed in memory using color extraction and garment rules. Add a free Gemini API key in <em>Settings</em> anytime for full multimodal photo vision.";
+    ? "<strong>Gemini AI Vision Ready:</strong> Photos are analyzed in memory by Gemini using your personal key and saved straight to your browser or Google Drive (nothing stored on server)."
+    : isGuest
+    ? "<strong>Local Color &amp; Smart Scan Active (Guest Mode):</strong> Photos are analyzed in memory using color extraction and garment rules. Sign in with Google to use a personal Gemini API key for multimodal photo vision."
+    : "<strong>Local Color &amp; Smart Scan Active:</strong> Photos are analyzed in memory using color extraction and garment rules. Add your own free Gemini API key in <em>Settings</em> anytime for full multimodal photo vision.";
 
   applyAppearanceSettings();
   updateStorageIndicators();
@@ -4253,7 +4255,7 @@ function bindEvents() {
   $("#explore-generate-btn")?.addEventListener("click", async () => {
     const userKey = String(state.settings.gemini_api_key || "").trim();
     if (!userKey) {
-      toast("Add your own free Gemini API key in Settings to generate new AI Explore looks.", true);
+      toast("Add your own free Gemini API key in Settings to generate new AI Fashion Trends looks.", true);
       switchView("account");
       $("#set-gemini-key")?.focus();
       return;
