@@ -1432,21 +1432,14 @@ export async function planTripPacking({
 
 function buildShopLinks(queryText, wantsDeals = false) {
   const q = encodeURIComponent(String(queryText || "").trim());
-  const dealQ = encodeURIComponent(`${String(queryText || "").trim()} sale deal`.trim());
-  const links = [
+  return [
     {
       label: wantsDeals ? "Google Shopping (Deals)" : "Google Shopping",
       url: wantsDeals
         ? `https://www.google.com/search?tbm=shop&tbs=mr:1,sales:1&q=${q}`
         : `https://www.google.com/search?tbm=shop&q=${q}`,
     },
-    { label: "Uniqlo", url: `https://www.uniqlo.com/us/en/search?q=${q}` },
-    wantsDeals
-      ? { label: "Nordstrom Rack (Deals)", url: `https://www.nordstromrack.com/sr?keyword=${q}` }
-      : { label: "Nordstrom", url: `https://www.nordstrom.com/sr?keyword=${q}` },
-    { label: "eBay / Resale", url: `https://www.ebay.com/sch/i.html?_nkw=${wantsDeals ? dealQ : q}` },
   ];
-  return links;
 }
 
 export async function suggestWardrobeAdditions({

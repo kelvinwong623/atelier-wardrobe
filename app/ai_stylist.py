@@ -1590,7 +1590,6 @@ def plan_trip_packing(
 
 def _build_shop_links(query_text: str, wants_deals: bool = False) -> List[Dict[str, str]]:
     q = urllib.parse.quote((query_text or "").strip())
-    deal_q = urllib.parse.quote(f"{(query_text or '').strip()} sale deal".strip())
     return [
         {
             "label": "Google Shopping (Deals)" if wants_deals else "Google Shopping",
@@ -1599,14 +1598,7 @@ def _build_shop_links(query_text: str, wants_deals: bool = False) -> List[Dict[s
                 if wants_deals
                 else f"https://www.google.com/search?tbm=shop&q={q}"
             ),
-        },
-        {"label": "Uniqlo", "url": f"https://www.uniqlo.com/us/en/search?q={q}"},
-        (
-            {"label": "Nordstrom Rack (Deals)", "url": f"https://www.nordstromrack.com/sr?keyword={q}"}
-            if wants_deals
-            else {"label": "Nordstrom", "url": f"https://www.nordstrom.com/sr?keyword={q}"}
-        ),
-        {"label": "eBay / Resale", "url": f"https://www.ebay.com/sch/i.html?_nkw={deal_q if wants_deals else q}"},
+        }
     ]
 
 
