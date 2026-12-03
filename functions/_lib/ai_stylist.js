@@ -88,8 +88,36 @@ function extractJsonBlock(text) {
   return JSON.parse(cleaned);
 }
 
-async function callGemini(apiKey, prompt, imageB64 = null, mimeType = "image/jpeg") {
-  if (!apiKey) return null;
+function classifyGeminiError(status = 0, rawMsg = "") {
+  const msg = String(rawMsg || "").trim();
+  if (status === 400 || status === 401 || status === 403 || /api key|permission|unauthenticated|forbidden/i.test(msg)) {
+    return "Your Gemini API key is invalid or lacks permission. Check or replace it in Settings.";
+  }
+  if (status === 429 || /quota|rate limit|resource_exhausted/i.test(msg)) {
+    return "Your Gemini API quota is temporarily exceeded. Wait a minute or check your Google AI Studio quota.";
+  }
+  if (status === 404 || /not found|not supported/i.test(msg)) {
+    return "The requested Gemini model isn't available for this API key.";
+  }
+  if (status >= 500) {
+    return "Google's Gemini service is temporarily busy. Please try again in a moment.";
+  }
+  return msg || "Gemini AI request failed. Please try again.";
+}
+
+async function readGeminiHttpError(resp) {
+  let rawMsg = `Gemini API returned HTTP ${resp.status}`;
+  try {
+    const errBody = await resp.json();
+    if (errBody?.error?.message) rawMsg = String(errBody.error.message);
+  } catch {
+    // ignore JSON parse failure
+  }
+  return classifyGeminiError(resp.status, rawMsg);
+}
+
+async function callGeminiWithError(apiKey, prompt, imageB64 = null, mimeType = "image/jpeg") {
+  if (!apiKey) return { data: null, error: null };
   const parts = [{ text: prompt }];
   if (imageB64) {
     parts.push({ inline_data: { mime_type: mimeType || "image/jpeg", data: imageB64 } });
@@ -106,14 +134,27 @@ async function callGemini(apiKey, prompt, imageB64 = null, mimeType = "image/jpe
         generationConfig: { temperature: 0.25, responseMimeType: "application/json" },
       }),
     });
-    if (!resp.ok) return null;
+    if (!resp.ok) {
+      return { data: null, error: await readGeminiHttpError(resp) };
+    }
     const body = await resp.json();
     const textParts = body.candidates?.[0]?.content?.parts || [];
     const combined = textParts.map((p) => p.text || "").join("\n");
-    return extractJsonBlock(combined);
-  } catch {
-    return null;
+    const parsed = extractJsonBlock(combined);
+    return parsed
+      ? { data: parsed, error: null }
+      : { data: null, error: "Gemini returned an unexpected response format." };
+  } catch (err) {
+    return {
+      data: null,
+      error: `Could not reach Google Gemini (${err?.message || "network error"}).`,
+    };
   }
+}
+
+async function callGemini(apiKey, prompt, imageB64 = null, mimeType = "image/jpeg") {
+  const res = await callGeminiWithError(apiKey, prompt, imageB64, mimeType);
+  return res.data;
 }
 
 function normalizeSubcategory(cat, rawSubcat) {
@@ -434,6 +475,7 @@ export async function analyzeGarment({
     if (backImageB64) {
       parts.push({ inline_data: { mime_type: backMimeType || "image/jpeg", data: backImageB64 } });
     }
+    let aiWarning = null;
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
       const resp = await fetch(url, {
@@ -469,10 +511,22 @@ export async function analyzeGarment({
             : [];
           return normalized;
         }
+        aiWarning = "Gemini returned an unexpected response format. Used Local Smart Scan instead.";
+      } else {
+        aiWarning = await readGeminiHttpError(resp);
       }
-    } catch {
-      // fall through to local smart scan
+    } catch (err) {
+      aiWarning = `Could not reach Google Gemini (${err?.message || "network error"}). Used Local Smart Scan instead.`;
     }
+    const localRes = localSmartScan({
+      filename,
+      hint: cleanUserCat ? `${hint} ${cleanUserCat}`.trim() : hint,
+      dominantHex,
+      secondaryHex,
+      extractedHexes,
+    });
+    if (aiWarning) localRes.ai_warning = aiWarning;
+    return localRes;
   }
 
   const localRes = localSmartScan({
@@ -775,6 +829,7 @@ export async function recommendOutfits({
   }
 
   const apiKey = String(geminiApiKey || "").trim();
+  let aiWarning = null;
   if (apiKey && picked.length) {
     const summaryPayload = picked.map((o, idx) => ({
       index: idx,
@@ -787,11 +842,13 @@ export async function recommendOutfits({
       `Weather=${condition}, Trend='${(TREND_PROFILES[trend] || TREND_PROFILES.balanced).label}'.\n` +
       `Outfits: ${JSON.stringify(summaryPayload)}\n` +
       'Return ONLY JSON: {"notes": ["note 0", "note 1", "note 2"]}';
-    const aiNotes = await callGemini(apiKey, prompt);
-    if (aiNotes && Array.isArray(aiNotes.notes)) {
-      aiNotes.notes.slice(0, picked.length).forEach((note, idx) => {
+    const aiNotesRes = await callGeminiWithError(apiKey, prompt);
+    if (aiNotesRes.data && Array.isArray(aiNotesRes.data.notes)) {
+      aiNotesRes.data.notes.slice(0, picked.length).forEach((note, idx) => {
         if (typeof note === "string" && note.trim()) picked[idx].stylist_note = note.trim();
       });
+    } else if (aiNotesRes.error) {
+      aiWarning = aiNotesRes.error;
     }
   }
 
@@ -808,6 +865,7 @@ export async function recommendOutfits({
     outfits: picked,
     missing_categories: missing,
     trend_info: TREND_PROFILES[trend] || TREND_PROFILES["balanced"],
+    ...(aiWarning ? { ai_warning: aiWarning } : {}),
   };
 }
 
@@ -825,14 +883,15 @@ function parseDataUrl(dataUrl) {
   return { mimeType: "image/jpeg", data: raw };
 }
 
-async function callGeminiImage(apiKey, prompt, refImageDataUrl = "") {
-  if (!apiKey) return null;
+async function callGeminiImageWithError(apiKey, prompt, refImageDataUrl = "") {
+  if (!apiKey) return { imageUrl: null, error: "No Gemini API key provided." };
   const parts = [{ text: prompt }];
   const parsedRef = parseDataUrl(refImageDataUrl);
   if (parsedRef?.data) {
     parts.push({ inline_data: { mime_type: parsedRef.mimeType, data: parsedRef.data } });
   }
   const models = ["gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation"];
+  let lastError = "Could not generate image with your Gemini API key.";
   for (const model of models) {
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey.trim()}`;
@@ -844,21 +903,30 @@ async function callGeminiImage(apiKey, prompt, refImageDataUrl = "") {
           generationConfig: { responseModalities: ["IMAGE"] },
         }),
       });
-      if (!resp.ok) continue;
+      if (!resp.ok) {
+        lastError = await readGeminiHttpError(resp);
+        continue;
+      }
       const body = await resp.json();
-      const parts = body.candidates?.[0]?.content?.parts || [];
-      for (const p of parts) {
+      const outParts = body.candidates?.[0]?.content?.parts || [];
+      for (const p of outParts) {
         const inline = p.inlineData || p.inline_data;
         if (inline?.data) {
           const mime = inline.mimeType || inline.mime_type || "image/png";
-          return `data:${mime};base64,${inline.data}`;
+          return { imageUrl: `data:${mime};base64,${inline.data}`, error: null };
         }
       }
-    } catch {
-      // try next model
+      lastError = "Gemini did not return an image. Try a different prompt or photo.";
+    } catch (err) {
+      lastError = `Could not reach Google Gemini (${err?.message || "network error"}).`;
     }
   }
-  return null;
+  return { imageUrl: null, error: lastError };
+}
+
+async function callGeminiImage(apiKey, prompt, refImageDataUrl = "") {
+  const res = await callGeminiImageWithError(apiKey, prompt, refImageDataUrl);
+  return res.imageUrl;
 }
 
 export async function generateExploreLook({
@@ -904,9 +972,10 @@ export async function generateExploreLook({
     "  }\n" +
     "}";
 
-  const concept = await callGemini(apiKey, prompt);
+  const conceptRes = await callGeminiWithError(apiKey, prompt);
+  const concept = conceptRes.data;
   if (!concept || !concept.title) {
-    throw new Error("Could not generate lookbook concept. Please check your Gemini API key in Settings.");
+    throw new Error(conceptRes.error || "Could not generate lookbook concept. Please check your Gemini API key in Settings.");
   }
 
   const trendKey = TREND_PROFILES[concept.trendKey] ? concept.trendKey : "balanced";
@@ -919,7 +988,8 @@ export async function generateExploreLook({
   const imgPrompt = hasRefPhoto
     ? `Using the person in the provided reference photo as the model (preserving their face, likeness, hair, and build), generate a full-body editorial fashion lookbook photograph of this exact person wearing: ${piecesDesc}. Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks.`
     : `Full-body editorial fashion lookbook photograph of a stylish ${cleanGender} model wearing: ${piecesDesc}. Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks.`;
-  const generatedImage = await callGeminiImage(apiKey, imgPrompt, modelPhotoData);
+  const imgRes = await callGeminiImageWithError(apiKey, imgPrompt, modelPhotoData);
+  const generatedImage = imgRes.imageUrl;
 
   const fallbackSlug =
     trendKey === "balanced" ? "editorial-balanced" : trendKey === "90s-relaxed" ? "90s-heritage" : trendKey;
@@ -943,6 +1013,7 @@ export async function generateExploreLook({
     },
     imageUrl: generatedImage || `/explore/${cleanGender}/${fallbackSlug}.jpg`,
     imageGeneratedByUserKey: Boolean(generatedImage),
+    ...(generatedImage ? {} : { image_warning: imgRes.error || "Could not generate AI image; showing reference lookbook photo." }),
   };
 }
 
@@ -1102,11 +1173,11 @@ export async function generateTrendTryOn({
     `Using the person in the provided reference photo as the model (preserving their face, likeness, hair, and build), ` +
     `generate a full-body editorial fashion lookbook photograph of this exact person wearing the "${title}" outfit: ${piecesDesc}. ` +
     "Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks.";
-  const img = await callGeminiImage(apiKey, prompt, modelPhotoData);
-  if (!img) {
-    throw new Error("Could not generate try-on image with your Gemini API key. Make sure your key has Gemini image generation enabled.");
+  const imgRes = await callGeminiImageWithError(apiKey, prompt, modelPhotoData);
+  if (!imgRes.imageUrl) {
+    throw new Error(imgRes.error || "Could not generate try-on image with your Gemini API key. Make sure your key has Gemini image generation enabled.");
   }
-  return { imageUrl: img };
+  return { imageUrl: imgRes.imageUrl };
 }
 
 /** Verify that a user-supplied Gemini API key works with Gemini before saving it. */
@@ -1129,15 +1200,7 @@ export async function verifyGeminiApiKey(geminiApiKey = "") {
     if (res.ok) {
       return { valid: true, model: "gemini-2.5-flash" };
     }
-    const errBody = await res.json().catch(() => ({}));
-    const rawMsg = String(errBody?.error?.message || `Gemini API returned HTTP ${res.status}`);
-    if (res.status === 400 || res.status === 401 || res.status === 403 || /api key/i.test(rawMsg)) {
-      return { valid: false, error: `Invalid Gemini API key: ${rawMsg}` };
-    }
-    if (res.status === 429) {
-      return { valid: false, error: `Gemini API quota exceeded for this key: ${rawMsg}` };
-    }
-    return { valid: false, error: rawMsg };
+    return { valid: false, error: await readGeminiHttpError(res) };
   } catch (err) {
     return {
       valid: false,

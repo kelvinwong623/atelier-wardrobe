@@ -1749,6 +1749,7 @@ async function runStagedBatchScan() {
   const results = new Array(total).fill(null);
   const subcatMap = getAllSubcategoriesMap();
   let cursor = 0;
+  let batchAiWarning = null;
   const concurrency = Math.min(3, total);
 
   const worker = async () => {
@@ -1773,6 +1774,9 @@ async function runStagedBatchScan() {
           }),
         });
         const analysis = res.analysis || {};
+        if (analysis.ai_warning && !batchAiWarning) {
+          batchAiWarning = analysis.ai_warning;
+        }
         if (analysis.quality_ok === false) {
           results[idx] = {
             tempId: uid(),
@@ -1841,6 +1845,9 @@ async function runStagedBatchScan() {
   };
 
   await Promise.all(Array.from({ length: concurrency }, worker));
+  if (batchAiWarning) {
+    toast(`Gemini AI fallback: ${batchAiWarning} Used Local Smart Scan instead.`, true);
+  }
 
   const validResults = results.filter(Boolean);
   if (validResults.length) {
@@ -2256,6 +2263,9 @@ async function generateOutfits() {
       ),
     }));
     renderStylistResults();
+    if (data.ai_warning) {
+      toast(`Gemini Stylist fallback: ${data.ai_warning} Used built-in styling notes.`, true);
+    }
   } catch (err) {
     toast(err.message, true);
   } finally {
@@ -2355,6 +2365,9 @@ async function generateSurpriseOutfit() {
     }
 
     renderStylistResults();
+    if (data.ai_warning) {
+      toast(`Gemini Stylist fallback: ${data.ai_warning} Used built-in styling notes.`, true);
+    }
   } catch (err) {
     toast(err.message, true);
   } finally {
@@ -4404,11 +4417,15 @@ function bindEvents() {
         state.settings.weekly_trends = { week_key: weekKey, looks: updated };
         await persistSettingsOnly();
         renderExploreGrid();
-        toast(
-          data.look.imageGeneratedByUserKey
-            ? `Generated "${data.look.title}" using your Gemini API quota!`
-            : `Generated "${data.look.title}" concept using your Gemini API key!`
-        );
+        if (data.look.image_warning) {
+          toast(`Generated "${data.look.title}" concept, but AI image failed: ${data.look.image_warning}`, true);
+        } else {
+          toast(
+            data.look.imageGeneratedByUserKey
+              ? `Generated "${data.look.title}" using your Gemini API quota!`
+              : `Generated "${data.look.title}" concept using your Gemini API key!`
+          );
+        }
       }
     } catch (err) {
       toast(err.message, true);
