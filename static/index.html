@@ -106,7 +106,7 @@
         <div class="auth-divider"><span>or try without signing in</span></div>
 
         <div class="guest-warning-box">
-          <strong>⚠️ Local Browser Storage Only (200-Item Limit)</strong>
+          <strong>⚠️ Guest Mode (Lowest Tier — Tier 0 · Local Only, 200-Item Limit)</strong>
           <p>
             Guest mode saves up to <strong>200 items</strong> and photos <strong>only on this browser</strong>. It will not sync to other devices and may be lost if browser data is cleared. <strong>Sign in with Google above for up to 400 items and cloud storage.</strong>
           </p>
@@ -257,8 +257,9 @@
         <div class="user-pill">
           <div id="sidebar-avatar" class="avatar-circle">A</div>
           <div class="user-pill-meta">
-            <div style="display:flex;align-items:center;gap:6px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <strong id="sidebar-user-name">User</strong>
+              <span id="sidebar-tier-badge" class="source-pill">Tier 0</span>
               <span id="sidebar-dev-badge" class="dev-badge hidden">DEV</span>
             </div>
             <span id="sidebar-ai-mode">Smart Scan Ready</span>
@@ -848,7 +849,8 @@
           </div>
 
           <div class="card stack-form">
-            <h3>Where Your Data Lives</h3>
+            <h3>Account Tier &amp; Where Your Data Lives</h3>
+            <div id="account-tier-banner" class="info-banner"></div>
             <div id="storage-detail-box" class="info-banner"></div>
 
             <div id="gdrive-upgrade-box" class="stack-form hidden">

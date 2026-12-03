@@ -1304,6 +1304,25 @@ function syncUserUI() {
   const isDev = Boolean(state.access?.is_developer);
   const devTier = getDevTierOverride();
   const hasTripPlanner = hasTripPlannerAccess();
+  const effectiveTier = isGuest ? 0 : isDev ? devTier : Number(state.access?.tier ?? 1);
+  const tierBadge = $("#sidebar-tier-badge");
+  if (tierBadge) {
+    tierBadge.textContent =
+      effectiveTier === 0 ? "Tier 0 · Guest" : effectiveTier === 2 ? "Tier 2" : "Tier 1";
+  }
+  const tierBanner = $("#account-tier-banner");
+  if (tierBanner) {
+    if (effectiveTier === 0) {
+      tierBanner.innerHTML =
+        "<strong>Account Tier: Tier 0 — Guest (Lowest Tier).</strong> Includes Local Browser Storage (up to 200 items), Local Smart Scan, Outfit Stylist, and weekly Fashion Trends. <strong>No Cloud Storage, personal Gemini API key, or Tier 2 Trip Planner.</strong>";
+    } else if (effectiveTier === 1) {
+      tierBanner.innerHTML =
+        `<strong>Account Tier: Tier 1 — Standard${isDev ? " (Dev Preview)" : ""}.</strong> Includes up to 400 items, Google Drive Cloud Storage, personal Gemini API key features, Outfit Stylist, and Fashion Trends. <strong>Trip Planner requires Tier 2.</strong>`;
+    } else {
+      tierBanner.innerHTML =
+        `<strong>Account Tier: Tier 2 — Plus${isDev ? " (Developer)" : ""}.</strong> Full access: all Tier 1 features plus <strong>Trip Planner &amp; Smart Packing</strong>.`;
+    }
+  }
   $("#nav-trip-tier-badge")?.classList.toggle("hidden", hasTripPlanner);
   $("#trip-locked-card")?.classList.toggle("hidden", hasTripPlanner);
   $("#trip-planner-body")?.classList.toggle("hidden", !hasTripPlanner);
