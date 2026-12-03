@@ -2630,6 +2630,18 @@ code {
   justify-content: center;
 }
 
+.auth-hero .brand-mark {
+  gap: 14px;
+  font-size: 0.92rem;
+}
+
+.auth-hero .brand-logo {
+  width: 68px;
+  height: 68px;
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+
 
 /* ---------- CUSTOM EXPLORE MODEL PHOTO ---------- */
 
