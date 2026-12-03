@@ -4979,15 +4979,6 @@ function bindEvents() {
     });
   }
 
-  $("#suggester-quick-pills")?.addEventListener("click", (e) => {
-    const pill = e.target.closest(".pill[data-sug-prompt]");
-    if (!pill) return;
-    if ($("#suggester-note")) {
-      $("#suggester-note").value = pill.dataset.sugPrompt || "";
-      $("#suggester-note").focus();
-    }
-  });
-
   $("#suggester-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!hasPieceSuggesterAccess()) {
