@@ -2916,3 +2916,106 @@ code {
   gap: 12px;
   flex-wrap: wrap;
 }
+
+/* TRIP PLANNER (TIER 2) */
+.trip-summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.trip-summary-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.trip-tips-list {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+.trip-packing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+.trip-pack-group {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+}
+.trip-pack-group h4 {
+  margin: 0 0 8px;
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+.trip-pack-list {
+  display: grid;
+  gap: 8px;
+}
+.trip-pack-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.trip-pack-item img,
+.trip-pack-swatch {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+}
+.trip-pack-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.82rem;
+}
+.trip-pack-meta small {
+  color: var(--ink-muted);
+}
+.trip-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.trip-day-pieces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.trip-day-piece {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 0.84rem;
+}
+.trip-day-piece img,
+.trip-day-piece .trip-pack-swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.trip-reuse-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--sage-soft);
+  color: var(--sage);
+  font-size: 0.72rem;
+  font-weight: 700;
+}

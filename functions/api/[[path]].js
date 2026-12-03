@@ -7,6 +7,7 @@ import {
   generateExploreLook,
   generateTrendTryOn,
   generateWeeklyExploreLooks,
+  planTripPacking,
   recommendOutfits,
   TREND_PROFILES,
   validatePersonPhoto,
@@ -154,13 +155,20 @@ export async function onRequest(context) {
         return jsonResponse(access.allowed ? 200 : 403, access);
       }
 
-      if (path === "/api/ai/verify-key" || path === "/api/analyze" || path === "/api/recommend" || path === "/api/explore-generate" || path === "/api/explore-weekly" || path === "/api/validate-person-photo" || path === "/api/explore-tryon") {
+      if (path === "/api/ai/verify-key" || path === "/api/analyze" || path === "/api/recommend" || path === "/api/trip-plan" || path === "/api/explore-generate" || path === "/api/explore-weekly" || path === "/api/validate-person-photo" || path === "/api/explore-tryon") {
         const userEmail = String(
           request.headers.get("X-Atelier-User-Email") || body.user_email || ""
         );
         const access = evaluateAccess(userEmail, env);
         if (!access.allowed) {
           return jsonResponse(403, access);
+        }
+        if (path === "/api/trip-plan" && !access.features?.trip_planner) {
+          return jsonResponse(403, {
+            error: "Trip Planner is a Tier 2 feature. Sign in with a Tier 2 allowlisted account to unlock it.",
+            required_tier: 2,
+            current_tier: access.tier ?? 0,
+          });
         }
       }
 
@@ -220,6 +228,25 @@ export async function onRequest(context) {
           limit: Number(body.limit ?? 3),
           geminiApiKey: String(body.gemini_api_key || ""),
           env,
+        });
+        return jsonResponse(200, result);
+      }
+
+      if (path === "/api/trip-plan") {
+        const wardrobe = body.wardrobe || [];
+        if (!Array.isArray(wardrobe)) {
+          return jsonResponse(400, { error: "Wardrobe must be a list of items." });
+        }
+        const result = await planTripPacking({
+          wardrobe,
+          destination: String(body.destination || ""),
+          days: Number(body.days ?? 4),
+          occasions: Array.isArray(body.occasions) ? body.occasions : [String(body.occasions || "")],
+          tempF: Number(body.temp_f ?? 68),
+          condition: String(body.condition || "mild"),
+          strategy: String(body.strategy || "minimalist"),
+          trend: String(body.trend || "balanced"),
+          geminiApiKey: String(body.gemini_api_key || ""),
         });
         return jsonResponse(200, result);
       }

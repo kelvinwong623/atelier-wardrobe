@@ -25,6 +25,7 @@ from app.ai_stylist import (
     generate_explore_look,
     generate_trend_tryon,
     generate_weekly_explore_looks,
+    plan_trip_packing,
     recommend_outfits,
     validate_person_photo,
     verify_gemini_api_key,
@@ -213,7 +214,7 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                 self._send_json(200 if access["allowed"] else 403, access)
                 return
 
-            if path in ("/api/ai/verify-key", "/api/analyze", "/api/recommend"):
+            if path in ("/api/ai/verify-key", "/api/analyze", "/api/recommend", "/api/trip-plan"):
                 user_email = str(
                     self.headers.get("X-Atelier-User-Email")
                     or body.get("user_email")
@@ -223,10 +224,41 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                 if not access["allowed"]:
                     self._send_json(403, access)
                     return
+                if path == "/api/trip-plan" and not access.get("features", {}).get("trip_planner"):
+                    self._send_json(
+                        403,
+                        {
+                            "error": "Trip Planner is a Tier 2 feature. Sign in with a Tier 2 allowlisted account to unlock it.",
+                            "required_tier": 2,
+                            "current_tier": access.get("tier", 0),
+                        },
+                    )
+                    return
 
             if path == "/api/ai/verify-key":
                 result = verify_gemini_api_key(str(body.get("gemini_api_key", "")))
                 self._send_json(200 if result.get("valid") else 400, result)
+                return
+
+            if path == "/api/trip-plan":
+                wardrobe = body.get("wardrobe") or []
+                if not isinstance(wardrobe, list):
+                    self._send_json(400, {"error": "Wardrobe must be a list of items."})
+                    return
+                occasions = body.get("occasions")
+                occ_list = occasions if isinstance(occasions, list) else [str(occasions or "")]
+                result = plan_trip_packing(
+                    wardrobe=wardrobe,
+                    destination=str(body.get("destination", "")),
+                    days=int(body.get("days", 4)),
+                    occasions=occ_list,
+                    temp_f=int(body.get("temp_f", 68)),
+                    condition=str(body.get("condition", "mild")),
+                    strategy=str(body.get("strategy", "minimalist")),
+                    trend=str(body.get("trend", "balanced")),
+                    gemini_api_key=str(body.get("gemini_api_key", "")),
+                )
+                self._send_json(200, result)
                 return
 
             if path == "/api/analyze":

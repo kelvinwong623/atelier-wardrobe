@@ -20,6 +20,8 @@ DEFAULT_DEVELOPERS: Set[str] = {
     "test@atelier.dev",
 }
 
+DEFAULT_TIER2: Set[str] = set()
+
 
 def verify_site_password(password: str) -> bool:
     """Verify the site access password (constant-time)."""
@@ -49,8 +51,13 @@ def get_developer_emails() -> Set[str]:
     return _parse_email_set(("DEVELOPER_EMAILS", "ATELIER_DEVELOPER_EMAILS"), DEFAULT_DEVELOPERS)
 
 
+def get_tier2_emails() -> Set[str]:
+    """Return the normalized set of Tier 2 allowlisted emails."""
+    return _parse_email_set(("TIER2_EMAILS", "ATELIER_TIER2_EMAILS"), DEFAULT_TIER2)
+
+
 def evaluate_access(email: str) -> Dict[str, Any]:
-    """Check whether `email` is allowlisted, a guest session, or blocked."""
+    """Check whether `email` is allowlisted, its tier, a guest session, or blocked."""
     clean = (email or "").strip().lower()
     if clean == GUEST_EMAIL:
         return {
@@ -59,11 +66,14 @@ def evaluate_access(email: str) -> Dict[str, Any]:
             "is_guest": True,
             "is_developer": False,
             "role": "guest",
+            "tier": 0,
+            "tier_label": "Guest (Local Only)",
             "max_wardrobe_items": 200,
             "features": {
                 "all_features": False,
                 "developer_tools": False,
                 "cloud_storage": False,
+                "trip_planner": False,
             },
         }
 
@@ -74,14 +84,17 @@ def evaluate_access(email: str) -> Dict[str, Any]:
             "is_guest": False,
             "is_developer": False,
             "role": "blocked",
-            "features": {"all_features": False, "developer_tools": False, "cloud_storage": False},
+            "tier": 0,
+            "features": {"all_features": False, "developer_tools": False, "cloud_storage": False, "trip_planner": False},
             "error": "A valid allowlisted email address is required.",
         }
 
     whitelist = get_whitelisted_emails()
     developers = get_developer_emails()
-    allowed = clean in whitelist or clean in developers
-    is_dev = allowed and (clean in developers)
+    tier2 = get_tier2_emails()
+    is_dev = clean in developers
+    is_tier2 = is_dev or (clean in tier2)
+    allowed = (clean in whitelist) or is_tier2
 
     if not allowed:
         return {
@@ -90,20 +103,25 @@ def evaluate_access(email: str) -> Dict[str, Any]:
             "is_guest": False,
             "is_developer": False,
             "role": "blocked",
-            "features": {"all_features": False, "developer_tools": False, "cloud_storage": False},
+            "tier": 0,
+            "features": {"all_features": False, "developer_tools": False, "cloud_storage": False, "trip_planner": False},
             "error": f"'{clean}' is not on the Tanuki Wardrobe allowlist.",
         }
 
+    tier = 2 if is_tier2 else 1
     return {
         "allowed": True,
         "email": clean,
         "is_guest": False,
         "is_developer": is_dev,
-        "role": "developer" if is_dev else "member",
+        "role": "developer" if is_dev else ("tier2" if is_tier2 else "member"),
+        "tier": tier,
+        "tier_label": "Developer (Tier 2)" if is_dev else ("Tier 2 · Plus" if tier == 2 else "Tier 1 · Standard"),
         "max_wardrobe_items": None if is_dev else 400,
         "features": {
             "all_features": is_dev,
             "developer_tools": is_dev,
             "cloud_storage": True,
+            "trip_planner": is_tier2,
         },
     }

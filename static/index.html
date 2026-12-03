@@ -232,6 +232,11 @@
           <svg viewBox="0 0 24 24" class="nav-icon"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
           <span>Fashion Trends</span>
         </button>
+        <button type="button" class="nav-btn" data-view="trip">
+          <svg viewBox="0 0 24 24" class="nav-icon"><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M4 6h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
+          <span>Trip Planner</span>
+          <span id="nav-trip-tier-badge" class="nav-badge hidden">Tier 2</span>
+        </button>
         <button type="button" class="nav-btn" data-view="saved">
           <svg viewBox="0 0 24 24" class="nav-icon"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
           <span>Saved Looks</span>
@@ -616,6 +621,86 @@
         </div>
       </section>
 
+      <!-- 3C. TRIP PLANNER (TIER 2 FEATURE) -->
+      <section id="view-trip" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h2>Trip Planner &amp; Smart Packing <span class="source-pill">Tier 2</span></h2>
+            <p class="view-sub">Build a multi-day trip outfit plan and a compact packing list that reuses bottoms, outerwear, and shoes.</p>
+          </div>
+        </div>
+
+        <div id="trip-locked-card" class="card empty-state hidden">
+          <h3>Tier 2 Feature Locked</h3>
+          <p id="trip-locked-reason">Trip Planner &amp; Smart Packing is available exclusively for Tier 2 allowlisted accounts. All Tier 1 wardrobe, scanning, styling, and trends features remain available on your account.</p>
+        </div>
+
+        <div id="trip-planner-body" class="stack-form">
+          <form id="trip-form" class="card stack-form">
+            <div class="three-col">
+              <div class="field">
+                <span>Destination City</span>
+                <div class="city-autocomplete">
+                  <input type="text" id="trip-city" placeholder="Type a city (e.g. Tokyo, Paris)..." autocomplete="off" aria-autocomplete="list" aria-controls="trip-city-suggestions" />
+                  <div id="trip-city-suggestions" class="city-suggestions hidden" role="listbox"></div>
+                </div>
+              </div>
+              <label class="field">
+                <span>Trip Length (Days)</span>
+                <input type="number" id="trip-days" min="1" max="14" value="4" required />
+              </label>
+              <label class="field">
+                <span>Packing Strategy</span>
+                <select id="trip-strategy">
+                  <option value="minimalist">Minimalist Capsule (Max Reuse — Pack Light)</option>
+                  <option value="balanced">Balanced Mix (Moderate Reuse)</option>
+                  <option value="variety">Fresh Variety (Minimal Repeat)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="three-col">
+              <label class="field">
+                <span>Expected Temp (<span id="trip-temp-unit-label">°F</span>)</span>
+                <input type="number" id="trip-temp" value="65" required />
+              </label>
+              <label class="field">
+                <span>Expected Weather</span>
+                <select id="trip-condition">
+                  <option value="mild">Mild / Partly Cloudy</option>
+                  <option value="sunny">Sunny / Clear</option>
+                  <option value="cold">Cold / Crisp</option>
+                  <option value="rainy">Rainy / Wet</option>
+                  <option value="windy">Windy</option>
+                  <option value="hot">Hot / Humid</option>
+                </select>
+              </label>
+              <div class="field" style="justify-content:flex-end;">
+                <span>&nbsp;</span>
+                <button type="button" id="trip-fetch-wx-btn" class="btn btn-secondary">Fetch Destination Weather</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <span>Trip Activities / Occasions (Select one or more)</span>
+              <div class="quick-pills" id="trip-occasion-pills">
+                <button type="button" class="pill active" data-trip-occ="Casual / Sightseeing">Casual / Sightseeing</button>
+                <button type="button" class="pill" data-trip-occ="Work / Meetings">Work / Meetings</button>
+                <button type="button" class="pill active" data-trip-occ="Dinner / Night Out">Dinner / Night Out</button>
+                <button type="button" class="pill" data-trip-occ="Active / Walking">Active / Walking</button>
+                <button type="button" class="pill" data-trip-occ="Wedding / Formal Event">Formal / Event</button>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;">
+              <button type="submit" id="trip-plan-btn" class="btn btn-primary">Build Trip Packing Plan</button>
+            </div>
+          </form>
+
+          <div id="trip-results" class="stack-form"></div>
+        </div>
+      </section>
+
       <!-- 4. SAVED LOOKS -->
       <section id="view-saved" class="view hidden">
         <div class="view-header">
@@ -824,6 +909,10 @@
       <button type="button" class="mnav-btn" data-view="explore">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
         <span>Trends</span>
+      </button>
+      <button type="button" class="mnav-btn" data-view="trip">
+        <svg viewBox="0 0 24 24"><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M4 6h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
+        <span>Trip</span>
       </button>
       <button type="button" class="mnav-btn" data-view="saved">
         <svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg>

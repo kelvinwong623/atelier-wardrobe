@@ -848,25 +848,14 @@ def _build_swap_options(
     return swaps
 
 
-def recommend_outfits(
+def _build_scored_outfit_candidates(
     wardrobe: List[Dict[str, Any]],
     occasion: str = "",
     temp_f: int = 68,
     condition: str = "mild",
     trend: str = "balanced",
     anchor_item_id: Optional[str] = None,
-    limit: int = 3,
-    gemini_api_key: str = "",
-) -> Dict[str, Any]:
-    """
-    Generate ranked outfit recommendations from the user's wardrobe.
-
-    Evaluates color harmony, weather/temperature suitability, occasion formality,
-    silhouette proportion, and current fashion trends.
-    """
-    if not wardrobe:
-        return {"outfits": [], "missing_categories": list(CATEGORIES), "trend_info": TREND_PROFILES.get(trend, TREND_PROFILES["balanced"])}
-
+) -> Tuple[List[Dict[str, Any]], Dict[str, List[Dict[str, Any]]]]:
     by_cat: Dict[str, List[Dict[str, Any]]] = {c: [] for c in CATEGORIES}
     for item in wardrobe:
         cat = item.get("category", "tops")
@@ -887,7 +876,6 @@ def recommend_outfits(
 
     candidates: List[List[Dict[str, Any]]] = []
 
-    # Separates combinations: tops x bottoms x outerwear x shoes
     if by_cat["tops"] and by_cat["bottoms"]:
         tops = by_cat["tops"][:10]
         bottoms = by_cat["bottoms"][:10]
@@ -903,7 +891,6 @@ def recommend_outfits(
                 combo.append(acc)
             candidates.append(combo)
 
-    # Dress combinations: dresses x outerwear x shoes
     if by_cat["dresses"]:
         for dress, outer, shoe, acc in itertools.product(
             by_cat["dresses"][:8], outer_choices[:5], shoe_choices[:5], acc_choices[:3]
@@ -917,7 +904,6 @@ def recommend_outfits(
                 combo.append(acc)
             candidates.append(combo)
 
-    # Fallback if user only has partial wardrobe (e.g. only tops + shoes)
     if not candidates:
         available_cats = [c for c in ("tops", "bottoms", "outerwear", "dresses", "shoes", "accessories") if by_cat[c]]
         if available_cats:
@@ -960,6 +946,36 @@ def recommend_outfits(
         )
 
     scored.sort(key=lambda x: x["score"], reverse=True)
+    return scored, by_cat
+
+
+def recommend_outfits(
+    wardrobe: List[Dict[str, Any]],
+    occasion: str = "",
+    temp_f: int = 68,
+    condition: str = "mild",
+    trend: str = "balanced",
+    anchor_item_id: Optional[str] = None,
+    limit: int = 3,
+    gemini_api_key: str = "",
+) -> Dict[str, Any]:
+    """
+    Generate ranked outfit recommendations from the user's wardrobe.
+
+    Evaluates color harmony, weather/temperature suitability, occasion formality,
+    silhouette proportion, and current fashion trends.
+    """
+    if not wardrobe:
+        return {"outfits": [], "missing_categories": list(CATEGORIES), "trend_info": TREND_PROFILES.get(trend, TREND_PROFILES["balanced"])}
+
+    scored, by_cat = _build_scored_outfit_candidates(
+        wardrobe,
+        occasion=occasion,
+        temp_f=temp_f,
+        condition=condition,
+        trend=trend,
+        anchor_item_id=anchor_item_id,
+    )
 
     # Pick diverse top outfits (ensure core garments vary when possible)
     picked: List[Dict[str, Any]] = []
@@ -1357,3 +1373,216 @@ def verify_gemini_api_key(gemini_api_key: str = "") -> Dict[str, Any]:
         return {"valid": False, "error": _read_gemini_http_error(exc)}
     except Exception as exc:
         return {"valid": False, "error": f"Could not reach Google Gemini ({exc})."}
+
+
+PACKING_STRATEGIES: Dict[str, Dict[str, str]] = {
+    "minimalist": {
+        "label": "Minimalist Capsule (Max Reuse)",
+        "description": "Packs as light as possible by reusing bottoms, outerwear, and shoes across multiple days.",
+    },
+    "balanced": {
+        "label": "Balanced Mix",
+        "description": "Reuses shoes and outerwear with 1-2 versatile bottoms and fresh tops each day.",
+    },
+    "variety": {
+        "label": "Fresh Variety (Minimal Repeat)",
+        "description": "Prioritizes distinct outfits each day with minimal piece repetition.",
+    },
+}
+
+
+def _score_packing_candidate(
+    entry: Dict[str, Any],
+    packed_counts: Dict[str, int],
+    packed_cats: set[str],
+    strategy: str,
+    prev_sig: str,
+) -> float:
+    bonus = 0.0
+    sig = ",".join(sorted(entry.get("item_ids") or []))
+    if prev_sig and sig == prev_sig:
+        bonus -= 42.0
+
+    for item in entry.get("items") or []:
+        cat = item.get("category") or "tops"
+        uses = packed_counts.get(item["id"], 0)
+        already_packed = uses > 0
+        has_packed_cat = cat in packed_cats
+
+        if strategy == "minimalist":
+            if cat == "shoes":
+                bonus += 30.0 if already_packed else (-12.0 if has_packed_cat else 0.0)
+            elif cat == "outerwear":
+                bonus += 26.0 if already_packed else (-10.0 if has_packed_cat else 0.0)
+            elif cat == "bottoms":
+                bonus += 24.0 if already_packed else (-10.0 if has_packed_cat else 0.0)
+            elif cat == "accessories":
+                bonus += 14.0 if already_packed else (-4.0 if has_packed_cat else 0.0)
+            else:
+                bonus += -14.0 if already_packed else 4.0
+        elif strategy == "balanced":
+            if cat == "shoes":
+                bonus += 20.0 if already_packed else (-6.0 if has_packed_cat else 0.0)
+            elif cat == "outerwear":
+                bonus += 18.0 if already_packed else (-5.0 if has_packed_cat else 0.0)
+            elif cat == "bottoms":
+                bonus += (12.0 if uses < 2 else -4.0) if already_packed else 0.0
+            elif cat == "accessories":
+                bonus += 8.0 if already_packed else 0.0
+            else:
+                bonus += -18.0 if already_packed else 4.0
+        else:
+            if cat in ("shoes", "outerwear"):
+                bonus += 6.0 if already_packed else 2.0
+            else:
+                bonus += -22.0 if already_packed else 6.0
+
+    return float(entry.get("score", 0.0)) + bonus
+
+
+def plan_trip_packing(
+    wardrobe: List[Dict[str, Any]],
+    destination: str = "",
+    days: int = 4,
+    occasions: Optional[List[str]] = None,
+    temp_f: int = 68,
+    condition: str = "mild",
+    strategy: str = "minimalist",
+    trend: str = "balanced",
+    gemini_api_key: str = "",
+) -> Dict[str, Any]:
+    """Generate a multi-day trip outfit plan and deduplicated packing list."""
+    num_days = max(1, min(14, int(days or 4)))
+    clean_strategy = strategy if strategy in PACKING_STRATEGIES else "minimalist"
+    occ_list = [str(o or "").strip() for o in (occasions or []) if str(o or "").strip()]
+    active_occasions = occ_list or ["Casual / Sightseeing"]
+
+    if not wardrobe:
+        return {
+            "destination": destination or "Your Trip",
+            "days": num_days,
+            "strategy": clean_strategy,
+            "strategy_info": PACKING_STRATEGIES[clean_strategy],
+            "days_plan": [],
+            "packing_list": [],
+            "summary": {"total_days": num_days, "unique_pieces": 0, "total_outfit_slots": 0, "pieces_saved": 0, "reused_pieces": 0},
+            "packing_tips": ["Add pieces to your wardrobe first so Tanuki can build your trip packing list."],
+        }
+
+    packed_counts: Dict[str, int] = {}
+    packed_cats: set[str] = set()
+    packed_days_by_id: Dict[str, List[int]] = {}
+    item_by_id = {it["id"]: it for it in wardrobe if "id" in it}
+    days_plan: List[Dict[str, Any]] = []
+    prev_sig = ""
+    candidates_by_occ: Dict[str, List[Dict[str, Any]]] = {}
+
+    for d in range(num_days):
+        day_occ = active_occasions[d % len(active_occasions)]
+        if day_occ not in candidates_by_occ:
+            scored, _ = _build_scored_outfit_candidates(
+                wardrobe, occasion=day_occ, temp_f=temp_f, condition=condition, trend=trend
+            )
+            candidates_by_occ[day_occ] = scored
+        pool = candidates_by_occ[day_occ]
+        if not pool:
+            continue
+
+        best = pool[0]
+        best_adj = float("-inf")
+        for cand in pool[:220]:
+            adj = _score_packing_candidate(cand, packed_counts, packed_cats, clean_strategy, prev_sig)
+            if adj > best_adj:
+                best_adj = adj
+                best = cand
+
+        prev_sig = ",".join(sorted(best.get("item_ids") or []))
+        reused_today: List[str] = []
+        for item in best["items"]:
+            prev_uses = packed_counts.get(item["id"], 0)
+            if prev_uses > 0:
+                reused_today.append(item["name"])
+            packed_counts[item["id"]] = prev_uses + 1
+            packed_cats.add(item.get("category") or "tops")
+            packed_days_by_id.setdefault(item["id"], []).append(d + 1)
+
+        pieces_str = " + ".join(i["name"] for i in best["items"][:3])
+        reuse_note = f" (reuses {', '.join(reused_today[:2])})" if reused_today else ""
+        days_plan.append(
+            {
+                "day": d + 1,
+                "occasion": day_occ,
+                "items": best["items"],
+                "item_ids": best["item_ids"],
+                "score": best["score"],
+                "harmony_type": best["harmony_type"],
+                "color_palette": best["color_palette"],
+                "reused_pieces": reused_today,
+                "stylist_note": f"{best['harmony_type']}: {pieces_str} fits {day_occ} at {temp_f}°F{reuse_note}.",
+            }
+        )
+
+    packing_list: List[Dict[str, Any]] = []
+    total_slots = 0
+    reused_count = 0
+    for item_id, uses in packed_counts.items():
+        it = item_by_id.get(item_id)
+        if not it:
+            continue
+        total_slots += uses
+        if uses > 1:
+            reused_count += 1
+        packing_list.append({**it, "pack_uses": uses, "pack_days": packed_days_by_id.get(item_id, [])})
+
+    cat_order = {c: idx for idx, c in enumerate(CATEGORIES)}
+    packing_list.sort(key=lambda x: (cat_order.get(x.get("category", "tops"), 99), -x["pack_uses"]))
+
+    unique_pieces = len(packing_list)
+    pieces_saved = max(0, total_slots - unique_pieces)
+    packing_tips = [
+        f"{PACKING_STRATEGIES[clean_strategy]['label']}: {unique_pieces} pieces cover {len(days_plan)} outfits ({pieces_saved} item slots saved through reuse).",
+        (
+            f"Wear your bulkiest outerwear and shoes on travel day to save luggage space for {temp_f}°F ({condition}) weather."
+            if temp_f <= 58 or condition.lower() in ("rainy", "snowy", "windy")
+            else f"Pack lightweight, breathable layers tailored for {temp_f}°F ({condition}) weather."
+        ),
+    ]
+
+    ai_warning = None
+    api_key = (gemini_api_key or "").strip()
+    if api_key and days_plan:
+        packed_summary = ", ".join(f"{p.get('name', '')} ({p.get('pack_uses', 1)}x)" for p in packing_list[:14])
+        prompt = (
+            f'You are a travel wardrobe stylist. Give 2 concise, practical packing tips for a {num_days}-day trip to "{destination or "the destination"}" '
+            f"({temp_f}°F, {condition}, strategy: {PACKING_STRATEGIES[clean_strategy]['label']}). "
+            f"Packed items: {packed_summary}.\n"
+            'Return ONLY JSON: {"tips": ["tip 1", "tip 2"]}'
+        )
+        ai_res, ai_err = _call_gemini_with_error(api_key, prompt, timeout=12)
+        if ai_res and isinstance(ai_res.get("tips"), list):
+            clean_ai = [str(t or "").strip() for t in ai_res["tips"] if str(t or "").strip()][:2]
+            packing_tips.extend(clean_ai)
+        elif ai_err:
+            ai_warning = ai_err
+
+    res: Dict[str, Any] = {
+        "destination": destination or "Your Trip",
+        "days": num_days,
+        "temp_f": temp_f,
+        "condition": condition,
+        "strategy": clean_strategy,
+        "strategy_info": PACKING_STRATEGIES[clean_strategy],
+        "days_plan": days_plan,
+        "packing_list": packing_list,
+        "summary": {
+            "total_days": len(days_plan),
+            "unique_pieces": unique_pieces,
+            "total_outfit_slots": total_slots,
+            "pieces_saved": pieces_saved,
+            "reused_pieces": reused_count,
+        },
+        "packing_tips": packing_tips,
+    }
+    if ai_warning:
+        res["ai_warning"] = ai_warning
+    return res

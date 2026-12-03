@@ -698,25 +698,14 @@ function buildSwapOptions(combo, byCat) {
   return swaps;
 }
 
-export async function recommendOutfits({
+function buildScoredOutfitCandidates({
   wardrobe = [],
   occasion = "",
   tempF = 68,
   condition = "mild",
   trend = "balanced",
   anchorItemId = null,
-  limit = 3,
-  geminiApiKey = "",
-  env = {},
 }) {
-  if (!wardrobe.length) {
-    return {
-      outfits: [],
-      missing_categories: [...CATEGORIES],
-      trend_info: TREND_PROFILES[trend] || TREND_PROFILES.balanced,
-    };
-  }
-
   const byCat = Object.fromEntries(CATEGORIES.map((c) => [c, []]));
   for (const item of wardrobe) {
     const cat = item.category || "tops";
@@ -799,6 +788,36 @@ export async function recommendOutfits({
   });
 
   scored.sort((a, b) => b.score - a.score);
+  return { scored, byCat };
+}
+
+export async function recommendOutfits({
+  wardrobe = [],
+  occasion = "",
+  tempF = 68,
+  condition = "mild",
+  trend = "balanced",
+  anchorItemId = null,
+  limit = 3,
+  geminiApiKey = "",
+  env = {},
+}) {
+  if (!wardrobe.length) {
+    return {
+      outfits: [],
+      missing_categories: [...CATEGORIES],
+      trend_info: TREND_PROFILES[trend] || TREND_PROFILES.balanced,
+    };
+  }
+
+  const { scored, byCat } = buildScoredOutfitCandidates({
+    wardrobe,
+    occasion,
+    tempF,
+    condition,
+    trend,
+    anchorItemId,
+  });
 
   const picked = [];
   const seenCores = new Set();
@@ -1207,4 +1226,206 @@ export async function verifyGeminiApiKey(geminiApiKey = "") {
       error: `Could not reach Gemini to verify key: ${err?.message || "network error"}`,
     };
   }
+}
+
+export const PACKING_STRATEGIES = {
+  minimalist: {
+    label: "Minimalist Capsule (Max Reuse)",
+    description: "Packs as light as possible by reusing bottoms, outerwear, and shoes across multiple days.",
+  },
+  balanced: {
+    label: "Balanced Mix",
+    description: "Reuses shoes and outerwear with 1–2 versatile bottoms and fresh tops each day.",
+  },
+  variety: {
+    label: "Fresh Variety (Minimal Repeat)",
+    description: "Prioritizes distinct outfits each day with minimal piece repetition.",
+  },
+};
+
+function scorePackingCandidate(entry, packedCounts, packedCats, strategy, prevSig) {
+  let bonus = 0;
+  const sig = (entry.item_ids || []).slice().sort().join(",");
+  if (prevSig && sig === prevSig) bonus -= 42;
+
+  for (const item of entry.items || []) {
+    const cat = item.category || "tops";
+    const uses = packedCounts.get(item.id) || 0;
+    const alreadyPacked = uses > 0;
+    const hasPackedCat = packedCats.has(cat);
+
+    if (strategy === "minimalist") {
+      if (cat === "shoes") bonus += alreadyPacked ? 30 : hasPackedCat ? -12 : 0;
+      else if (cat === "outerwear") bonus += alreadyPacked ? 26 : hasPackedCat ? -10 : 0;
+      else if (cat === "bottoms") bonus += alreadyPacked ? 24 : hasPackedCat ? -10 : 0;
+      else if (cat === "accessories") bonus += alreadyPacked ? 14 : hasPackedCat ? -4 : 0;
+      else bonus += alreadyPacked ? -14 : 4;
+    } else if (strategy === "balanced") {
+      if (cat === "shoes") bonus += alreadyPacked ? 20 : hasPackedCat ? -6 : 0;
+      else if (cat === "outerwear") bonus += alreadyPacked ? 18 : hasPackedCat ? -5 : 0;
+      else if (cat === "bottoms") bonus += alreadyPacked ? (uses < 2 ? 12 : -4) : 0;
+      else if (cat === "accessories") bonus += alreadyPacked ? 8 : 0;
+      else bonus += alreadyPacked ? -18 : 4;
+    } else {
+      // variety
+      if (cat === "shoes" || cat === "outerwear") bonus += alreadyPacked ? 6 : 2;
+      else bonus += alreadyPacked ? -22 : 6;
+    }
+  }
+  return entry.score + bonus;
+}
+
+export async function planTripPacking({
+  wardrobe = [],
+  destination = "",
+  days = 4,
+  occasions = [],
+  tempF = 68,
+  condition = "mild",
+  strategy = "minimalist",
+  trend = "balanced",
+  geminiApiKey = "",
+}) {
+  const numDays = Math.max(1, Math.min(14, Number(days) || 4));
+  const cleanStrategy = PACKING_STRATEGIES[strategy] ? strategy : "minimalist";
+  const occList = (Array.isArray(occasions) ? occasions : [occasions])
+    .map((o) => String(o || "").trim())
+    .filter(Boolean);
+  const activeOccasions = occList.length ? occList : ["Casual / Sightseeing"];
+
+  if (!wardrobe.length) {
+    return {
+      destination: destination || "Your Trip",
+      days: numDays,
+      strategy: cleanStrategy,
+      strategy_info: PACKING_STRATEGIES[cleanStrategy],
+      days_plan: [],
+      packing_list: [],
+      summary: { total_days: numDays, unique_pieces: 0, total_outfit_slots: 0, pieces_saved: 0, reused_pieces: 0 },
+      packing_tips: ["Add pieces to your wardrobe first so Tanuki can build your trip packing list."],
+    };
+  }
+
+  const packedCounts = new Map();
+  const packedCats = new Set();
+  const packedDaysById = new Map();
+  const itemById = new Map(wardrobe.map((it) => [it.id, it]));
+  const daysPlan = [];
+  let prevSig = "";
+
+  // Cache scored candidates per distinct occasion so multi-day trips stay fast
+  const candidatesByOcc = new Map();
+  for (let d = 0; d < numDays; d++) {
+    const dayOcc = activeOccasions[d % activeOccasions.length];
+    if (!candidatesByOcc.has(dayOcc)) {
+      candidatesByOcc.set(
+        dayOcc,
+        buildScoredOutfitCandidates({
+          wardrobe,
+          occasion: dayOcc,
+          tempF,
+          condition,
+          trend,
+        }).scored
+      );
+    }
+    const pool = candidatesByOcc.get(dayOcc) || [];
+    if (!pool.length) continue;
+
+    let best = pool[0];
+    let bestAdjusted = -Infinity;
+    for (const candidate of pool.slice(0, 220)) {
+      const adj = scorePackingCandidate(candidate, packedCounts, packedCats, cleanStrategy, prevSig);
+      if (adj > bestAdjusted) {
+        bestAdjusted = adj;
+        best = candidate;
+      }
+    }
+
+    prevSig = (best.item_ids || []).slice().sort().join(",");
+    const reusedToday = [];
+    for (const item of best.items) {
+      const prevUses = packedCounts.get(item.id) || 0;
+      if (prevUses > 0) reusedToday.push(item.name);
+      packedCounts.set(item.id, prevUses + 1);
+      packedCats.add(item.category || "tops");
+      if (!packedDaysById.has(item.id)) packedDaysById.set(item.id, []);
+      packedDaysById.get(item.id).push(d + 1);
+    }
+
+    const piecesStr = best.items.slice(0, 3).map((i) => i.name).join(" + ");
+    daysPlan.push({
+      day: d + 1,
+      occasion: dayOcc,
+      items: best.items,
+      item_ids: best.item_ids,
+      score: best.score,
+      harmony_type: best.harmony_type,
+      color_palette: best.color_palette,
+      reused_pieces: reusedToday,
+      stylist_note: `${best.harmony_type}: ${piecesStr} fits ${dayOcc} at ${tempF}°F${reusedToday.length ? ` (reuses ${reusedToday.slice(0, 2).join(", ")})` : ""}.`,
+    });
+  }
+
+  const packingList = [];
+  let totalSlots = 0;
+  let reusedCount = 0;
+  for (const [id, uses] of packedCounts.entries()) {
+    const it = itemById.get(id);
+    if (!it) continue;
+    totalSlots += uses;
+    if (uses > 1) reusedCount += 1;
+    packingList.push({
+      ...it,
+      pack_uses: uses,
+      pack_days: packedDaysById.get(id) || [],
+    });
+  }
+  packingList.sort((a, b) => CATEGORIES.indexOf(a.category || "tops") - CATEGORIES.indexOf(b.category || "tops") || b.pack_uses - a.pack_uses);
+
+  const uniquePieces = packingList.length;
+  const piecesSaved = Math.max(0, totalSlots - uniquePieces);
+  const packingTips = [
+    `${PACKING_STRATEGIES[cleanStrategy].label}: ${uniquePieces} pieces cover ${daysPlan.length} outfits (${piecesSaved} item slots saved through reuse).`,
+    tempF <= 58 || ["rainy", "snowy", "windy"].includes(String(condition).toLowerCase())
+      ? `Wear your bulkiest outerwear and shoes on travel day to save luggage space for ${tempF}°F (${condition}) weather.`
+      : `Pack lightweight, breathable layers tailored for ${tempF}°F (${condition}) weather.`,
+  ];
+
+  let aiWarning = null;
+  const apiKey = String(geminiApiKey || "").trim();
+  if (apiKey && daysPlan.length) {
+    const prompt =
+      `You are a travel wardrobe stylist. Give 2 concise, practical packing tips for a ${numDays}-day trip to "${destination || "the destination"}" ` +
+      `(${tempF}°F, ${condition}, strategy: ${PACKING_STRATEGIES[cleanStrategy].label}). ` +
+      `Packed items: ${packingList.slice(0, 14).map((p) => `${p.name} (${p.pack_uses}x)`).join(", ")}.\n` +
+      'Return ONLY JSON: {"tips": ["tip 1", "tip 2"]}';
+    const aiRes = await callGeminiWithError(apiKey, prompt);
+    if (aiRes.data && Array.isArray(aiRes.data.tips)) {
+      const cleanAiTips = aiRes.data.tips.map((t) => String(t || "").trim()).filter(Boolean).slice(0, 2);
+      if (cleanAiTips.length) packingTips.push(...cleanAiTips);
+    } else if (aiRes.error) {
+      aiWarning = aiRes.error;
+    }
+  }
+
+  return {
+    destination: destination || "Your Trip",
+    days: numDays,
+    temp_f: tempF,
+    condition,
+    strategy: cleanStrategy,
+    strategy_info: PACKING_STRATEGIES[cleanStrategy],
+    days_plan: daysPlan,
+    packing_list: packingList,
+    summary: {
+      total_days: daysPlan.length,
+      unique_pieces: uniquePieces,
+      total_outfit_slots: totalSlots,
+      pieces_saved: piecesSaved,
+      reused_pieces: reusedCount,
+    },
+    packing_tips: packingTips,
+    ...(aiWarning ? { ai_warning: aiWarning } : {}),
+  };
 }

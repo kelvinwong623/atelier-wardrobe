@@ -1288,6 +1288,14 @@ function syncUserUI() {
   if (instr) instr.open = !hasGemini;
 
   const isDev = Boolean(state.access?.is_developer);
+  const hasTripPlanner = Boolean(state.access?.features?.trip_planner);
+  $("#nav-trip-tier-badge")?.classList.toggle("hidden", hasTripPlanner);
+  $("#trip-locked-card")?.classList.toggle("hidden", hasTripPlanner);
+  $("#trip-planner-body")?.classList.toggle("hidden", !hasTripPlanner);
+  if ($("#trip-temp-unit-label")) {
+    $("#trip-temp-unit-label").textContent = s.preferred_unit === "C" ? "°C" : "°F";
+  }
+
   $("#sidebar-dev-badge").classList.toggle("hidden", !isDev);
   $("#developer-card").classList.toggle("hidden", !isDev);
   if (isDev) {
@@ -4276,6 +4284,224 @@ function bindEvents() {
     fetchWeatherForCityInput(chosen);
   });
   attachCityAutocomplete($("#set-city"), $("#set-city-suggestions"));
+
+  async function fetchTripWeather(coords = null) {
+    const city = $("#trip-city").value.trim();
+    if (!city && !coords) return toast("Enter a destination city first.", true);
+    try {
+      const qs = coords
+        ? `lat=${encodeURIComponent(coords.latitude)}&lon=${encodeURIComponent(coords.longitude)}&label=${encodeURIComponent(coords.label)}`
+        : `city=${encodeURIComponent(city)}`;
+      const wx = await api(`/api/weather?${qs}`);
+      $("#trip-city").value = wx.city;
+      $("#trip-temp").value = fToInputTemp(wx.temp_f);
+      if ($("#trip-condition")) $("#trip-condition").value = wx.condition || "mild";
+      toast(`Destination weather updated: ${wx.summary}`);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  attachCityAutocomplete($("#trip-city"), $("#trip-city-suggestions"), (chosen) => {
+    fetchTripWeather(chosen);
+  });
+  $("#trip-fetch-wx-btn")?.addEventListener("click", () => fetchTripWeather());
+
+  $("#trip-occasion-pills")?.addEventListener("click", (e) => {
+    const pill = e.target.closest(".pill[data-trip-occ]");
+    if (!pill) return;
+    pill.classList.toggle("active");
+  });
+
+  function renderTripPlanResults(plan) {
+    const root = $("#trip-results");
+    if (!root) return;
+    const byId = new Map(state.wardrobe.map((i) => [i.id, i]));
+    const summary = plan.summary || {};
+    const daysPlan = plan.days_plan || [];
+    const packingList = plan.packing_list || [];
+
+    if (!daysPlan.length) {
+      root.innerHTML = `<div class="card empty-state"><h3>Not enough wardrobe pieces</h3><p>Add at least a top and bottom (or dress) plus shoes to generate a trip packing plan.</p></div>`;
+      return;
+    }
+
+    const catLabels = {
+      tops: "Tops",
+      bottoms: "Bottoms",
+      outerwear: "Outerwear",
+      dresses: "Dresses",
+      shoes: "Shoes",
+      accessories: "Accessories",
+    };
+    const grouped = new Map();
+    for (const item of packingList) {
+      const cat = item.category || "tops";
+      if (!grouped.has(cat)) grouped.set(cat, []);
+      grouped.get(cat).push(item);
+    }
+
+    const packingGroupsHtml = Array.from(grouped.entries())
+      .map(([cat, list]) => {
+        const rows = list
+          .map((it) => {
+            const full = byId.get(it.id) || it;
+            const img = full.image_data || "";
+            const daysText = (it.pack_days || []).map((d) => `D${d}`).join(", ");
+            return `
+              <div class="trip-pack-item">
+                ${img ? `<img src="${esc(img)}" alt="${esc(full.name)}" />` : `<div class="trip-pack-swatch" style="background:${esc(full.primary_hex || "#3F3F46")}"></div>`}
+                <div class="trip-pack-meta">
+                  <strong>${esc(full.name)}</strong>
+                  <small>${esc(full.primary_color || "")} · Worn <strong>${it.pack_uses}×</strong> (${esc(daysText)})</small>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+        return `
+          <div class="trip-pack-group">
+            <h4>${esc(catLabels[cat] || cat)} (${list.length})</h4>
+            <div class="trip-pack-list">${rows}</div>
+          </div>
+        `;
+      })
+      .join("");
+
+    const daysHtml = daysPlan
+      .map((d) => {
+        const piecesHtml = (d.items || [])
+          .map((it) => {
+            const full = byId.get(it.id) || it;
+            const img = full.image_data || "";
+            const isReused = (d.reused_pieces || []).includes(full.name);
+            return `
+              <div class="trip-day-piece">
+                ${img ? `<img src="${esc(img)}" alt="${esc(full.name)}" />` : `<div class="trip-pack-swatch" style="background:${esc(full.primary_hex || "#3F3F46")}"></div>`}
+                <span>${esc(full.name)}</span>
+                ${isReused ? `<span class="trip-reuse-badge">Reused</span>` : ""}
+              </div>
+            `;
+          })
+          .join("");
+        return `
+          <article class="card trip-day-card">
+            <div class="trip-day-head">
+              <div>
+                <span class="source-pill">Day ${d.day} · ${esc(d.occasion)}</span>
+                <span class="muted" style="font-size:0.82rem;margin-left:8px;">${esc(d.harmony_type)} · Score ${d.score}</span>
+              </div>
+              <button type="button" class="btn btn-sm btn-secondary" data-save-trip-day="${d.day}">Save Look</button>
+            </div>
+            <div class="trip-day-pieces">${piecesHtml}</div>
+            <p class="muted" style="margin:6px 0 0;font-size:0.86rem;">${esc(d.stylist_note || "")}</p>
+          </article>
+        `;
+      })
+      .join("");
+
+    const tipsHtml = (plan.packing_tips || []).map((t) => `<li>${esc(t)}</li>`).join("");
+
+    root.innerHTML = `
+      <div class="card trip-summary-card">
+        <div class="trip-summary-top">
+          <div>
+            <h3>${esc(plan.destination || "Your Trip")} · ${summary.total_days} Days</h3>
+            <p class="muted" style="margin:2px 0 0;">${esc(plan.strategy_info?.label || "")} · ${toDisplayTemp(plan.temp_f ?? 68)} (${esc(plan.condition || "mild")})</p>
+          </div>
+          <div class="trip-summary-pills">
+            <span class="stat-pill"><strong>${summary.unique_pieces}</strong> Pieces Packed</span>
+            <span class="stat-pill"><strong>${summary.pieces_saved}</strong> Reuses Saved</span>
+            <span class="stat-pill"><strong>${summary.reused_pieces}</strong> Versatile Items</span>
+          </div>
+        </div>
+        ${tipsHtml ? `<ul class="trip-tips-list">${tipsHtml}</ul>` : ""}
+      </div>
+
+      <div class="card stack-form">
+        <h3 style="margin:0;">Packing Bag Checklist (${summary.unique_pieces} Pieces)</h3>
+        <div class="trip-packing-grid">${packingGroupsHtml}</div>
+      </div>
+
+      <div class="stack-form">
+        <h3 style="margin:0;">Day-by-Day Outfits</h3>
+        ${daysHtml}
+      </div>
+    `;
+
+    root.querySelectorAll("[data-save-trip-day]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const dayNum = Number(btn.dataset.saveTripDay);
+        const dayObj = daysPlan.find((x) => x.day === dayNum);
+        if (!dayObj) return;
+        const outfit = {
+          id: uid(),
+          name: `${plan.destination || "Trip"} Day ${dayObj.day} (${dayObj.occasion})`,
+          occasion: dayObj.occasion,
+          weather_summary: `${toDisplayTemp(plan.temp_f ?? 68)} · ${plan.condition || "mild"}`,
+          temperature_f: plan.temp_f ?? 68,
+          trend_tag: "balanced",
+          item_ids: dayObj.item_ids || [],
+          styling_notes: dayObj.stylist_note || "",
+          color_harmony: dayObj.harmony_type || "",
+          tips_applied: [],
+          is_favorite: false,
+          wear_count: 0,
+          created_at: new Date().toISOString(),
+        };
+        state.outfits = [outfit, ...state.outfits];
+        await persistAll();
+        renderSavedOutfits();
+        updateStorageIndicators();
+        btn.disabled = true;
+        btn.textContent = "Saved ✓";
+        toast(`Saved "${outfit.name}" to Saved Looks!`);
+      });
+    });
+  }
+
+  $("#trip-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!state.access?.features?.trip_planner) {
+      toast("Trip Planner requires a Tier 2 allowlisted account.", true);
+      return;
+    }
+    if (!state.wardrobe.length) {
+      toast("Add pieces to your wardrobe first (or load starter pieces in Settings).", true);
+      return;
+    }
+    const btn = $("#trip-plan-btn");
+    btn.disabled = true;
+    btn.textContent = "Building Packing Plan...";
+    try {
+      const selectedOccs = $$("#trip-occasion-pills .pill.active").map((p) => p.dataset.tripOcc).filter(Boolean);
+      const lightWardrobe = state.wardrobe.map(({ image_data, back_image_data, ...meta }) => meta);
+      const plan = await api("/api/trip-plan", {
+        method: "POST",
+        body: JSON.stringify({
+          wardrobe: lightWardrobe,
+          destination: $("#trip-city").value.trim() || "Upcoming Trip",
+          days: Number($("#trip-days").value || 4),
+          occasions: selectedOccs.length ? selectedOccs : ["Casual / Sightseeing"],
+          temp_f: inputTempToF($("#trip-temp").value),
+          condition: $("#trip-condition").value || "mild",
+          strategy: $("#trip-strategy").value || "minimalist",
+          gemini_api_key: getUserGeminiKey(),
+        }),
+      });
+      renderTripPlanResults(plan);
+      if (plan.ai_warning) {
+        toast(`Gemini Packing Tips fallback: ${plan.ai_warning}`, true);
+      } else {
+        toast(`Built ${plan.summary?.total_days || 0}-day trip plan with ${plan.summary?.unique_pieces || 0} pieces!`);
+      }
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Build Trip Packing Plan";
+    }
+  });
 
   $("#fetch-wx-btn").addEventListener("click", () => fetchWeatherForCityInput());
 
