@@ -913,3 +913,95 @@ export async function generateWeeklyExploreLooks({
   }
   return looks;
 }
+
+export async function validatePersonPhoto({ imageData = "", geminiApiKey = "", stats = null }) {
+  const parsed = parseDataUrl(imageData);
+  if (!parsed?.data) {
+    return { valid: false, reason: "Invalid or empty image file." };
+  }
+  const apiKey = String(geminiApiKey || "").trim();
+  if (apiKey) {
+    const prompt =
+      "Inspect this image. Determine if it clearly shows a real or illustrated PERSON (human) whose face/body can be used as a fashion model reference to generate an outfit lookbook photo.\n" +
+      'Return ONLY JSON: {"is_person": true/false, "usable": true/false, "reason": "short 1-sentence explanation"}';
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+    try {
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: parsed.mimeType, data: parsed.data } },
+              ],
+            },
+          ],
+          generationConfig: { temperature: 0.1, responseMimeType: "application/json" },
+        }),
+      });
+      if (resp.ok) {
+        const body = await resp.json();
+        const text = (body.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("\n");
+        const res = extractJsonBlock(text);
+        const ok = Boolean(res?.is_person && res?.usable);
+        return {
+          valid: ok,
+          source: "gemini",
+          reason: ok
+            ? "Person verified for trend try-on."
+            : String(res?.reason || "No clear person detected in this photo. Please upload a photo of a person."),
+        };
+      }
+    } catch {
+      // fall through to heuristic check
+    }
+  }
+
+  // Local heuristic check when no Gemini key is present
+  if (stats && typeof stats === "object") {
+    const w = Number(stats.width || 0);
+    const h = Number(stats.height || 0);
+    const uniqueBuckets = Number(stats.uniqueBuckets || 0);
+    const skinRatio = Number(stats.skinRatio || 0);
+    if (w < 150 || h < 150) {
+      return { valid: false, source: "local", reason: "Photo is too small. Please upload a clearer photo of a person (at least 150×150)." };
+    }
+    if (uniqueBuckets < 12) {
+      return { valid: false, source: "local", reason: "This looks like a flat or blank graphic rather than a photo of a person." };
+    }
+    if (skinRatio < 0.015) {
+      return { valid: false, source: "local", reason: "Could not detect a person in this photo. Please upload a clear photo of a person." };
+    }
+  }
+  return { valid: true, source: "local", reason: "Photo looks valid for trend try-on." };
+}
+
+export async function generateTrendTryOn({
+  title = "",
+  pieces = [],
+  modelPhotoData = "",
+  geminiApiKey = "",
+}) {
+  const apiKey = String(geminiApiKey || "").trim();
+  if (!apiKey) {
+    throw new Error("Add your own free Gemini API key in Settings to generate a try-on image with your photo.");
+  }
+  if (!String(modelPhotoData || "").trim()) {
+    throw new Error("Upload a photo of a person first using '+ My Model Photo'.");
+  }
+  const piecesDesc = (Array.isArray(pieces) ? pieces : [])
+    .map((p) => `${p.colorName || ""} ${p.name || ""}`.trim())
+    .filter(Boolean)
+    .join(", ");
+  const prompt =
+    `Using the person in the provided reference photo as the model (preserving their face, likeness, hair, and build), ` +
+    `generate a full-body editorial fashion lookbook photograph of this exact person wearing the "${title}" outfit: ${piecesDesc}. ` +
+    "Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks.";
+  const img = await callGeminiImage(apiKey, prompt, modelPhotoData);
+  if (!img) {
+    throw new Error("Could not generate try-on image with your Gemini API key. Make sure your key has Gemini image generation enabled.");
+  }
+  return { imageUrl: img };
+}

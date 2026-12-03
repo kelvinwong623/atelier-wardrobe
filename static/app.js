@@ -105,6 +105,7 @@ const state = {
   exploreCategory: "all",
   exploreExamples: [],
   siteWeeklyTrends: null,
+  tryOnImages: {},
   activeInspiration: null,
 };
 
@@ -757,7 +758,37 @@ function compressModelPhotoFile(file) {
         canvas.height = h;
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL("image/jpeg", 0.78));
+
+        // Compute lightweight local person/complexity stats for validation
+        const sw = 64;
+        const sh = 64;
+        const mini = document.createElement("canvas");
+        mini.width = sw;
+        mini.height = sh;
+        const mctx = mini.getContext("2d");
+        mctx.drawImage(canvas, 0, 0, sw, sh);
+        const px = mctx.getImageData(0, 0, sw, sh).data;
+        const buckets = new Set();
+        let skinCount = 0;
+        let total = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          if (px[i + 3] < 120) continue;
+          total += 1;
+          const r = px[i], g = px[i + 1], b = px[i + 2];
+          buckets.add(`${Math.round(r / 24)},${Math.round(g / 24)},${Math.round(b / 24)}`);
+          if (r > 85 && g > 38 && b > 20 && r > g && r > b && Math.abs(r - g) > 12 && Math.max(r, g, b) - Math.min(r, g, b) > 12) {
+            skinCount += 1;
+          }
+        }
+        resolve({
+          dataUrl: canvas.toDataURL("image/jpeg", 0.78),
+          stats: {
+            width: img.naturalWidth || w,
+            height: img.naturalHeight || h,
+            uniqueBuckets: buckets.size,
+            skinRatio: total ? skinCount / total : 0,
+          },
+        });
       };
       img.src = reader.result;
     };
@@ -2406,9 +2437,11 @@ function isTrendSaved(trendId) {
 
 function renderExploreCardHtml(ex, { isSavedSection = false } = {}) {
   const gender = state.settings.explore_model_gender === "male" ? "male" : "female";
-  const isCustomDataImg = String(ex.imageUrl || "").startsWith("data:");
+  const tryOnImg = !isSavedSection ? state.tryOnImages?.[ex.id] : "";
+  const isCustomDataImg = String(tryOnImg || ex.imageUrl || "").startsWith("data:");
   const slug = String(ex.imageUrl || "").replace(/^\/explore\//, "").replace(/\.jpg$/, "");
-  const imgSrc = isCustomDataImg ? ex.imageUrl : `/explore/${gender}/${slug}.jpg`;
+  const imgSrc = tryOnImg || (isCustomDataImg ? ex.imageUrl : `/explore/${gender}/${slug}.jpg`);
+  const badgeText = tryOnImg ? "Try-On (My Photo)" : (ex.imageGeneratedByUserKey ? "My Gemini AI" : "AI Lookbook");
   const saved = isTrendSaved(ex.id);
   const pieces = Array.isArray(ex.pieces) ? ex.pieces : [];
   const palette = Array.isArray(ex.palette) ? ex.palette : [];
@@ -2422,7 +2455,7 @@ function renderExploreCardHtml(ex, { isSavedSection = false } = {}) {
           : `
       <div class="explore-lookbook-wrap">
         <img class="explore-lookbook-img" src="${esc(imgSrc)}" alt="${esc(ex.title)} (${gender} lookbook)" loading="lazy" />
-        <span class="explore-ai-badge">${ex.imageGeneratedByUserKey ? "My Gemini AI" : "AI Lookbook"}</span>
+        <span class="explore-ai-badge">${badgeText}</span>
       </div>`
       }
 
@@ -2474,7 +2507,8 @@ function renderExploreCardHtml(ex, { isSavedSection = false } = {}) {
           ${
             isSavedSection
               ? `<button type="button" class="btn btn-danger btn-sm" data-remove-saved-trend="${esc(ex.id)}">Remove</button>`
-              : `<button type="button" class="btn btn-secondary btn-sm" data-toggle-save-trend="${esc(ex.id)}">${saved ? "Saved ✓" : "Save Trend"}</button>`
+              : `<button type="button" class="btn btn-secondary btn-sm" data-tryon-trend="${esc(ex.id)}">Try On (My Photo)</button>
+                 <button type="button" class="btn btn-secondary btn-sm" data-toggle-save-trend="${esc(ex.id)}">${saved ? "Saved ✓" : "Save Trend"}</button>`
           }
         </div>
       </div>
@@ -3688,20 +3722,36 @@ function bindEvents() {
     e.target.value = "";
     if (!file) return;
     try {
-      const dataUrl = await compressModelPhotoFile(file);
+      toast("Checking that your photo shows a person...");
+      const { dataUrl, stats } = await compressModelPhotoFile(file);
+      const check = await api("/api/validate-person-photo", {
+        method: "POST",
+        body: JSON.stringify({
+          image_data: dataUrl,
+          stats,
+          gemini_api_key: state.settings.gemini_api_key || "",
+        }),
+      });
+      if (!check.valid) {
+        toast(check.reason || "Please upload a clear photo of a person.", true);
+        return;
+      }
       state.settings.explore_model_photo = dataUrl;
+      state.tryOnImages = {};
       applyAppearanceSettings();
       await persistSettingsOnly();
-      toast("Saved your custom model photo for Explore AI generation!");
+      toast("Person photo verified! Click 'Try On (My Photo)' on any weekly trend card.");
     } catch (err) {
-      toast(err.message || "Could not load photo.", true);
+      toast(err.message || "Could not verify person photo.", true);
     }
   });
 
   const removeCustomModelPhoto = async () => {
     if (!state.settings.explore_model_photo) return;
     state.settings.explore_model_photo = "";
+    state.tryOnImages = {};
     applyAppearanceSettings();
+    renderExploreGrid();
     await persistSettingsOnly();
     toast("Removed custom model photo.");
   };
@@ -3719,14 +3769,6 @@ function bindEvents() {
   });
 
   $("#explore-weekly-ai-btn")?.addEventListener("click", async () => {
-    const customPhoto = String(state.settings.explore_model_photo || "").trim();
-    const userKey = String(state.settings.gemini_api_key || "").trim();
-    if (customPhoto && !userKey) {
-      toast("Using your own model photo requires your own free Gemini API key in Settings.", true);
-      switchView("account");
-      $("#set-gemini-key")?.focus();
-      return;
-    }
     const btn = $("#explore-weekly-ai-btn");
     btn.disabled = true;
     btn.textContent = "Generating 10 Weekly Trends...";
@@ -3737,25 +3779,14 @@ function bindEvents() {
         body: JSON.stringify({
           week_key: weekKey,
           gender: state.settings.explore_model_gender || "female",
-          model_photo_data: customPhoto,
-          gemini_api_key: customPhoto ? userKey : "",
         }),
       });
       if (Array.isArray(data.looks) && data.looks.length) {
-        if (customPhoto) {
-          state.settings.weekly_trends = { week_key: weekKey, looks: data.looks };
-          await persistSettingsOnly();
-        } else {
-          state.siteWeeklyTrends = { week_key: weekKey, looks: data.looks };
-          state.settings.weekly_trends = null;
-          await persistSettingsOnly();
-        }
+        state.siteWeeklyTrends = { week_key: weekKey, looks: data.looks };
+        state.settings.weekly_trends = null;
+        await persistSettingsOnly();
         renderExploreGrid();
-        toast(
-          customPhoto
-            ? `Generated ${data.looks.length} weekly trends with your photo using your Gemini quota!`
-            : `Updated shared website Weekly 10 trends for ${weekKey}!`
-        );
+        toast(`Updated shared website Weekly 10 trends for ${weekKey}!`);
       }
     } catch (err) {
       toast(err.message, true);
@@ -3811,6 +3842,48 @@ function bindEvents() {
     const createBtn = e.target.closest("[data-create-from-explore]");
     if (createBtn) {
       applyExploreStyleToStylist(createBtn.dataset.createFromExplore);
+      return;
+    }
+    const tryOnBtn = e.target.closest("[data-tryon-trend]");
+    if (tryOnBtn) {
+      const id = tryOnBtn.dataset.tryonTrend;
+      const customPhoto = String(state.settings.explore_model_photo || "").trim();
+      if (!customPhoto) {
+        toast("Upload a photo of a person first using '+ My Model Photo' above.", true);
+        return;
+      }
+      const userKey = String(state.settings.gemini_api_key || "").trim();
+      if (!userKey) {
+        toast("Add your own free Gemini API key in Settings to generate a try-on image with your photo.", true);
+        switchView("account");
+        $("#set-gemini-key")?.focus();
+        return;
+      }
+      const found = getWeeklyTrendsPool().find((t) => t.id === id);
+      if (!found) return;
+      tryOnBtn.disabled = true;
+      tryOnBtn.textContent = "Generating...";
+      try {
+        const res = await api("/api/explore-tryon", {
+          method: "POST",
+          body: JSON.stringify({
+            title: found.title,
+            pieces: found.pieces || [],
+            model_photo_data: customPhoto,
+            gemini_api_key: userKey,
+          }),
+        });
+        if (res.imageUrl) {
+          state.tryOnImages[id] = res.imageUrl;
+          renderExploreGrid();
+          toast(`Generated "${found.title}" on your photo using your Gemini quota!`);
+        }
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        tryOnBtn.disabled = false;
+        tryOnBtn.textContent = "Try On (My Photo)";
+      }
       return;
     }
     const saveBtn = e.target.closest("[data-toggle-save-trend]");

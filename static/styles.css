@@ -2667,6 +2667,7 @@ button, input, select, textarea {
   display: flex;
   gap: 8px;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 .explore-footer-actions .btn-primary {

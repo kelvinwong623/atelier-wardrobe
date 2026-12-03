@@ -5,9 +5,11 @@ import {
   analyzeGarment,
   DEFAULT_SUBCATEGORIES,
   generateExploreLook,
+  generateTrendTryOn,
   generateWeeklyExploreLooks,
   recommendOutfits,
   TREND_PROFILES,
+  validatePersonPhoto,
 } from "../_lib/ai_stylist.js";
 import { FASHION_COLORS } from "../_lib/color_utils.js";
 import { buildStarterBundle } from "../_lib/starter_wardrobe.js";
@@ -102,6 +104,30 @@ export async function onRequest(context) {
         }
       }
 
+      if (path === "/api/validate-person-photo") {
+        const result = await validatePersonPhoto({
+          imageData: String(body.image_data || ""),
+          geminiApiKey: String(body.gemini_api_key || ""),
+          stats: body.stats || null,
+        });
+        if (!result.valid) result.error = result.reason;
+        return jsonResponse(result.valid ? 200 : 400, result);
+      }
+
+      if (path === "/api/explore-tryon") {
+        try {
+          const result = await generateTrendTryOn({
+            title: String(body.title || ""),
+            pieces: Array.isArray(body.pieces) ? body.pieces : [],
+            modelPhotoData: String(body.model_photo_data || ""),
+            geminiApiKey: String(body.gemini_api_key || ""),
+          });
+          return jsonResponse(200, result);
+        } catch (err) {
+          return jsonResponse(400, { error: err.message || "Try-on generation failed." });
+        }
+      }
+
       return jsonResponse(404, { error: "Endpoint not found." });
     }
 
@@ -127,7 +153,7 @@ export async function onRequest(context) {
         return jsonResponse(access.allowed ? 200 : 403, access);
       }
 
-      if (path === "/api/analyze" || path === "/api/recommend" || path === "/api/explore-generate" || path === "/api/explore-weekly") {
+      if (path === "/api/analyze" || path === "/api/recommend" || path === "/api/explore-generate" || path === "/api/explore-weekly" || path === "/api/validate-person-photo" || path === "/api/explore-tryon") {
         const userEmail = String(
           request.headers.get("X-Atelier-User-Email") || body.user_email || ""
         );
@@ -222,6 +248,30 @@ export async function onRequest(context) {
           return jsonResponse(200, { looks, shared_on_site: !modelPhoto.trim() });
         } catch (err) {
           return jsonResponse(400, { error: err.message || "Weekly trends generation failed." });
+        }
+      }
+
+      if (path === "/api/validate-person-photo") {
+        const result = await validatePersonPhoto({
+          imageData: String(body.image_data || ""),
+          geminiApiKey: String(body.gemini_api_key || ""),
+          stats: body.stats || null,
+        });
+        if (!result.valid) result.error = result.reason;
+        return jsonResponse(result.valid ? 200 : 400, result);
+      }
+
+      if (path === "/api/explore-tryon") {
+        try {
+          const result = await generateTrendTryOn({
+            title: String(body.title || ""),
+            pieces: Array.isArray(body.pieces) ? body.pieces : [],
+            modelPhotoData: String(body.model_photo_data || ""),
+            geminiApiKey: String(body.gemini_api_key || ""),
+          });
+          return jsonResponse(200, result);
+        } catch (err) {
+          return jsonResponse(400, { error: err.message || "Try-on generation failed." });
         }
       }
 

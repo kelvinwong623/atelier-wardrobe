@@ -22,8 +22,10 @@ from app.ai_stylist import (
     TREND_PROFILES,
     analyze_garment,
     generate_explore_look,
+    generate_trend_tryon,
     generate_weekly_explore_looks,
     recommend_outfits,
+    validate_person_photo,
 )
 from app.color_utils import FASHION_COLORS
 from app.starter_wardrobe import build_starter_bundle
@@ -314,6 +316,40 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                             encoding="utf-8",
                         )
                     self._send_json(200, {"looks": looks, "shared_on_site": not model_photo.strip()})
+                except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
+                return
+
+            if path == "/api/validate-person-photo":
+                user_email = self.headers.get("X-Atelier-User-Email") or body.get("user_email") or ""
+                access = evaluate_access(str(user_email))
+                if not access["allowed"]:
+                    self._send_json(403, access)
+                    return
+                res = validate_person_photo(
+                    image_data=str(body.get("image_data", "")),
+                    gemini_api_key=str(body.get("gemini_api_key", "")),
+                    stats=body.get("stats") if isinstance(body.get("stats"), dict) else None,
+                )
+                if not res.get("valid"):
+                    res["error"] = res.get("reason") or "Invalid person photo."
+                self._send_json(200 if res.get("valid") else 400, res)
+                return
+
+            if path == "/api/explore-tryon":
+                user_email = self.headers.get("X-Atelier-User-Email") or body.get("user_email") or ""
+                access = evaluate_access(str(user_email))
+                if not access["allowed"]:
+                    self._send_json(403, access)
+                    return
+                try:
+                    res = generate_trend_tryon(
+                        title=str(body.get("title", "")),
+                        pieces=body.get("pieces") if isinstance(body.get("pieces"), list) else [],
+                        model_photo_data=str(body.get("model_photo_data", "")),
+                        gemini_api_key=str(body.get("gemini_api_key", "")),
+                    )
+                    self._send_json(200, res)
                 except ValueError as exc:
                     self._send_json(400, {"error": str(exc)})
                 return

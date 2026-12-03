@@ -1104,3 +1104,83 @@ def generate_weekly_explore_looks(
             }
         )
     return looks
+
+
+def validate_person_photo(
+    image_data: str = "",
+    gemini_api_key: str = "",
+    stats: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Verify that an uploaded reference photo contains a usable person."""
+    raw = (image_data or "").strip()
+    if not raw:
+        return {"valid": False, "reason": "Invalid or empty image file."}
+    mime = "image/jpeg"
+    b64 = raw
+    if raw.startswith("data:") and "," in raw:
+        header, b64 = raw.split(",", 1)
+        m = re.search(r"data:([^;]+)", header)
+        if m:
+            mime = m.group(1)
+    if not b64:
+        return {"valid": False, "reason": "Invalid or empty image file."}
+
+    api_key = (gemini_api_key or "").strip()
+    if api_key:
+        prompt = (
+            "Inspect this image. Determine if it clearly shows a real or illustrated PERSON (human) "
+            "whose face/body can be used as a fashion model reference to generate an outfit lookbook photo.\n"
+            'Return ONLY JSON: {"is_person": true/false, "usable": true/false, "reason": "short 1-sentence explanation"}'
+        )
+        res = _call_gemini(api_key, prompt, image_b64=b64, mime_type=mime, timeout=15)
+        if res is not None:
+            ok = bool(res.get("is_person") and res.get("usable"))
+            return {
+                "valid": ok,
+                "source": "gemini",
+                "reason": "Person verified for trend try-on."
+                if ok
+                else str(res.get("reason") or "No clear person detected in this photo. Please upload a photo of a person."),
+            }
+
+    if isinstance(stats, dict):
+        w = int(stats.get("width") or 0)
+        h = int(stats.get("height") or 0)
+        unique_buckets = int(stats.get("uniqueBuckets") or 0)
+        skin_ratio = float(stats.get("skinRatio") or 0)
+        if w < 150 or h < 150:
+            return {"valid": False, "source": "local", "reason": "Photo is too small. Please upload a clearer photo of a person (at least 150×150)."}
+        if unique_buckets < 12:
+            return {"valid": False, "source": "local", "reason": "This looks like a flat or blank graphic rather than a photo of a person."}
+        if skin_ratio < 0.015:
+            return {"valid": False, "source": "local", "reason": "Could not detect a person in this photo. Please upload a clear photo of a person."}
+
+    return {"valid": True, "source": "local", "reason": "Photo looks valid for trend try-on."}
+
+
+def generate_trend_tryon(
+    title: str = "",
+    pieces: Optional[List[Dict[str, Any]]] = None,
+    model_photo_data: str = "",
+    gemini_api_key: str = "",
+) -> Dict[str, str]:
+    """Generate a single weekly trend lookbook image wearing the trend on the user's photo (user's Gemini quota)."""
+    api_key = (gemini_api_key or "").strip()
+    if not api_key:
+        raise ValueError("Add your own free Gemini API key in Settings to generate a try-on image with your photo.")
+    if not (model_photo_data or "").strip():
+        raise ValueError("Upload a photo of a person first using '+ My Model Photo'.")
+    pieces_desc = ", ".join(
+        f"{p.get('colorName', '')} {p.get('name', '')}".strip()
+        for p in (pieces or [])
+        if isinstance(p, dict)
+    )
+    prompt = (
+        f"Using the person in the provided reference photo as the model (preserving their face, likeness, hair, and build), "
+        f'generate a full-body editorial fashion lookbook photograph of this exact person wearing the "{title}" outfit: {pieces_desc}. '
+        "Minimalist architectural background, natural editorial lighting, sharp focus, no text or watermarks."
+    )
+    img = _call_gemini_image(api_key, prompt, model_photo_data)
+    if not img:
+        raise ValueError("Could not generate try-on image with your Gemini API key. Make sure your key has Gemini image generation enabled.")
+    return {"imageUrl": img}
