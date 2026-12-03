@@ -382,6 +382,7 @@ code {
   min-height: 100vh;
   display: flex;
   padding-left: 248px;
+  transition: padding-left 0.18s ease;
 }
 
 /* Desktop Sidebar */
@@ -399,10 +400,69 @@ code {
   height: 100vh;
   overflow-y: auto;
   z-index: 30;
+  transition: width 0.18s ease, padding 0.18s ease;
 }
 .sidebar-top {
   padding: 0 8px 20px;
   border-bottom: 1px solid var(--border);
+}
+.sidebar-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sidebar-toggle-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.18s ease;
+}
+.sidebar-toggle-btn:hover {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.app-shell.sidebar-collapsed {
+  padding-left: 78px;
+}
+.app-shell.sidebar-collapsed .sidebar {
+  width: 78px;
+  padding: 18px 10px;
+}
+.app-shell.sidebar-collapsed .sidebar-top {
+  padding: 0 0 14px;
+}
+.app-shell.sidebar-collapsed .sidebar-brand-row {
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.app-shell.sidebar-collapsed .sidebar-top .brand-mark span,
+.app-shell.sidebar-collapsed .brand-sub,
+.app-shell.sidebar-collapsed .nav-btn > span,
+.app-shell.sidebar-collapsed .nav-btn .nav-badge,
+.app-shell.sidebar-collapsed #sidebar-storage-pill,
+.app-shell.sidebar-collapsed .user-pill-meta {
+  display: none !important;
+}
+.app-shell.sidebar-collapsed .sidebar-toggle-btn svg {
+  transform: rotate(180deg);
+}
+.app-shell.sidebar-collapsed .nav-btn {
+  justify-content: center;
+  padding: 10px;
+}
+.app-shell.sidebar-collapsed .user-pill {
+  justify-content: center;
+  padding: 4px 0;
 }
 .side-nav {
   margin-top: 18px;

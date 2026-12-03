@@ -3656,6 +3656,30 @@ function bindEvents() {
       switchView(jump.dataset.viewJump);
     }
   });
+  $$(".side-nav .nav-btn").forEach((btn) => {
+    const lbl = btn.querySelector("span")?.textContent?.trim();
+    if (lbl && !btn.title) btn.title = lbl;
+  });
+
+  function applySidebarCollapsed(collapsed) {
+    const shell = $("#app-shell");
+    const toggleBtn = $("#sidebar-toggle-btn");
+    if (!shell) return;
+    shell.classList.toggle("sidebar-collapsed", Boolean(collapsed));
+    if (toggleBtn) {
+      toggleBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      toggleBtn.title = collapsed ? "Expand sidebar" : "Minimize sidebar";
+      toggleBtn.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Minimize sidebar");
+    }
+  }
+
+  applySidebarCollapsed(localStorage.getItem("atelier_sidebar_collapsed") === "true");
+  $("#sidebar-toggle-btn")?.addEventListener("click", () => {
+    const next = !$("#app-shell")?.classList.contains("sidebar-collapsed");
+    localStorage.setItem("atelier_sidebar_collapsed", next ? "true" : "false");
+    applySidebarCollapsed(next);
+  });
+
   $$("[data-view]").forEach((btn) => {
     btn.addEventListener("click", () => switchView(btn.dataset.view));
   });
