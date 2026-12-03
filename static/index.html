@@ -760,15 +760,15 @@
           <p>Wardrobe Piece Suggester is available exclusively for Tier 2 allowlisted accounts. All Tier 1 wardrobe, scanning, styling, and trends features remain available on your account.</p>
         </div>
 
-        <div id="suggester-body" class="stack-form">
-          <form id="suggester-form" class="card stack-form">
+        <div id="suggester-body" class="suggester-layout">
+          <form id="suggester-form" class="card suggester-form-card">
             <label class="field">
-              <span>Ask the Piece Suggester (Item Type, Cost, Deals, Colors, Weather, or Style)</span>
-              <textarea id="suggester-note" rows="3" placeholder="e.g. Suggest a rain-ready jacket under $120 on sale that pairs with my indigo jeans, or a bold-color sweater I wouldn't normally pick..."></textarea>
+              <span>Ask the Piece Suggester</span>
+              <textarea id="suggester-note" rows="3" placeholder="Describe what you're looking for — item type, budget, deals, colors, weather, or pieces to pair with (e.g. a rain-ready jacket under $120 that pairs with my indigo jeans)..."></textarea>
             </label>
-            <div class="two-col">
+            <div class="suggester-filters-row">
               <label class="field">
-                <span>Suggestion Goal</span>
+                <span>Goal</span>
                 <select id="suggester-goal">
                   <option value="expand_style">Explore New Styles &amp; Trends</option>
                   <option value="fill_gaps">Fill Closet &amp; Weather Gaps</option>
@@ -776,13 +776,11 @@
                 </select>
               </label>
               <label class="field">
-                <span>Target Fashion Trend</span>
+                <span>Trend</span>
                 <select id="suggester-trend"></select>
               </label>
-            </div>
-            <div class="two-col">
               <label class="field">
-                <span>Category Focus</span>
+                <span>Category</span>
                 <select id="suggester-category">
                   <option value="all">Any Category</option>
                   <option value="tops">Tops</option>
@@ -794,7 +792,7 @@
                 </select>
               </label>
               <label class="field">
-                <span>Max Budget (Optional)</span>
+                <span>Max Budget</span>
                 <select id="suggester-budget">
                   <option value="">Any Budget</option>
                   <option value="$50">Under $50</option>
@@ -804,25 +802,26 @@
                 </select>
               </label>
             </div>
-            <div style="display:flex;justify-content:flex-end;">
+            <div class="suggester-form-actions">
+              <span class="muted suggester-form-hint">Optional filters help narrow down style, category, and price.</span>
               <button type="submit" id="suggester-btn" class="btn btn-primary">Suggest Pieces for My Closet</button>
             </div>
           </form>
 
-          <div id="saved-ideas-section" class="card stack-form">
-            <div class="trip-summary-top">
+          <div id="suggester-results" class="stack-form"></div>
+
+          <section id="saved-ideas-section" class="card suggester-wishlist-card">
+            <div class="suggester-wishlist-head">
               <div>
                 <h3 style="margin:0;">Saved Wishlist Ideas <span id="saved-ideas-count" class="nav-badge">0</span></h3>
-                <p class="view-sub">Bookmark suggested pieces you want to look for or try next.</p>
+                <p class="view-sub">Pieces you bookmarked to look for or try next.</p>
               </div>
             </div>
-            <div id="saved-ideas-empty" class="info-banner">
-              No saved piece ideas yet. Generate suggestions below and click <strong>Save Idea</strong> on any piece.
+            <div id="saved-ideas-empty" class="suggester-wishlist-empty">
+              No saved piece ideas yet. Generate suggestions above and click <strong>Save Idea</strong> on any piece.
             </div>
-            <div id="saved-ideas-list" class="saved-trips-grid"></div>
-          </div>
-
-          <div id="suggester-results" class="stack-form"></div>
+            <div id="saved-ideas-list" class="suggester-wishlist-list"></div>
+          </section>
         </div>
       </section>
 

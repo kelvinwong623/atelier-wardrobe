@@ -4861,28 +4861,33 @@ function bindEvents() {
     const ideas = Array.isArray(state.settings.saved_piece_ideas) ? state.settings.saved_piece_ideas : [];
     countEl.textContent = String(ideas.length);
     emptyEl.classList.toggle("hidden", ideas.length > 0);
+    listEl.classList.toggle("hidden", ideas.length === 0);
     if (!ideas.length) {
       listEl.innerHTML = "";
       return;
     }
     listEl.innerHTML = ideas
-      .map(
-        (it) => `
-          <article class="saved-trip-card">
-            <div class="suggester-swatch-title">
-              <div class="suggester-swatch" style="background:${esc(it.color_hex || "#556B2F")}"></div>
-              <div>
-                <strong>${esc(it.name)}</strong>
-                <p class="muted" style="margin:2px 0 0;font-size:0.78rem;">${esc(it.category || "")} · ${esc(it.color_name || "")} · ${esc(it.trend_tag || "")}</p>
+      .map((it) => {
+        const firstLink = Array.isArray(it.shop_links) && it.shop_links.length ? it.shop_links[0] : null;
+        return `
+          <article class="suggester-wishlist-item">
+            <div class="suggester-wishlist-main">
+              <div class="suggester-swatch-title">
+                <div class="suggester-swatch" style="background:${esc(it.color_hex || "#556B2F")}"></div>
+                <div>
+                  <strong>${esc(it.name)}</strong>
+                  <p class="muted" style="margin:2px 0 0;font-size:0.78rem;">${esc(it.category || "")} · ${esc(it.color_name || "")}${it.trend_tag ? ` · ${esc(it.trend_tag)}` : ""}${it.est_price ? ` · Est. ${esc(it.est_price)}` : ""}</p>
+                </div>
               </div>
+              ${it.why_it_fits ? `<p class="muted" style="margin:0;font-size:0.82rem;line-height:1.4;">${esc(it.why_it_fits)}</p>` : ""}
             </div>
-            <p class="muted" style="margin:0;font-size:0.82rem;">${esc(it.why_it_fits || "")}</p>
-            <div class="saved-trip-actions">
+            <div class="suggester-card-actions">
+              ${firstLink ? `<a class="shop-link-pill" href="${esc(firstLink.url)}" target="_blank" rel="noopener noreferrer">${esc(firstLink.label)} ↗</a>` : ""}
               <button type="button" class="btn btn-sm btn-danger" data-remove-idea="${esc(it.id)}">Remove</button>
             </div>
           </article>
-        `
-      )
+        `;
+      })
       .join("");
 
     listEl.querySelectorAll("[data-remove-idea]").forEach((btn) => {
@@ -4940,28 +4945,28 @@ function bindEvents() {
                   <small class="muted">${esc(s.category || "")} · ${esc(s.subcategory || "")} · ${esc(s.color_name || "")}</small>
                 </div>
               </div>
-              <span class="source-pill">+${Number(s.outfits_unlocked || 4)} Outfits</span>
+              <div class="suggester-card-badges">
+                <span class="mini-tag">${esc(s.trend_tag || data.trend_label || "")}</span>
+                ${s.est_price ? `<span class="stat-pill">Est. <strong>${esc(s.est_price)}</strong></span>` : ""}
+                <span class="source-pill">+${Number(s.outfits_unlocked || 4)} Outfits</span>
+              </div>
             </div>
-            <div class="trip-summary-pills">
-              <span class="mini-tag">${esc(s.trend_tag || data.trend_label || "")}</span>
-              ${s.est_price ? `<span class="stat-pill">Est. <strong>${esc(s.est_price)}</strong></span>` : ""}
-            </div>
-            <p style="margin:0;font-size:0.88rem;line-height:1.45;">${esc(s.why_it_fits || "")}</p>
-            ${s.deal_tip ? `<p class="muted" style="margin:0;font-size:0.8rem;">💡 ${esc(s.deal_tip)}</p>` : ""}
-            ${
-              pairsHtml
-                ? `<div><small class="muted" style="display:block;margin-bottom:4px;">Pairs with in your closet:</small><div class="suggester-pairs">${pairsHtml}</div></div>`
-                : ""
-            }
-            ${
-              shopLinksHtml
-                ? `<div><small class="muted" style="display:block;margin-bottom:4px;">Find online / check deals:</small><div class="suggester-shop-links">${shopLinksHtml}</div></div>`
-                : ""
-            }
-            <div style="margin-top:auto;padding-top:4px;">
-              <button type="button" class="btn btn-sm btn-primary" data-save-idea-id="${esc(s.id)}" ${isSaved ? "disabled" : ""}>
-                ${isSaved ? "Saved to Wishlist ✓" : "Save Idea"}
-              </button>
+            <p class="suggester-why">${esc(s.why_it_fits || "")}</p>
+            ${s.deal_tip ? `<p class="suggester-deal-tip">💡 ${esc(s.deal_tip)}</p>` : ""}
+            <div class="suggester-card-footer">
+              <div class="suggester-pairs-wrap">
+                ${
+                  pairsHtml
+                    ? `<small class="muted">Pairs with in your closet:</small><div class="suggester-pairs">${pairsHtml}</div>`
+                    : ""
+                }
+              </div>
+              <div class="suggester-card-actions">
+                ${shopLinksHtml}
+                <button type="button" class="btn btn-sm btn-primary" data-save-idea-id="${esc(s.id)}" ${isSaved ? "disabled" : ""}>
+                  ${isSaved ? "Saved ✓" : "Save Idea"}
+                </button>
+              </div>
             </div>
           </article>
         `;
@@ -4969,7 +4974,7 @@ function bindEvents() {
       .join("");
 
     root.innerHTML = `
-      <div class="card trip-summary-top">
+      <div class="suggester-results-head">
         <div>
           <h3 style="margin:0;">Recommended Additions (${suggestions.length})</h3>
           <p class="muted" style="margin:2px 0 0;font-size:0.84rem;">
@@ -4997,7 +5002,7 @@ function bindEvents() {
           renderSavedPieceIdeas();
         }
         btn.disabled = true;
-        btn.textContent = "Saved to Wishlist ✓";
+        btn.textContent = "Saved ✓";
         toast(`Saved "${idea.name}" to your Wishlist Ideas!`);
       });
     });
