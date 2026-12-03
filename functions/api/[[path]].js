@@ -280,6 +280,9 @@ export async function onRequest(context) {
           wardrobe,
           goal: String(body.goal || "expand_style"),
           trend: String(body.trend || "balanced"),
+          category: String(body.category || "all"),
+          dealPref: String(body.deal_pref || "any"),
+          maxBudget: String(body.max_budget || ""),
           styleNote: String(body.style_note || ""),
           geminiApiKey: String(body.gemini_api_key || ""),
         });

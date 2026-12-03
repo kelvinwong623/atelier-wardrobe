@@ -4885,6 +4885,12 @@ function bindEvents() {
         const pairsHtml = (s.pairs_with || [])
           .map((p) => `<span class="stat-pill">${esc(p)}</span>`)
           .join("");
+        const shopLinksHtml = (s.shop_links || [])
+          .map(
+            (lnk) =>
+              `<a class="shop-link-pill" href="${esc(lnk.url)}" target="_blank" rel="noopener noreferrer">${esc(lnk.label)} ↗</a>`
+          )
+          .join("");
         return `
           <article class="card suggester-card">
             <div class="suggester-card-head">
@@ -4899,11 +4905,18 @@ function bindEvents() {
             </div>
             <div class="trip-summary-pills">
               <span class="mini-tag">${esc(s.trend_tag || data.trend_label || "")}</span>
+              ${s.est_price ? `<span class="stat-pill">Est. <strong>${esc(s.est_price)}</strong></span>` : ""}
             </div>
             <p style="margin:0;font-size:0.88rem;line-height:1.45;">${esc(s.why_it_fits || "")}</p>
+            ${s.deal_tip ? `<p class="muted" style="margin:0;font-size:0.8rem;">💡 ${esc(s.deal_tip)}</p>` : ""}
             ${
               pairsHtml
                 ? `<div><small class="muted" style="display:block;margin-bottom:4px;">Pairs with in your closet:</small><div class="suggester-pairs">${pairsHtml}</div></div>`
+                : ""
+            }
+            ${
+              shopLinksHtml
+                ? `<div><small class="muted" style="display:block;margin-bottom:4px;">Find online / check deals:</small><div class="suggester-shop-links">${shopLinksHtml}</div></div>`
                 : ""
             }
             <div style="margin-top:auto;padding-top:4px;">
@@ -4945,6 +4958,15 @@ function bindEvents() {
     });
   }
 
+  $("#suggester-quick-pills")?.addEventListener("click", (e) => {
+    const pill = e.target.closest(".pill[data-sug-prompt]");
+    if (!pill) return;
+    if ($("#suggester-note")) {
+      $("#suggester-note").value = pill.dataset.sugPrompt || "";
+      $("#suggester-note").focus();
+    }
+  });
+
   $("#suggester-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!hasPieceSuggesterAccess()) {
@@ -4962,6 +4984,9 @@ function bindEvents() {
           wardrobe: lightWardrobe,
           goal: $("#suggester-goal").value || "expand_style",
           trend: $("#suggester-trend").value || "balanced",
+          category: $("#suggester-category")?.value || "all",
+          deal_pref: $("#suggester-deals")?.value || "any",
+          max_budget: $("#suggester-budget")?.value || "",
           style_note: $("#suggester-note").value.trim(),
           gemini_api_key: getUserGeminiKey(),
         }),

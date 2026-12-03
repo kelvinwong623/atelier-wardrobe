@@ -1430,10 +1430,32 @@ export async function planTripPacking({
   };
 }
 
+function buildShopLinks(queryText, wantsDeals = false) {
+  const q = encodeURIComponent(String(queryText || "").trim());
+  const dealQ = encodeURIComponent(`${String(queryText || "").trim()} sale deal`.trim());
+  const links = [
+    {
+      label: wantsDeals ? "Google Shopping (Deals)" : "Google Shopping",
+      url: wantsDeals
+        ? `https://www.google.com/search?tbm=shop&tbs=mr:1,sales:1&q=${q}`
+        : `https://www.google.com/search?tbm=shop&q=${q}`,
+    },
+    { label: "Uniqlo", url: `https://www.uniqlo.com/us/en/search?q=${q}` },
+    wantsDeals
+      ? { label: "Nordstrom Rack (Deals)", url: `https://www.nordstromrack.com/sr?keyword=${q}` }
+      : { label: "Nordstrom", url: `https://www.nordstrom.com/sr?keyword=${q}` },
+    { label: "eBay / Resale", url: `https://www.ebay.com/sch/i.html?_nkw=${wantsDeals ? dealQ : q}` },
+  ];
+  return links;
+}
+
 export async function suggestWardrobeAdditions({
   wardrobe = [],
   goal = "expand_style",
   trend = "balanced",
+  category = "all",
+  dealPref = "any",
+  maxBudget = "",
   styleNote = "",
   geminiApiKey = "",
 }) {
@@ -1470,6 +1492,9 @@ export async function suggestWardrobeAdditions({
   };
 
   const trendObj = TREND_PROFILES[trend] || TREND_PROFILES.balanced;
+  const lowNote = String(styleNote || "").toLowerCase();
+  const wantsDeals = dealPref === "deals" || /\b(deal|deals|sale|discount|cheap|budget|affordable|clearance|outlet)\b/.test(lowNote);
+  const cleanCat = CATEGORIES.includes(category) ? category : "all";
   const apiKey = String(geminiApiKey || "").trim();
   let aiWarning = null;
 
@@ -1483,27 +1508,36 @@ export async function suggestWardrobeAdditions({
     };
     const prompt =
       `You are a personal fashion stylist helping a user discover new pieces to add to their wardrobe.\n` +
-      `Goal: ${goal} (expand_style = push them toward fresh silhouettes/colors/trends they may not have thought would look great on them; fill_gaps = cover missing essentials/weather; unlock_outfits = maximize pairings).\n` +
+      `Goal: ${goal} (expand_style = fresh silhouettes/colors/trends; fill_gaps = missing essentials/weather; unlock_outfits = maximize pairings).\n` +
       `Target trend: ${trendObj.label} — ${trendObj.description}\n` +
-      (styleNote ? `User note: "${styleNote}"\n` : "") +
+      (cleanCat !== "all" ? `Requested category: ${cleanCat}\n` : "") +
+      `Deal preference: ${dealPref}${maxBudget ? `, Max budget: ${maxBudget}` : ""}\n` +
+      (styleNote ? `User request/context: "${styleNote}"\n` : "") +
       `Current closet: ${JSON.stringify(closetSummary)}\n` +
-      "Return ONLY valid JSON with 4 to 5 specific piece suggestions:\n" +
-      '{"suggestions":[{"name":"piece name","category":"tops|bottoms|outerwear|dresses|shoes|accessories","subcategory":"specific type","color_name":"Color","color_hex":"#HEX","why_it_fits":"2 sentences explaining why it looks great and expands their style","pairs_with":["exact item name from sample_items"],"outfits_unlocked":5,"trend_tag":"trend label"}]}';
+      "Return ONLY valid JSON with 4 specific piece suggestions:\n" +
+      '{"suggestions":[{"name":"piece name","category":"tops|bottoms|outerwear|dresses|shoes|accessories","subcategory":"specific type","color_name":"Color","color_hex":"#HEX","est_price":"e.g. $65-$110","deal_tip":"short tip on finding deals or quality value","search_query":"concise shopping search query","why_it_fits":"2 sentences explaining why it looks great and fits their request","pairs_with":["exact item name from sample_items"],"outfits_unlocked":5,"trend_tag":"trend label"}]}';
 
     const aiRes = await callGeminiWithError(apiKey, prompt);
     if (aiRes.data && Array.isArray(aiRes.data.suggestions) && aiRes.data.suggestions.length) {
-      const cleaned = aiRes.data.suggestions.slice(0, 5).map((s, idx) => ({
-        id: `sug-ai-${Date.now()}-${idx}`,
-        name: String(s.name || "Curated Piece"),
-        category: CATEGORIES.includes(s.category) ? s.category : "tops",
-        subcategory: String(s.subcategory || "Editorial Piece"),
-        color_name: String(s.color_name || "Olive"),
-        color_hex: /^#[0-9a-f]{6}$/i.test(String(s.color_hex || "")) ? s.color_hex : "#556B2F",
-        why_it_fits: String(s.why_it_fits || "Expands your wardrobe silhouette and pairs smoothly with your existing neutrals."),
-        pairs_with: Array.isArray(s.pairs_with) ? s.pairs_with.map(String).slice(0, 3) : pickPairings(["bottoms", "tops", "shoes"]),
-        outfits_unlocked: Math.max(2, Math.min(20, Number(s.outfits_unlocked) || 5)),
-        trend_tag: String(s.trend_tag || trendObj.label),
-      }));
+      const cleaned = aiRes.data.suggestions.slice(0, 5).map((s, idx) => {
+        const name = String(s.name || "Curated Piece");
+        const query = String(s.search_query || name).trim();
+        return {
+          id: `sug-ai-${Date.now()}-${idx}`,
+          name,
+          category: CATEGORIES.includes(s.category) ? s.category : "tops",
+          subcategory: String(s.subcategory || "Editorial Piece"),
+          color_name: String(s.color_name || "Olive"),
+          color_hex: /^#[0-9a-f]{6}$/i.test(String(s.color_hex || "")) ? s.color_hex : "#556B2F",
+          est_price: String(s.est_price || (maxBudget ? `Within ${maxBudget}` : "$60–$120")),
+          deal_tip: String(s.deal_tip || (wantsDeals ? "Check end-of-season sales, outlet stores, or price-drop alerts." : "Prioritize natural fibers and versatile tailoring.")),
+          shop_links: buildShopLinks(query, wantsDeals),
+          why_it_fits: String(s.why_it_fits || "Expands your wardrobe silhouette and pairs smoothly with your existing neutrals."),
+          pairs_with: Array.isArray(s.pairs_with) ? s.pairs_with.map(String).slice(0, 3) : pickPairings(["bottoms", "tops", "shoes"]),
+          outfits_unlocked: Math.max(2, Math.min(20, Number(s.outfits_unlocked) || 5)),
+          trend_tag: String(s.trend_tag || trendObj.label),
+        };
+      });
       return {
         source: "gemini",
         goal,
@@ -1597,13 +1631,35 @@ export async function suggestWardrobeAdditions({
     },
   ];
 
-  pool.sort((a, b) => b.priority - a.priority);
+  const budgetText = maxBudget ? `Target ${maxBudget}` : wantsDeals ? "$35–$85 (on sale)" : "$65–$140";
+  const tagged = pool.map((item) => {
+    let score = item.priority;
+    if (cleanCat !== "all") score += item.category === cleanCat ? 60 : -40;
+    const text = `${item.name} ${item.subcategory} ${item.color_name} ${item.why_it_fits} ${item.trend_tag}`.toLowerCase();
+    if (lowNote) {
+      for (const w of lowNote.split(/[^a-z0-9]+/).filter((x) => x.length >= 3)) {
+        if (text.includes(w) || item.category.includes(w)) score += 20;
+      }
+    }
+    return {
+      ...item,
+      est_price: item.est_price || budgetText,
+      deal_tip:
+        item.deal_tip ||
+        (wantsDeals
+          ? "Check seasonal sales, Nordstrom Rack, or Uniqlo promos for 25–40% off."
+          : "Focus on breathable natural fibers and versatile cut."),
+      shop_links: buildShopLinks(item.name, wantsDeals),
+      _score: score,
+    };
+  });
+  tagged.sort((a, b) => b._score - a._score);
   return {
     source: "smart-engine",
     goal,
     trend_label: trendObj.label,
     closet_snapshot: { total, neutral_pct: neutralPct, accent_pct: accentPct, rain_ready: rainReady },
-    suggestions: pool.slice(0, 4),
+    suggestions: tagged.slice(0, 4),
     ...(aiWarning ? { ai_warning: aiWarning } : {}),
   };
 }

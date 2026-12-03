@@ -757,24 +757,62 @@
 
         <div id="suggester-body" class="stack-form">
           <form id="suggester-form" class="card stack-form">
-            <div class="two-col">
+            <label class="field">
+              <span>Ask the Piece Suggester (Item Type, Cost, Deals, Colors, Weather, or Style)</span>
+              <textarea id="suggester-note" rows="3" placeholder="e.g. Suggest a rain-ready jacket under $120 on sale that pairs with my indigo jeans, or a bold-color sweater I wouldn't normally pick..."></textarea>
+            </label>
+            <div class="quick-pills" id="suggester-quick-pills">
+              <button type="button" class="pill" data-sug-prompt="Rain-ready outerwear on sale under $120 that works with my daily jeans and sneakers">Rainwear on sale</button>
+              <button type="button" class="pill" data-sug-prompt="A bold-color top or sweater under $80 that pushes my comfort zone beyond neutrals">Bold color top</button>
+              <button type="button" class="pill" data-sug-prompt="Versatile smart-casual shoes for work and dinner, open to outlet deals">Smart-casual shoes</button>
+              <button type="button" class="pill" data-sug-prompt="Relaxed wide-leg trousers in a light neutral tone for spring and fall">Light neutral trousers</button>
+            </div>
+            <div class="three-col">
               <label class="field">
                 <span>Suggestion Goal</span>
                 <select id="suggester-goal">
-                  <option value="expand_style">Explore New Styles &amp; Trends (Push Comfort Zone)</option>
+                  <option value="expand_style">Explore New Styles &amp; Trends</option>
                   <option value="fill_gaps">Fill Closet &amp; Weather Gaps</option>
-                  <option value="unlock_outfits">Maximize New Outfit Combinations</option>
+                  <option value="unlock_outfits">Maximize Outfit Combinations</option>
                 </select>
               </label>
               <label class="field">
                 <span>Target Fashion Trend</span>
                 <select id="suggester-trend"></select>
               </label>
+              <label class="field">
+                <span>Category Focus</span>
+                <select id="suggester-category">
+                  <option value="all">Any Category</option>
+                  <option value="tops">Tops</option>
+                  <option value="bottoms">Bottoms</option>
+                  <option value="outerwear">Outerwear</option>
+                  <option value="dresses">Dresses</option>
+                  <option value="shoes">Shoes</option>
+                  <option value="accessories">Accessories</option>
+                </select>
+              </label>
             </div>
-            <label class="field">
-              <span>Style Preference or Curiosity (Optional)</span>
-              <input type="text" id="suggester-note" placeholder="e.g. I usually wear dark neutrals, open to trying bolder colors or relaxed tailoring..." />
-            </label>
+            <div class="two-col">
+              <label class="field">
+                <span>Deal Preference</span>
+                <select id="suggester-deals">
+                  <option value="any">Any (Deals or Full Price)</option>
+                  <option value="deals">On Sale &amp; Deals Only</option>
+                  <option value="investment">Full Price / Quality Investment</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Max Budget (Optional)</span>
+                <select id="suggester-budget">
+                  <option value="">Any Budget</option>
+                  <option value="$50">Under $50</option>
+                  <option value="$100">Under $100</option>
+                  <option value="$150">Under $150</option>
+                  <option value="$250">Under $250</option>
+                </select>
+              </label>
+            </div>
             <div style="display:flex;justify-content:flex-end;">
               <button type="submit" id="suggester-btn" class="btn btn-primary">Suggest Pieces for My Closet</button>
             </div>

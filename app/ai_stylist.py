@@ -1588,10 +1588,35 @@ def plan_trip_packing(
     return res
 
 
+def _build_shop_links(query_text: str, wants_deals: bool = False) -> List[Dict[str, str]]:
+    q = urllib.parse.quote((query_text or "").strip())
+    deal_q = urllib.parse.quote(f"{(query_text or '').strip()} sale deal".strip())
+    return [
+        {
+            "label": "Google Shopping (Deals)" if wants_deals else "Google Shopping",
+            "url": (
+                f"https://www.google.com/search?tbm=shop&tbs=mr:1,sales:1&q={q}"
+                if wants_deals
+                else f"https://www.google.com/search?tbm=shop&q={q}"
+            ),
+        },
+        {"label": "Uniqlo", "url": f"https://www.uniqlo.com/us/en/search?q={q}"},
+        (
+            {"label": "Nordstrom Rack (Deals)", "url": f"https://www.nordstromrack.com/sr?keyword={q}"}
+            if wants_deals
+            else {"label": "Nordstrom", "url": f"https://www.nordstrom.com/sr?keyword={q}"}
+        ),
+        {"label": "eBay / Resale", "url": f"https://www.ebay.com/sch/i.html?_nkw={deal_q if wants_deals else q}"},
+    ]
+
+
 def suggest_wardrobe_additions(
     wardrobe: List[Dict[str, Any]],
     goal: str = "expand_style",
     trend: str = "balanced",
+    category: str = "all",
+    deal_pref: str = "any",
+    max_budget: str = "",
     style_note: str = "",
     gemini_api_key: str = "",
 ) -> Dict[str, Any]:
@@ -1630,6 +1655,11 @@ def suggest_wardrobe_additions(
         return names
 
     trend_obj = TREND_PROFILES.get(trend, TREND_PROFILES["balanced"])
+    low_note = (style_note or "").lower()
+    wants_deals = deal_pref == "deals" or any(
+        w in low_note for w in ("deal", "deals", "sale", "discount", "cheap", "budget", "affordable", "clearance", "outlet")
+    )
+    clean_cat = category if category in CATEGORIES else "all"
     api_key = (gemini_api_key or "").strip()
     ai_warning = None
 
@@ -1646,12 +1676,14 @@ def suggest_wardrobe_additions(
         }
         prompt = (
             "You are a personal fashion stylist helping a user discover new pieces to add to their wardrobe.\n"
-            f"Goal: {goal} (expand_style = push them toward fresh silhouettes/colors/trends they may not have thought would look great on them; fill_gaps = cover missing essentials/weather; unlock_outfits = maximize pairings).\n"
+            f"Goal: {goal} (expand_style = fresh silhouettes/colors/trends; fill_gaps = missing essentials/weather; unlock_outfits = maximize pairings).\n"
             f"Target trend: {trend_obj['label']} — {trend_obj['description']}\n"
-            + (f'User note: "{style_note}"\n' if style_note else "")
+            + (f"Requested category: {clean_cat}\n" if clean_cat != "all" else "")
+            + f"Deal preference: {deal_pref}" + (f", Max budget: {max_budget}" if max_budget else "") + "\n"
+            + (f'User request/context: "{style_note}"\n' if style_note else "")
             + f"Current closet: {json.dumps(closet_summary)}\n"
-            "Return ONLY valid JSON with 4 to 5 specific piece suggestions:\n"
-            '{"suggestions":[{"name":"piece name","category":"tops|bottoms|outerwear|dresses|shoes|accessories","subcategory":"specific type","color_name":"Color","color_hex":"#HEX","why_it_fits":"2 sentences explaining why it looks great and expands their style","pairs_with":["exact item name from sample_items"],"outfits_unlocked":5,"trend_tag":"trend label"}]}'
+            "Return ONLY valid JSON with 4 specific piece suggestions:\n"
+            '{"suggestions":[{"name":"piece name","category":"tops|bottoms|outerwear|dresses|shoes|accessories","subcategory":"specific type","color_name":"Color","color_hex":"#HEX","est_price":"e.g. $65-$110","deal_tip":"short tip on finding deals or quality value","search_query":"concise shopping search query","why_it_fits":"2 sentences explaining why it looks great and fits their request","pairs_with":["exact item name from sample_items"],"outfits_unlocked":5,"trend_tag":"trend label"}]}'
         )
         ai_res, ai_err = _call_gemini_with_error(api_key, prompt, timeout=18)
         if ai_res and isinstance(ai_res.get("suggestions"), list) and ai_res["suggestions"]:
@@ -1661,15 +1693,20 @@ def suggest_wardrobe_additions(
             for idx, s in enumerate(ai_res["suggestions"][:5]):
                 if not isinstance(s, dict):
                     continue
+                name = str(s.get("name") or "Curated Piece")
+                query = str(s.get("search_query") or name).strip()
                 hex_val = str(s.get("color_hex") or "")
                 cleaned.append(
                     {
                         "id": f"sug-ai-{int(time.time() * 1000)}-{idx}",
-                        "name": str(s.get("name") or "Curated Piece"),
+                        "name": name,
                         "category": s.get("category") if s.get("category") in CATEGORIES else "tops",
                         "subcategory": str(s.get("subcategory") or "Editorial Piece"),
                         "color_name": str(s.get("color_name") or "Olive"),
                         "color_hex": hex_val if re.match(r"^#[0-9a-fA-F]{6}$", hex_val) else "#556B2F",
+                        "est_price": str(s.get("est_price") or (f"Within {max_budget}" if max_budget else "$60–$120")),
+                        "deal_tip": str(s.get("deal_tip") or ("Check end-of-season sales, outlet stores, or price-drop alerts." if wants_deals else "Prioritize natural fibers and versatile tailoring.")),
+                        "shop_links": _build_shop_links(query, wants_deals),
                         "why_it_fits": str(s.get("why_it_fits") or "Expands your wardrobe silhouette and pairs smoothly with your existing neutrals."),
                         "pairs_with": [str(x) for x in (s.get("pairs_with") or [])[:3]] or pick_pairings(["bottoms", "tops", "shoes"]),
                         "outfits_unlocked": max(2, min(20, int(s.get("outfits_unlocked") or 5))),
@@ -1768,7 +1805,26 @@ def suggest_wardrobe_additions(
         },
     ]
 
-    pool.sort(key=lambda x: x["priority"], reverse=True)
+    budget_text = f"Target {max_budget}" if max_budget else ("$35–$85 (on sale)" if wants_deals else "$65–$140")
+    words = [w for w in re.split(r"[^a-z0-9]+", low_note) if len(w) >= 3]
+    for item in pool:
+        score = int(item["priority"])
+        if clean_cat != "all":
+            score += 60 if item["category"] == clean_cat else -40
+        text = f"{item['name']} {item['subcategory']} {item['color_name']} {item['why_it_fits']} {item['trend_tag']}".lower()
+        for w in words:
+            if w in text or w in item["category"]:
+                score += 20
+        item["est_price"] = budget_text
+        item["deal_tip"] = (
+            "Check seasonal sales, Nordstrom Rack, or Uniqlo promos for 25–40% off."
+            if wants_deals
+            else "Focus on breathable natural fibers and versatile cut."
+        )
+        item["shop_links"] = _build_shop_links(item["name"], wants_deals)
+        item["_score"] = score
+
+    pool.sort(key=lambda x: x["_score"], reverse=True)
     out: Dict[str, Any] = {
         "source": "smart-engine",
         "goal": goal,

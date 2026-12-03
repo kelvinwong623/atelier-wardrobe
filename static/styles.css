@@ -3203,3 +3203,25 @@ code {
   flex-wrap: wrap;
   gap: 6px;
 }
+.suggester-shop-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.shop-link-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--link);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.shop-link-pill:hover {
+  border-color: var(--accent);
+  color: var(--link-hover);
+}

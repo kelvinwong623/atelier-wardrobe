@@ -262,6 +262,9 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                     wardrobe=wardrobe,
                     goal=str(body.get("goal", "expand_style")),
                     trend=str(body.get("trend", "balanced")),
+                    category=str(body.get("category", "all")),
+                    deal_pref=str(body.get("deal_pref", "any")),
+                    max_budget=str(body.get("max_budget", "")),
                     style_note=str(body.get("style_note", "")),
                     gemini_api_key=str(body.get("gemini_api_key", "")),
                 )
