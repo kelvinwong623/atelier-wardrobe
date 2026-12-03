@@ -1,13 +1,16 @@
 :root {
+  color-scheme: light;
   --bg: #FAF8F5;
   --surface: #FFFFFF;
   --surface-alt: #F3EFE8;
   --ink: #18181B;
-  --ink-muted: #57534E;
+  --ink-muted: #52525B;
   --border: #E5DED3;
   --accent: #9A3412;
   --accent-hover: #7C2D12;
   --accent-soft: #FFEDD5;
+  --link: #9A3412;
+  --link-hover: #7C2D12;
   --sage: #15803D;
   --sage-soft: #DCFCE7;
   --danger: #B91C1C;
@@ -22,19 +25,22 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg: #121214;
   --surface: #1C1C20;
   --surface-alt: #26262B;
   --ink: #F4F4F5;
-  --ink-muted: #A1A1AA;
-  --border: #2E2E35;
-  --accent: #EA580C;
-  --accent-hover: #C2410C;
-  --accent-soft: rgba(234, 88, 12, 0.18);
+  --ink-muted: #C4C4CC;
+  --border: #36363F;
+  --accent: #C2410C;
+  --accent-hover: #9A3412;
+  --accent-soft: rgba(234, 88, 12, 0.22);
+  --link: #FB923C;
+  --link-hover: #FDBA74;
   --sage: #4ADE80;
-  --sage-soft: rgba(74, 222, 128, 0.15);
-  --danger: #F87171;
-  --danger-soft: rgba(248, 113, 113, 0.16);
+  --sage-soft: rgba(74, 222, 128, 0.16);
+  --danger: #FCA5A5;
+  --danger-soft: rgba(248, 113, 113, 0.18);
   --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.55);
 }
@@ -70,6 +76,33 @@ img {
 button, input, select, textarea {
   font: inherit;
   color: inherit;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-muted);
+  opacity: 0.85;
+}
+
+a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+a:hover {
+  color: var(--link-hover);
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(24, 24, 27, 0.07);
+  color: var(--ink);
+}
+[data-theme="dark"] code {
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .hidden {
@@ -751,7 +784,7 @@ button, input, select, textarea {
   background: var(--surface-alt);
   border: 1px solid var(--border);
   font-size: 0.88rem;
-  color: var(--ink-muted);
+  color: var(--ink);
 }
 
 .scan-queue-section {
@@ -1381,7 +1414,7 @@ button, input, select, textarea {
   padding-left: 18px;
   display: grid;
   gap: 5px;
-  color: var(--ink-muted);
+  color: var(--ink);
 }
 
 .storage-status-pill {
@@ -1718,7 +1751,10 @@ button, input, select, textarea {
   background: rgba(234, 88, 12, 0.12);
 }
 [data-theme="dark"] .btn-danger {
-  border-color: rgba(248, 113, 113, 0.35);
+  border-color: rgba(248, 113, 113, 0.4);
+}
+[data-theme="dark"] .btn-danger:hover {
+  background: rgba(248, 113, 113, 0.28);
 }
 [data-theme="dark"] .fav-star.active {
   background: rgba(245, 158, 11, 0.2);
