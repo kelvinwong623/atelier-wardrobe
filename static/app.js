@@ -1172,12 +1172,25 @@ function updateStorageIndicators() {
     : `<strong>Local Browser Storage (IndexedDB) Active.</strong> All ${state.wardrobe.length} pieces and ${state.outfits.length} saved looks are stored only on this device. <strong>Zero data is stored on our website server.</strong>`;
 }
 
+function getUserGeminiKey() {
+  return state.access?.is_guest ? "" : String(state.settings.gemini_api_key || "").trim();
+}
+
 function syncUserUI() {
   const s = state.settings;
-  const hasGemini = Boolean((s.gemini_api_key || "").trim() || state.serverConfig.has_server_gemini_key);
+  const isGuest = Boolean(state.access?.is_guest);
+  const hasGemini = !isGuest && Boolean((s.gemini_api_key || "").trim());
   $("#sidebar-user-name").textContent = s.name || "My Wardrobe";
   $("#sidebar-avatar").textContent = (s.name || "A").charAt(0).toUpperCase();
   $("#sidebar-ai-mode").textContent = hasGemini ? "Gemini Vision Active" : "Smart Color Scan";
+
+  $("#gemini-key-field-wrap")?.classList.toggle("hidden", isGuest);
+  $("#guest-ai-notice")?.classList.toggle("hidden", !isGuest);
+  $("#setting-custom-model-wrap")?.classList.toggle("hidden", isGuest);
+  $("#explore-generate-btn")?.classList.toggle("hidden", isGuest);
+  $("#explore-upload-photo-btn")?.classList.toggle("hidden", isGuest);
+  if (isGuest) $("#explore-custom-model-chip")?.classList.add("hidden");
+  $("#guest-trends-note")?.classList.toggle("hidden", !isGuest);
 
   const isDev = Boolean(state.access?.is_developer);
   $("#sidebar-dev-badge").classList.toggle("hidden", !isDev);
@@ -2767,7 +2780,7 @@ function renderExploreCardHtml(ex, { isSavedSection = false } = {}) {
           ${
             isSavedSection
               ? `<button type="button" class="btn btn-danger btn-sm" data-remove-saved-trend="${esc(ex.id)}">Remove</button>`
-              : `<button type="button" class="btn btn-secondary btn-sm" data-tryon-trend="${esc(ex.id)}">Try On (My Photo)</button>
+              : `${state.access?.is_guest ? "" : `<button type="button" class="btn btn-secondary btn-sm" data-tryon-trend="${esc(ex.id)}">Try On (My Photo)</button>`}
                  <button type="button" class="btn btn-secondary btn-sm" data-toggle-save-trend="${esc(ex.id)}">${saved ? "Saved ✓" : "Save Trend"}</button>`
           }
         </div>
@@ -4508,7 +4521,7 @@ function bindEvents() {
     state.settings.preferred_unit = $("#set-unit").value;
     state.settings.default_city = $("#set-city").value.trim();
     const keyVal = $("#set-gemini-key").value.trim();
-    if (keyVal) state.settings.gemini_api_key = keyVal;
+    if (keyVal && !state.access?.is_guest) state.settings.gemini_api_key = keyVal;
 
     await persistAll();
     syncUserUI();

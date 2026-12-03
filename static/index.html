@@ -75,18 +75,20 @@
         <!-- GOOGLE (GMAIL) SIGN-IN -->
         <div id="panel-gdrive" class="auth-form" style="margin-top:16px;">
           <div id="gdrive-client-wrap" class="stack-form">
-            <label class="field">
-              <span>Google OAuth Client ID</span>
-              <input type="text" id="gdrive-client-id" placeholder="1234567890-abc....apps.googleusercontent.com" />
-              <small class="field-hint">Required once for Google Sign-In if the host hasn't set <code>GOOGLE_CLIENT_ID</code>.</small>
-            </label>
             <details class="setup-details">
-              <summary>How to get a free Google OAuth Client ID (one-time setup)</summary>
-              <ol>
-                <li>Open Google Cloud Console → <em>APIs &amp; Services → Library</em> and enable <strong>Google Drive API</strong>.</li>
-                <li>Go to <em>Credentials → Create Credentials → OAuth client ID → Web application</em>.</li>
-                <li>Add this site's origin (e.g. <code>http://localhost:8080</code> or your <code>*.pages.dev</code> URL) under <em>Authorized JavaScript origins</em>, then paste the Client ID above.</li>
-              </ol>
+              <summary>Advanced: Google OAuth Client ID (Signed-In Users Only)</summary>
+              <div class="stack-form" style="margin-top:10px;">
+                <label class="field">
+                  <span>Google OAuth Client ID</span>
+                  <input type="text" id="gdrive-client-id" placeholder="1234567890-abc....apps.googleusercontent.com" />
+                  <small class="field-hint">Only needed for Google Sign-In if the host hasn't configured <code>GOOGLE_CLIENT_ID</code>. Guests do not need this.</small>
+                </label>
+                <ol style="margin:0;padding-left:18px;">
+                  <li>Open Google Cloud Console → <em>APIs &amp; Services → Library</em> and enable <strong>Google Drive API</strong>.</li>
+                  <li>Go to <em>Credentials → Create Credentials → OAuth client ID → Web application</em>.</li>
+                  <li>Add this site's origin (e.g. <code>http://localhost:8080</code> or your <code>*.pages.dev</code> URL) under <em>Authorized JavaScript origins</em>, then paste the Client ID above.</li>
+                </ol>
+              </div>
             </details>
           </div>
           <p id="gdrive-error" class="form-error hidden"></p>
@@ -592,6 +594,9 @@
             </div>
           </div>
 
+          <div id="guest-trends-note" class="info-banner hidden" style="margin-bottom:12px;">
+            <strong>Guest Mode:</strong> You can browse all 10 weekly AI fashion trends, save style formulas, and style from your closet. Sign in with Google to unlock custom person try-on and personal Gemini AI features.
+          </div>
           <div id="explore-grid" class="explore-grid"></div>
         </div>
       </section>
@@ -659,7 +664,7 @@
                   <button type="button" class="pill" data-explore-gender="male">Male Models</button>
                 </div>
               </div>
-              <div class="field">
+              <div id="setting-custom-model-wrap" class="field">
                 <span>Custom Explore Model Photo (Optional)</span>
                 <div class="custom-model-setting-row">
                   <img id="setting-model-photo-thumb" class="setting-model-photo-thumb hidden" src="" alt="Custom model reference" />
@@ -718,11 +723,14 @@
                   </div>
                 </div>
               </div>
-              <label class="field">
+              <label id="gemini-key-field-wrap" class="field">
                 <span>Gemini API Key (Optional — Stored Only With Your Data)</span>
                 <input type="password" id="set-gemini-key" placeholder="Paste Gemini API key (leave blank to keep current)" autocomplete="off" />
                 <small id="gemini-key-status" class="field-hint"></small>
               </label>
+              <div id="guest-ai-notice" class="info-banner hidden">
+                <strong>Guest Mode:</strong> Uses built-in Local Color &amp; Smart Scan and deterministic outfit rules. Sign in with an allowlisted Google account to use your own Gemini API key.
+              </div>
               <button type="submit" class="btn btn-primary">Save Preferences</button>
             </form>
           </div>
