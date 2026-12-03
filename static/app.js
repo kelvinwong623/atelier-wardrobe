@@ -143,9 +143,11 @@ function hasFeature(featureKey) {
 }
 
 async function api(path, options = {}) {
+  const devOverride = state.access?.is_developer ? localStorage.getItem("atelier_dev_tier_override") : null;
   const headers = {
     "Content-Type": "application/json",
     ...(state.access?.email ? { "X-Atelier-User-Email": state.access.email } : {}),
+    ...(devOverride === "1" || devOverride === "2" ? { "X-Atelier-Dev-Tier": devOverride } : {}),
     ...(options.headers || {}),
   };
   const res = await fetch(path, {
@@ -1223,6 +1225,18 @@ function updateStarterSeedButton() {
   }
 }
 
+function getDevTierOverride() {
+  if (!state.access?.is_developer) return null;
+  const raw = localStorage.getItem("atelier_dev_tier_override");
+  return raw === "1" ? 1 : raw === "2" ? 2 : 2;
+}
+
+function hasTripPlannerAccess() {
+  const base = Boolean(state.access?.features?.trip_planner);
+  if (state.access?.is_developer && getDevTierOverride() === 1) return false;
+  return base;
+}
+
 function getUserGeminiKey() {
   return state.access?.is_guest ? "" : String(state.settings.gemini_api_key || "").trim();
 }
@@ -1288,7 +1302,8 @@ function syncUserUI() {
   if (instr) instr.open = !hasGemini;
 
   const isDev = Boolean(state.access?.is_developer);
-  const hasTripPlanner = Boolean(state.access?.features?.trip_planner);
+  const devTier = getDevTierOverride();
+  const hasTripPlanner = hasTripPlannerAccess();
   $("#nav-trip-tier-badge")?.classList.toggle("hidden", hasTripPlanner);
   $("#trip-locked-card")?.classList.toggle("hidden", hasTripPlanner);
   $("#trip-planner-body")?.classList.toggle("hidden", !hasTripPlanner);
@@ -1300,10 +1315,17 @@ function syncUserUI() {
   $("#developer-card").classList.toggle("hidden", !isDev);
   if (isDev) {
     $("#dev-account-email").textContent = state.access.email;
-    const flags = Object.entries(state.access.features || {});
-    $("#dev-flags-list").innerHTML = flags
-      .map(([k, v]) => `<span class="stat-pill">${esc(k)}: <strong>${v ? "ON" : "OFF"}</strong></span>`)
+    const effectiveFeatures = {
+      ...(state.access.features || {}),
+      tier: devTier,
+      trip_planner: hasTripPlanner,
+    };
+    $("#dev-flags-list").innerHTML = Object.entries(effectiveFeatures)
+      .map(([k, v]) => `<span class="stat-pill">${esc(k)}: <strong>${typeof v === "boolean" ? (v ? "ON" : "OFF") : esc(String(v))}</strong></span>`)
       .join("");
+    $$("#dev-tier-pills .pill").forEach((p) => {
+      p.classList.toggle("active", Number(p.dataset.devTier) === devTier);
+    });
   }
 
   $("#set-name").value = s.name || "";
@@ -4460,9 +4482,22 @@ function bindEvents() {
     });
   }
 
+  $("#dev-tier-pills")?.addEventListener("click", (e) => {
+    const pill = e.target.closest(".pill[data-dev-tier]");
+    if (!pill || !state.access?.is_developer) return;
+    const chosen = pill.dataset.devTier === "1" ? "1" : "2";
+    localStorage.setItem("atelier_dev_tier_override", chosen);
+    syncUserUI();
+    toast(
+      chosen === "1"
+        ? "Developer preview switched to Tier 1 (Trip Planner locked)."
+        : "Developer preview switched to Tier 2 (All features unlocked)."
+    );
+  });
+
   $("#trip-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!state.access?.features?.trip_planner) {
+    if (!hasTripPlannerAccess()) {
       toast("Trip Planner requires a Tier 2 allowlisted account.", true);
       return;
     }

@@ -220,7 +220,8 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                     or body.get("user_email")
                     or ""
                 )
-                access = evaluate_access(user_email)
+                dev_tier = self.headers.get("X-Atelier-Dev-Tier")
+                access = evaluate_access(user_email, dev_tier_override=dev_tier)
                 if not access["allowed"]:
                     self._send_json(403, access)
                     return

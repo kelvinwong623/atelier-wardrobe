@@ -56,7 +56,7 @@ def get_tier2_emails() -> Set[str]:
     return _parse_email_set(("TIER2_EMAILS", "ATELIER_TIER2_EMAILS"), DEFAULT_TIER2)
 
 
-def evaluate_access(email: str) -> Dict[str, Any]:
+def evaluate_access(email: str, dev_tier_override: Any = None) -> Dict[str, Any]:
     """Check whether `email` is allowlisted, its tier, a guest session, or blocked."""
     clean = (email or "").strip().lower()
     if clean == GUEST_EMAIL:
@@ -108,7 +108,8 @@ def evaluate_access(email: str) -> Dict[str, Any]:
             "error": f"'{clean}' is not on the Tanuki Wardrobe allowlist.",
         }
 
-    tier = 2 if is_tier2 else 1
+    is_preview_t1 = is_dev and str(dev_tier_override or "").strip() == "1"
+    tier = 1 if is_preview_t1 else (2 if is_tier2 else 1)
     return {
         "allowed": True,
         "email": clean,
@@ -116,12 +117,12 @@ def evaluate_access(email: str) -> Dict[str, Any]:
         "is_developer": is_dev,
         "role": "developer" if is_dev else ("tier2" if is_tier2 else "member"),
         "tier": tier,
-        "tier_label": "Developer (Tier 2)" if is_dev else ("Tier 2 · Plus" if tier == 2 else "Tier 1 · Standard"),
+        "tier_label": "Developer (Previewing Tier 1)" if is_preview_t1 else ("Developer (Tier 2)" if is_dev else ("Tier 2 · Plus" if tier == 2 else "Tier 1 · Standard")),
         "max_wardrobe_items": None if is_dev else 400,
         "features": {
-            "all_features": is_dev,
+            "all_features": is_dev and not is_preview_t1,
             "developer_tools": is_dev,
             "cloud_storage": True,
-            "trip_planner": is_tier2,
+            "trip_planner": is_tier2 and not is_preview_t1,
         },
     }

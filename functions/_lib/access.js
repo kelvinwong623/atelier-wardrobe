@@ -32,7 +32,7 @@ function parseEmailSet(raw, fallbackSet) {
   );
 }
 
-export function evaluateAccess(email, env = {}) {
+export function evaluateAccess(email, env = {}, devTierOverride = null) {
   const clean = String(email || "").trim().toLowerCase();
 
   if (clean === GUEST_EMAIL) {
@@ -87,7 +87,8 @@ export function evaluateAccess(email, env = {}) {
     };
   }
 
-  const tier = isTier2 ? 2 : 1;
+  const isPreviewTier1 = isDev && Number(devTierOverride) === 1;
+  const tier = isPreviewTier1 ? 1 : isTier2 ? 2 : 1;
   return {
     allowed: true,
     email: clean,
@@ -95,13 +96,13 @@ export function evaluateAccess(email, env = {}) {
     is_developer: isDev,
     role: isDev ? "developer" : isTier2 ? "tier2" : "member",
     tier,
-    tier_label: isDev ? "Developer (Tier 2)" : tier === 2 ? "Tier 2 · Plus" : "Tier 1 · Standard",
+    tier_label: isPreviewTier1 ? "Developer (Previewing Tier 1)" : isDev ? "Developer (Tier 2)" : tier === 2 ? "Tier 2 · Plus" : "Tier 1 · Standard",
     max_wardrobe_items: isDev ? null : 400,
     features: {
-      all_features: isDev,
+      all_features: isDev && !isPreviewTier1,
       developer_tools: isDev,
       cloud_storage: true,
-      trip_planner: isTier2,
+      trip_planner: isTier2 && !isPreviewTier1,
     },
   };
 }

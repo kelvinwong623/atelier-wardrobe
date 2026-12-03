@@ -159,7 +159,8 @@ export async function onRequest(context) {
         const userEmail = String(
           request.headers.get("X-Atelier-User-Email") || body.user_email || ""
         );
-        const access = evaluateAccess(userEmail, env);
+        const devTier = request.headers.get("X-Atelier-Dev-Tier");
+        const access = evaluateAccess(userEmail, env, devTier);
         if (!access.allowed) {
           return jsonResponse(403, access);
         }
