@@ -85,14 +85,44 @@ function wmoToCondition(code) {
   return "cloudy";
 }
 
-export async function fetchWeatherForCoords(lat, lon, displayName = "") {
+export async function fetchWeatherForCoords(lat, lon, displayName = "", dateStr = "") {
+  const cleanDate = String(dateStr || "").trim();
   const wxUrl =
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
     "&current=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m" +
-    "&temperature_unit=fahrenheit&wind_speed_unit=mph";
+    "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,wind_speed_10m_max" +
+    "&forecast_days=16&timezone=auto&temperature_unit=fahrenheit&wind_speed_unit=mph";
   const resp = await fetch(wxUrl, { headers: { "User-Agent": "AtelierWardrobe/1.0" } });
   if (!resp.ok) throw new Error("Weather lookup failed.");
   const wxData = await resp.json();
+
+  const daily = wxData.daily || {};
+  const dayIdx = cleanDate && Array.isArray(daily.time) ? daily.time.indexOf(cleanDate) : -1;
+  if (dayIdx > 0) {
+    const tMax = Number(daily.temperature_2m_max?.[dayIdx] ?? 68);
+    const tMin = Number(daily.temperature_2m_min?.[dayIdx] ?? tMax);
+    const tempF = Math.round(tMax * 0.65 + tMin * 0.35);
+    const windMph = Math.round(Number(daily.wind_speed_10m_max?.[dayIdx] ?? 0));
+    const precip = Number(daily.precipitation_sum?.[dayIdx] ?? 0);
+    const code = Number(daily.weather_code?.[dayIdx] ?? 0);
+    let condition = wmoToCondition(code);
+    if (condition === "cloudy" && windMph >= 16) condition = "windy";
+    if (precip > 0.15 && condition !== "rainy" && condition !== "snowy") condition = "rainy";
+    if (tempF >= 82 && condition === "sunny") condition = "hot";
+    const tempC = Math.round(((tempF - 32) * 5) / 9);
+    return {
+      city: displayName || `${lat.toFixed(2)}, ${lon.toFixed(2)}`,
+      date: cleanDate,
+      is_forecast: true,
+      temp_f: tempF,
+      temp_c: tempC,
+      feels_like_f: tempF,
+      wind_mph: windMph,
+      condition,
+      summary: `${cleanDate} Forecast: ${tempF}°F (${tempC}°C) · ${condition[0].toUpperCase() + condition.slice(1)}`,
+    };
+  }
+
   const cur = wxData.current || {};
   const tempF = Math.round(Number(cur.temperature_2m ?? 68));
   const feelsF = Math.round(Number(cur.apparent_temperature ?? tempF));
@@ -108,6 +138,8 @@ export async function fetchWeatherForCoords(lat, lon, displayName = "") {
   const tempC = Math.round(((tempF - 32) * 5) / 9);
   return {
     city: displayName || `${lat.toFixed(2)}, ${lon.toFixed(2)}`,
+    date: cleanDate || "",
+    is_forecast: false,
     temp_f: tempF,
     temp_c: tempC,
     feels_like_f: feelsF,
@@ -117,11 +149,11 @@ export async function fetchWeatherForCoords(lat, lon, displayName = "") {
   };
 }
 
-export async function fetchWeatherForCity(city) {
+export async function fetchWeatherForCity(city, dateStr = "") {
   const clean = String(city || "").trim();
   if (!clean) throw new Error("City name is required.");
   const matches = await searchCities(clean, 1);
   if (!matches.length) throw new Error(`Could not find location '${clean}'.`);
   const loc = matches[0];
-  return fetchWeatherForCoords(loc.latitude, loc.longitude, loc.label);
+  return fetchWeatherForCoords(loc.latitude, loc.longitude, loc.label, dateStr);
 }

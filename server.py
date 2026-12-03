@@ -154,11 +154,12 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                 lat_str = (query.get("lat") or [""])[0]
                 lon_str = (query.get("lon") or [""])[0]
                 label = (query.get("label") or [city])[0]
+                date_str = (query.get("date") or [""])[0]
                 try:
                     if lat_str and lon_str:
-                        wx = fetch_weather_for_coords(float(lat_str), float(lon_str), label)
+                        wx = fetch_weather_for_coords(float(lat_str), float(lon_str), label, date_str)
                     else:
-                        wx = fetch_weather_for_city(city)
+                        wx = fetch_weather_for_city(city, date_str)
                     self._send_json(200, wx)
                 except Exception as exc:
                     self._send_json(400, {"error": str(exc)})

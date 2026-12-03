@@ -4198,13 +4198,96 @@ function bindEvents() {
     $$("#weather-pills .pill").forEach((p) => p.classList.toggle("active", p === pill));
   });
 
-  async function fetchWeatherForCityInput(coords = null) {
+  function toLocalIsoDate(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function getStylistDateInfo() {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayIso = toLocalIsoDate(today);
+    const raw = ($("#stylist-date")?.value || todayIso).trim();
+    const parsed = new Date(`${raw}T00:00:00`);
+    if (Number.isNaN(parsed.getTime())) {
+      return { iso: todayIso, offsetDays: 0, shortLabel: "Today" };
+    }
+    const diffDays = Math.round((parsed.getTime() - today.getTime()) / 86400000);
+    const shortLabel =
+      diffDays === 0
+        ? "Today"
+        : diffDays === 1
+        ? "Tomorrow"
+        : parsed.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    return { iso: raw, offsetDays: diffDays, shortLabel };
+  }
+
+  function setStylistDateByOffset(offsetDays) {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + Number(offsetDays || 0));
+    const iso = toLocalIsoDate(d);
+    if ($("#stylist-date")) $("#stylist-date").value = iso;
+    syncStylistDateUI();
+    if ($("#wx-city")?.value.trim()) {
+      fetchWeatherForCityInput(null, true);
+    }
+  }
+
+  function syncStylistDateUI() {
+    const info = getStylistDateInfo();
+    $$("#stylist-date-pills .pill").forEach((p) => {
+      p.classList.toggle("active", Number(p.dataset.dayOffset) === info.offsetDays);
+    });
+    const hint = $("#stylist-date-hint");
+    if (hint) {
+      hint.textContent =
+        info.offsetDays === 0
+          ? "Planning for Today. Pick a future date to style with that day's forecast."
+          : info.offsetDays > 0
+          ? `Planning for ${info.shortLabel} (+${info.offsetDays} day${info.offsetDays === 1 ? "" : "s"}).`
+          : `Planning for ${info.shortLabel}.`;
+    }
+  }
+
+  if ($("#stylist-date")) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const maxD = new Date(today);
+    maxD.setDate(maxD.getDate() + 14);
+    $("#stylist-date").min = toLocalIsoDate(today);
+    $("#stylist-date").max = toLocalIsoDate(maxD);
+    $("#stylist-date").value = toLocalIsoDate(today);
+    syncStylistDateUI();
+  }
+
+  $("#stylist-date-pills")?.addEventListener("click", (e) => {
+    const pill = e.target.closest(".pill[data-day-offset]");
+    if (!pill) return;
+    setStylistDateByOffset(Number(pill.dataset.dayOffset));
+  });
+
+  $("#stylist-date")?.addEventListener("change", () => {
+    syncStylistDateUI();
+    if ($("#wx-city")?.value.trim()) {
+      fetchWeatherForCityInput(null, true);
+    }
+  });
+
+  async function fetchWeatherForCityInput(coords = null, quietOnEmpty = false) {
     const city = $("#wx-city").value.trim();
-    if (!city && !coords) return toast("Enter a city name first.", true);
+    if (!city && !coords) {
+      if (!quietOnEmpty) toast("Enter a city name first.", true);
+      return;
+    }
     try {
-      const qs = coords
+      const dateInfo = getStylistDateInfo();
+      const baseQs = coords
         ? `lat=${encodeURIComponent(coords.latitude)}&lon=${encodeURIComponent(coords.longitude)}&label=${encodeURIComponent(coords.label)}`
         : `city=${encodeURIComponent(city)}`;
+      const qs = `${baseQs}&date=${encodeURIComponent(dateInfo.iso)}`;
       const wx = await api(`/api/weather?${qs}`);
       $("#wx-city").value = wx.city;
       $("#wx-temp").value = fToInputTemp(wx.temp_f);
@@ -4945,11 +5028,17 @@ function bindEvents() {
     const outfit = state.recommendations[state.pendingSaveOutfitIndex];
     if (!outfit) return;
     const tempF = inputTempToF($("#wx-temp").value);
+    const dateInfo = getStylistDateInfo();
+    const wxSummary =
+      dateInfo.offsetDays > 0
+        ? `${dateInfo.shortLabel} · ${toDisplayTemp(tempF)} · ${state.weatherCondition}`
+        : `${toDisplayTemp(tempF)} · ${state.weatherCondition}`;
     const saved = {
       id: uid(),
       name: $("#save-outfit-name").value.trim(),
       occasion: $("#save-outfit-occasion").value.trim(),
-      weather_summary: `${toDisplayTemp(tempF)} · ${state.weatherCondition}`,
+      planned_date: dateInfo.offsetDays > 0 ? dateInfo.iso : "",
+      weather_summary: wxSummary,
       temperature_f: tempF,
       trend_tag: $("#trend-select").value,
       item_ids: outfit.item_ids,

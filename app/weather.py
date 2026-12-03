@@ -102,16 +102,47 @@ def _wmo_to_condition(code: int) -> str:
     return "cloudy"
 
 
-def fetch_weather_for_coords(lat: float, lon: float, display_name: str = "") -> Dict[str, Any]:
-    """Fetch current weather for explicit coordinates."""
+def fetch_weather_for_coords(lat: float, lon: float, display_name: str = "", date_str: str = "") -> Dict[str, Any]:
+    """Fetch current or forecast weather for explicit coordinates."""
+    clean_date = (date_str or "").strip()
     wx_url = (
         f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
         "&current=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m"
-        "&temperature_unit=fahrenheit&wind_speed_unit=mph"
+        "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,wind_speed_10m_max"
+        "&forecast_days=16&timezone=auto&temperature_unit=fahrenheit&wind_speed_unit=mph"
     )
     wx_req = urllib.request.Request(wx_url, headers={"User-Agent": "AtelierWardrobe/1.0"})
     with urllib.request.urlopen(wx_req, timeout=6) as resp:
         wx_data = json.loads(resp.read().decode("utf-8"))
+
+    daily = wx_data.get("daily") or {}
+    times = daily.get("time") or []
+    if clean_date and clean_date in times and times.index(clean_date) > 0:
+        idx = times.index(clean_date)
+        t_max = float((daily.get("temperature_2m_max") or [68])[idx] or 68)
+        t_min = float((daily.get("temperature_2m_min") or [t_max])[idx] or t_max)
+        temp_f = round(t_max * 0.65 + t_min * 0.35)
+        wind_mph = round(float((daily.get("wind_speed_10m_max") or [0])[idx] or 0))
+        precip = float((daily.get("precipitation_sum") or [0])[idx] or 0)
+        code = int((daily.get("weather_code") or [0])[idx] or 0)
+        condition = _wmo_to_condition(code)
+        if condition == "cloudy" and wind_mph >= 16:
+            condition = "windy"
+        if precip > 0.15 and condition not in ("rainy", "snowy"):
+            condition = "rainy"
+        if temp_f >= 82 and condition == "sunny":
+            condition = "hot"
+        return {
+            "city": display_name or f"{lat:.2f}, {lon:.2f}",
+            "date": clean_date,
+            "is_forecast": True,
+            "temp_f": temp_f,
+            "temp_c": round((temp_f - 32) * 5 / 9),
+            "feels_like_f": temp_f,
+            "wind_mph": wind_mph,
+            "condition": condition,
+            "summary": f"{clean_date} Forecast: {temp_f}°F ({round((temp_f - 32) * 5 / 9)}°C) · {condition.title()}",
+        }
 
     cur = wx_data.get("current") or {}
     temp_f = round(float(cur.get("temperature_2m", 68)))
@@ -130,6 +161,8 @@ def fetch_weather_for_coords(lat: float, lon: float, display_name: str = "") -> 
 
     return {
         "city": display_name or f"{lat:.2f}, {lon:.2f}",
+        "date": clean_date,
+        "is_forecast": False,
         "temp_f": temp_f,
         "temp_c": round((temp_f - 32) * 5 / 9),
         "feels_like_f": feels_f,
@@ -139,8 +172,8 @@ def fetch_weather_for_coords(lat: float, lon: float, display_name: str = "") -> 
     }
 
 
-def fetch_weather_for_city(city: str) -> Dict[str, Any]:
-    """Resolve city coordinates and fetch current temperature & condition."""
+def fetch_weather_for_city(city: str, date_str: str = "") -> Dict[str, Any]:
+    """Resolve city coordinates and fetch temperature & condition."""
     clean_city = (city or "").strip()
     if not clean_city:
         raise ValueError("City name is required.")
@@ -150,4 +183,4 @@ def fetch_weather_for_city(city: str) -> Dict[str, Any]:
         raise ValueError(f"Could not find location '{clean_city}'.")
 
     loc = matches[0]
-    return fetch_weather_for_coords(loc["latitude"], loc["longitude"], loc["label"])
+    return fetch_weather_for_coords(loc["latitude"], loc["longitude"], loc["label"], date_str)

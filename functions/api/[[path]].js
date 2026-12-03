@@ -95,11 +95,12 @@ export async function onRequest(context) {
         const lat = url.searchParams.get("lat");
         const lon = url.searchParams.get("lon");
         const label = url.searchParams.get("label") || city;
+        const dateStr = url.searchParams.get("date") || "";
         try {
           const wx =
             lat && lon
-              ? await fetchWeatherForCoords(Number(lat), Number(lon), label)
-              : await fetchWeatherForCity(city);
+              ? await fetchWeatherForCoords(Number(lat), Number(lon), label, dateStr)
+              : await fetchWeatherForCity(city, dateStr);
           return jsonResponse(200, wx);
         } catch (err) {
           return jsonResponse(400, { error: err.message || "Weather lookup failed." });

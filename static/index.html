@@ -477,6 +477,19 @@
                 <button type="button" class="pill" data-occ="Wedding / Formal Event">Formal</button>
                 <button type="button" class="pill" data-occ="Travel / Errands">Travel / Active</button>
               </div>
+              <div class="weather-row" style="margin-top:4px;align-items:flex-end;">
+                <label class="field" style="min-width:165px;">
+                  <span>Target Day / Date</span>
+                  <input type="date" id="stylist-date" />
+                </label>
+                <div class="quick-pills" id="stylist-date-pills" role="group" aria-label="Quick target day">
+                  <button type="button" class="pill active" data-day-offset="0">Today</button>
+                  <button type="button" class="pill" data-day-offset="1">Tomorrow</button>
+                  <button type="button" class="pill" data-day-offset="3">+3 Days</button>
+                  <button type="button" class="pill" data-day-offset="7">+7 Days</button>
+                </div>
+              </div>
+              <small id="stylist-date-hint" class="field-hint">Planning for Today. Pick a future date to style with that day's forecast.</small>
             </div>
 
             <div class="control-block">
