@@ -1161,6 +1161,7 @@ function updateStorageIndicators() {
 
   $("#gdrive-upgrade-box").classList.toggle("hidden", isDrive || isGuest);
   $("#gdrive-connected-box").classList.toggle("hidden", !isDrive);
+  updateStarterSeedButton();
 
   const syncedNote = state.gdrive?.lastSyncedAt
     ? ` Last synced: ${new Date(state.gdrive.lastSyncedAt).toLocaleTimeString()}.`
@@ -1170,6 +1171,25 @@ function updateStorageIndicators() {
     : isGuest
     ? `<strong>⚠️ Guest Mode (Local Browser Only):</strong> Your ${state.wardrobe.length} pieces and ${state.outfits.length} saved looks are stored <strong>only in this browser</strong>. Clearing browser data or switching devices will lose access — click <strong>Switch Storage / Sign Out</strong> below to sign in with an allowlisted account for Google Drive cloud storage.`
     : `<strong>Local Browser Storage (IndexedDB) Active.</strong> All ${state.wardrobe.length} pieces and ${state.outfits.length} saved looks are stored only on this device. <strong>Zero data is stored on our website server.</strong>`;
+}
+
+function getStarterWardrobeItems() {
+  return (state.wardrobe || []).filter((item) => item?.ai_source === "starter-pack");
+}
+
+function updateStarterSeedButton() {
+  const btn = $("#account-seed-btn");
+  if (!btn) return;
+  const starterCount = getStarterWardrobeItems().length;
+  if (starterCount > 0) {
+    btn.textContent = `Remove Starter Pieces (${starterCount})`;
+    btn.classList.remove("btn-secondary");
+    btn.classList.add("btn-danger");
+  } else {
+    btn.textContent = "Load 13 Starter Pieces";
+    btn.classList.remove("btn-danger");
+    btn.classList.add("btn-secondary");
+  }
 }
 
 function getUserGeminiKey() {
@@ -3322,6 +3342,22 @@ async function addStarterBundle() {
   return newItems.length;
 }
 
+async function removeStarterBundle() {
+  const starterItems = getStarterWardrobeItems();
+  if (starterItems.length === 0) return 0;
+  const removedIds = new Set(starterItems.map((it) => it.id));
+  state.wardrobe = state.wardrobe.filter((it) => !removedIds.has(it.id));
+  state.outfits = (state.outfits || []).filter(
+    (o) => !Array.isArray(o.item_ids) || o.item_ids.length === 0 || !o.item_ids.every((id) => removedIds.has(id))
+  );
+  await persistAll();
+  renderWardrobe();
+  renderSavedOutfits();
+  renderStats();
+  updateStorageIndicators();
+  return starterItems.length;
+}
+
 /* ---------- EVENT WIRING ---------- */
 
 function bindEvents() {
@@ -4684,6 +4720,11 @@ function bindEvents() {
   });
 
   async function seedStarter() {
+    if (getStarterWardrobeItems().length > 0) {
+      const removed = await removeStarterBundle();
+      toast(`Removed ${removed} starter pieces from your wardrobe.`);
+      return;
+    }
     const limit = getWardrobeItemLimit();
     if (limit !== null && state.wardrobe.length >= limit) {
       toast(`Wardrobe limit reached (${limit}/${limit} items).`, true);
