@@ -4878,12 +4878,27 @@ function bindEvents() {
     const snap = data.closet_snapshot || {};
     const suggestions = data.suggestions || [];
     const savedIds = new Set((state.settings.saved_piece_ideas || []).map((x) => x.name));
+    const findWardrobeMatch = (label) => {
+      const low = String(label || "").trim().toLowerCase();
+      if (!low) return null;
+      return (
+        state.wardrobe.find((i) => String(i.name || "").trim().toLowerCase() === low) ||
+        state.wardrobe.find((i) => low.includes(String(i.name || "").trim().toLowerCase())) ||
+        null
+      );
+    };
 
     const cardsHtml = suggestions
       .map((s) => {
         const isSaved = savedIds.has(s.name);
         const pairsHtml = (s.pairs_with || [])
-          .map((p) => `<span class="stat-pill">${esc(p)}</span>`)
+          .map((p) => {
+            const match = findWardrobeMatch(p);
+            if (match) {
+              return `<button type="button" class="stat-pill clickable" data-open-wardrobe-item="${esc(match.id)}" title="View ${esc(match.name)} details">${esc(p)}</button>`;
+            }
+            return `<span class="stat-pill">${esc(p)}</span>`;
+          })
           .join("");
         const shopLinksHtml = (s.shop_links || [])
           .map(
@@ -4940,6 +4955,12 @@ function bindEvents() {
       </div>
       <div class="suggester-grid">${cardsHtml}</div>
     `;
+
+    root.querySelectorAll("[data-open-wardrobe-item]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        openItemModal(btn.dataset.openWardrobeItem);
+      });
+    });
 
     root.querySelectorAll("[data-save-idea-id]").forEach((btn) => {
       btn.addEventListener("click", async () => {
