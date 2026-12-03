@@ -58,7 +58,14 @@
 
       <section class="auth-card">
         <div class="gate-header">
-          <h2 style="margin:0;font-family:var(--font-serif);font-weight:400;">Sign In</h2>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <h2 style="margin:0;font-family:var(--font-serif);font-weight:400;">Sign In</h2>
+            <div class="quick-pills" id="auth-theme-pills" role="group" aria-label="Theme preference">
+              <button type="button" class="pill active" data-theme-choice="light">☀ Light</button>
+              <button type="button" class="pill" data-theme-choice="dark">☾ Dark</button>
+              <button type="button" class="pill" data-theme-choice="system">System</button>
+            </div>
+          </div>
           <p id="auth-status-msg" class="muted" style="margin:4px 0 0;font-size:0.9rem;">
             Sign in with an allowlisted Gmail account, or continue as a Guest locally.
           </p>

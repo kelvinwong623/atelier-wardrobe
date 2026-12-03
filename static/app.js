@@ -710,7 +710,7 @@ function applyAppearanceSettings() {
   localStorage.setItem("atelier_compact_grid", compact ? "true" : "false");
   localStorage.setItem("atelier_explore_gender", exploreGender);
 
-  $$("#theme-pills [data-theme-choice]").forEach((btn) => {
+  $$("#theme-pills [data-theme-choice], #auth-theme-pills [data-theme-choice]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.themeChoice === theme);
   });
   $$("#explore-gender-pills [data-explore-gender], #setting-explore-gender-pills [data-explore-gender]").forEach((btn) => {
@@ -4468,6 +4468,13 @@ function bindEvents() {
   });
 
   // Appearance & General Settings (instant live apply + persist)
+  $("#auth-theme-pills")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-theme-choice]");
+    if (!btn) return;
+    state.settings.theme = btn.dataset.themeChoice;
+    applyAppearanceSettings();
+  });
+
   $("#theme-pills").addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-theme-choice]");
     if (!btn) return;
