@@ -1403,10 +1403,10 @@ function syncUserUI() {
   }
 
   $("#ai-status-banner").innerHTML = hasGemini
-    ? "<strong>Gemini AI Vision Ready:</strong> Photos are analyzed in memory by Gemini using your personal key and saved straight to your browser or Google Drive (nothing stored on server)."
+    ? "<strong>Gemini AI Vision Ready:</strong> Photos are analyzed in memory with your key and never stored on our server."
     : isGuest
-    ? "<strong>Local Color &amp; Smart Scan Active (Guest Mode):</strong> Photos are analyzed in memory using color extraction and garment rules. Sign in with Google to use a personal Gemini API key for multimodal photo vision."
-    : "<strong>Local Color &amp; Smart Scan Active:</strong> Photos are analyzed in memory using color extraction and garment rules. Add your own free Gemini API key in <em>Settings</em> anytime for full multimodal photo vision.";
+    ? "<strong>Local Smart Scan (Guest):</strong> Photos are analyzed locally. Sign in with Google for Gemini Vision."
+    : "<strong>Local Smart Scan Active:</strong> Photos are analyzed locally in memory.";
 
   applyAppearanceSettings();
   updateStorageIndicators();
@@ -2530,9 +2530,11 @@ function renderStylistResults() {
 
         <div class="why-box">
           <p><strong>Stylist Take:</strong> ${esc(outfit.stylist_note)}</p>
-          <ul class="tips-list">
-            ${(outfit.tips_applied || []).map((t) => `<li>${esc(t)}</li>`).join("")}
-          </ul>
+          ${
+            (outfit.tips_applied || []).length
+              ? `<details class="tips-details"><summary>Why it works (${outfit.tips_applied.length})</summary><ul class="tips-list">${outfit.tips_applied.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>`
+              : ""
+          }
         </div>
       </article>
     `

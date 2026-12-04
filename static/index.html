@@ -298,7 +298,7 @@
         <div class="view-header">
           <div>
             <h2>Your Wardrobe</h2>
-            <p class="view-sub">Stored privately in <strong id="wardrobe-storage-label">your browser</strong> — tap any piece to edit details.</p>
+            <p class="view-sub">Stored in <strong id="wardrobe-storage-label">your browser</strong> · Tap any piece to edit.</p>
           </div>
           <div class="header-actions">
             <button type="button" class="btn btn-primary" data-view-jump="upload">+ Scan New Piece</button>
@@ -345,14 +345,14 @@
         <div class="view-header">
           <div>
             <h2>Add &amp; AI Scan Pieces</h2>
-            <p class="view-sub">Drop your photos to stage them, optionally set types or pair Front + Back photos, then run AI scan and confirm before saving.</p>
+            <p class="view-sub">Upload photos to scan, pair Front + Back, and save to your closet.</p>
           </div>
         </div>
 
-        <details class="card scan-guidelines-card" open>
+        <details class="card scan-guidelines-card">
           <summary class="scan-guidelines-summary">
             <span>Photo Guidelines for Best AI Scan</span>
-            <small class="muted">Tap to collapse/expand</small>
+            <small class="muted">Tap to expand</small>
           </summary>
           <div class="guidelines-grid">
             <div class="guideline-tile is-good">
@@ -418,7 +418,7 @@
 
           <div id="ai-status-banner" class="info-banner"></div>
           <div id="upload-api-reminder" class="info-banner api-reminder-banner hidden">
-            <span><strong>Gemini AI Vision Disabled:</strong> Without a personal Gemini API key, Multimodal Photo Vision, Semantic Quality Rejection, and AI Follow-Up Questions use Local Smart Scan instead.</span>
+            <span><strong>Gemini AI Disabled:</strong> Using Local Smart Scan. Add a free key for multimodal AI vision.</span>
             <button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Add API Key in Settings →</button>
           </div>
           <div id="batch-progress-banner" class="batch-progress hidden" aria-live="polite">
@@ -469,7 +469,7 @@
         <div class="view-header">
           <div>
             <h2>Outfit Stylist</h2>
-            <p class="view-sub">Matched using color theory, weather &amp; temperature, current trends, and where you're going.</p>
+            <p class="view-sub">Color-matched outfits for your weather and plans.</p>
           </div>
         </div>
 
@@ -573,7 +573,7 @@
         </div>
 
         <div id="stylist-api-reminder" class="info-banner api-reminder-banner hidden">
-          <span><strong>AI Editorial Notes Disabled:</strong> Outfits still match using color theory, weather, and trends, but Gemini styling notes require your own free API key.</span>
+          <span><strong>AI Notes Disabled:</strong> Using local color &amp; weather matching. Add a free key for Gemini notes.</span>
           <button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Add API Key in Settings →</button>
         </div>
 
@@ -591,7 +591,7 @@
         <div class="view-header">
           <div>
             <h2>Fashion Trends</h2>
-            <p class="view-sub">Explore 10 weekly rotating fashion trends or save your favorites to keep using after the week ends.</p>
+            <p class="view-sub">10 weekly rotating looks — save your favorites anytime.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" id="explore-weekly-ai-btn" class="btn btn-secondary">
@@ -604,7 +604,7 @@
         </div>
 
         <div id="explore-api-reminder" class="info-banner api-reminder-banner hidden" style="margin-bottom:16px;">
-          <span><strong>Personal AI Look Generation Disabled:</strong> <code>+ Generate AI Look (My Key)</code> and <code>Try On (My Photo)</code> require your own free Gemini API key. Weekly 10 trends still work!</span>
+          <span><strong>Personal AI Disabled:</strong> Custom look generation &amp; try-on require a free Gemini key.</span>
           <button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Add API Key in Settings →</button>
         </div>
 
@@ -613,11 +613,11 @@
           <div class="trends-section-head">
             <div>
               <h3>Saved Trends <span id="saved-trends-count" class="nav-badge">0</span></h3>
-              <p class="view-sub">Style formulas saved in your storage (without photos) so you can use them even after the week ends.</p>
+              <p class="view-sub">Saved style formulas (without photos).</p>
             </div>
           </div>
           <div id="saved-trends-empty" class="info-banner">
-            No saved trends yet. Click <strong>Save Trend</strong> on any look in Weekly Fashion Trend Exploration below to keep it here.
+            No saved trends yet. Click <strong>Save Trend</strong> on any look below.
           </div>
           <div id="saved-trends-grid" class="explore-grid"></div>
         </div>
@@ -629,7 +629,7 @@
           <div class="trends-section-head">
             <div>
               <h3>Weekly Fashion Trend Exploration <span id="weekly-trends-badge" class="source-pill">This Week · 10 Looks</span></h3>
-              <p class="view-sub">Rotates weekly with 10 curated or AI-generated looks. Save any look to keep it permanently.</p>
+              <p class="view-sub">10 curated or AI-generated looks refreshed weekly.</p>
             </div>
           </div>
 
@@ -672,22 +672,22 @@
         <div class="view-header">
           <div>
             <h2>Trip Planner &amp; Smart Packing <span class="source-pill">Tier 2</span> <span id="trip-ai-pill" class="source-pill">Local Fallback</span></h2>
-            <p class="view-sub">Build a multi-day trip outfit plan and a compact packing list that reuses bottoms, outerwear, and shoes.</p>
+            <p class="view-sub">Multi-day outfit plans and compact packing lists.</p>
           </div>
         </div>
 
         <div id="trip-locked-card" class="card empty-state hidden">
           <h3>Tier 2 Feature Locked</h3>
-          <p id="trip-locked-reason">Trip Planner &amp; Smart Packing is available exclusively for Tier 2 allowlisted accounts. All Tier 1 wardrobe, scanning, styling, and trends features remain available on your account.</p>
+          <p id="trip-locked-reason">Trip Planner is available on Tier 2 allowlisted accounts.</p>
         </div>
 
         <div id="trip-planner-body" class="stack-form">
           <div id="trip-ai-active-banner" class="info-banner ai-active-banner hidden">
-            <span><strong>Gemini AI Enabled:</strong> Day-by-day packing plans and styling notes are enhanced by Gemini using your personal API key.</span>
+            <span><strong>Gemini AI Enabled:</strong> Day-by-day plans &amp; notes powered by your Gemini key.</span>
             <button type="button" class="btn btn-sm btn-ghost" data-jump-gemini-settings="true">Manage Key in Settings →</button>
           </div>
           <div id="trip-api-reminder" class="info-banner api-reminder-banner hidden">
-            <span><strong>Better with Gemini AI:</strong> Without a personal Gemini API key, Trip Planner uses the local rule-based packing engine. Add your own free key for smarter day-by-day outfit reasoning and custom trip styling notes.</span>
+            <span><strong>Better with Gemini AI:</strong> Using local packing rules. Add a free key for AI day-by-day styling notes.</span>
             <button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Add API Key in Settings →</button>
           </div>
           <form id="trip-form" class="card stack-form">
@@ -773,22 +773,22 @@
         <div class="view-header">
           <div>
             <h2>Wardrobe Piece Suggester <span class="source-pill">Tier 2</span> <span id="suggester-ai-pill" class="source-pill">Local Fallback</span></h2>
-            <p class="view-sub">Discover new pieces and trends that pair with your existing closet—including silhouettes or colors you might not have tried yet.</p>
+            <p class="view-sub">Find new pieces that pair with your closet.</p>
           </div>
         </div>
 
         <div id="suggester-locked-card" class="card empty-state hidden">
           <h3>Tier 2 Feature Locked</h3>
-          <p>Wardrobe Piece Suggester is available exclusively for Tier 2 allowlisted accounts. All Tier 1 wardrobe, scanning, styling, and trends features remain available on your account.</p>
+          <p>Piece Suggester is available on Tier 2 allowlisted accounts.</p>
         </div>
 
         <div id="suggester-body" class="suggester-layout">
           <div id="suggester-ai-active-banner" class="info-banner ai-active-banner hidden">
-            <span><strong>Gemini AI Enabled:</strong> Piece suggestions are personalized by Gemini using your personal API key, tailored to your prompt and closet.</span>
+            <span><strong>Gemini AI Enabled:</strong> Suggestions tailored by Gemini using your key.</span>
             <button type="button" class="btn btn-sm btn-ghost" data-jump-gemini-settings="true">Manage Key in Settings →</button>
           </div>
           <div id="suggester-api-reminder" class="info-banner api-reminder-banner hidden">
-            <span><strong>Better with Gemini AI:</strong> Without a personal Gemini API key, Piece Suggester uses a curated 6-piece gap engine. Add your own free key for custom AI-tailored piece ideas matching your exact prompt and closet.</span>
+            <span><strong>Better with Gemini AI:</strong> Using the local gap engine. Add a free key for custom AI suggestions.</span>
             <button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Add API Key in Settings →</button>
           </div>
           <form id="suggester-form" class="card suggester-form-card">
@@ -860,7 +860,7 @@
         <div class="view-header">
           <div>
             <h2>Saved Looks</h2>
-            <p class="view-sub">Your favorite verified outfits stored privately in your chosen storage.</p>
+            <p class="view-sub">Your favorite saved outfits.</p>
           </div>
           <div class="saved-filters">
             <button type="button" id="fav-filter-btn" class="btn btn-secondary btn-sm">★ Favorites Only</button>
@@ -880,7 +880,7 @@
         <div class="view-header">
           <div>
             <h2>Wardrobe Stats &amp; Insights</h2>
-            <p class="view-sub">Complete breakdown of your closet across categories, seasons, colors, wears, and gaps.</p>
+            <p class="view-sub">Closet breakdown, colors, wears, and gaps.</p>
           </div>
           <div class="header-actions">
             <button type="button" class="btn btn-primary" data-view-jump="upload">+ Add Pieces</button>
@@ -895,7 +895,7 @@
         <div class="view-header">
           <div>
             <h2>Settings</h2>
-            <p class="view-sub">Customize appearance, general preferences, AI vision, and client-owned storage. Zero user data is kept on the server.</p>
+            <p class="view-sub">Appearance, preferences, AI key, and storage.</p>
           </div>
         </div>
 

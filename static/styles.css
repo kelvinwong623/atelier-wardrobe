@@ -1114,8 +1114,20 @@ code {
   padding: 14px 16px;
 }
 .why-box p {
-  margin: 0 0 10px;
+  margin: 0;
   font-size: 0.93rem;
+}
+.tips-details {
+  margin-top: 8px;
+}
+.tips-details summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.tips-details[open] summary {
+  margin-bottom: 6px;
 }
 .tips-list {
   margin: 0;
