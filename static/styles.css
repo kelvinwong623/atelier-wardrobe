@@ -931,14 +931,36 @@ code {
   font-weight: 600;
   color: var(--ink-muted);
 }
-.weather-widget {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.weather-widget-card {
   padding: 14px 16px;
   border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--surface-alt);
+}
+.weather-widget-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.weather-widget-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.weather-widget-search .city-autocomplete {
+  flex: 1;
+  min-width: 0;
+}
+.weather-widget-search input {
+  padding: 7px 11px;
+  font-size: 0.86rem;
+}
+.weather-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 .weather-widget-top {
   display: flex;

@@ -480,18 +480,18 @@
 
         <div class="stylist-controls card">
           <div class="stylist-main-fields">
-            <div class="field">
-              <span>Location (City)</span>
-              <div class="inline-input-group">
-                <div class="city-autocomplete">
-                  <input type="text" id="wx-city" placeholder="Select a city (e.g. Tokyo, New York, London)..." autocomplete="off" aria-autocomplete="list" aria-controls="wx-city-suggestions" />
-                  <div id="wx-city-suggestions" class="city-suggestions hidden" role="listbox"></div>
+            <div class="weather-widget-card">
+              <div class="weather-widget-bar">
+                <div id="stylist-weather-widget" class="weather-widget" aria-live="polite"></div>
+                <div class="weather-widget-search">
+                  <div class="city-autocomplete">
+                    <input type="text" id="wx-city" placeholder="Change city (e.g. Tokyo)..." autocomplete="off" aria-label="City for live weather" aria-autocomplete="list" aria-controls="wx-city-suggestions" />
+                    <div id="wx-city-suggestions" class="city-suggestions hidden" role="listbox"></div>
+                  </div>
+                  <button type="button" id="fetch-wx-btn" class="btn btn-secondary btn-sm">Update</button>
                 </div>
-                <button type="button" id="fetch-wx-btn" class="btn btn-secondary btn-sm">Update</button>
               </div>
             </div>
-
-            <div id="stylist-weather-widget" class="weather-widget" aria-live="polite"></div>
 
             <label class="field">
               <span>Occasion (Optional)</span>
