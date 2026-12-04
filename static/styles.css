@@ -2988,6 +2988,30 @@ code {
   gap: 12px;
   flex-wrap: wrap;
 }
+.ai-active-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-color: rgba(34, 197, 94, 0.35);
+  background: rgba(34, 197, 94, 0.08);
+}
+.source-pill.ai-active-pill {
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.4);
+  background: rgba(34, 197, 94, 0.12);
+}
+.source-pill.ai-fallback-pill {
+  color: var(--ink-muted);
+  border-color: var(--border);
+  background: var(--surface-alt);
+}
+body.light-theme .source-pill.ai-active-pill {
+  color: #15803d;
+  border-color: rgba(21, 128, 61, 0.35);
+  background: rgba(34, 197, 94, 0.12);
+}
 
 /* TRIP PLANNER (TIER 2) */
 .trip-summary-top {

@@ -1306,6 +1306,17 @@ function syncUserUI() {
   $("#explore-api-reminder")?.classList.toggle("hidden", !showApiReminder);
   $("#trip-api-reminder")?.classList.toggle("hidden", !showApiReminder);
   $("#suggester-api-reminder")?.classList.toggle("hidden", !showApiReminder);
+  $("#trip-ai-active-banner")?.classList.toggle("hidden", !hasGemini);
+  $("#suggester-ai-active-banner")?.classList.toggle("hidden", !hasGemini);
+  [
+    $("#trip-ai-pill"),
+    $("#suggester-ai-pill"),
+  ].forEach((pill) => {
+    if (!pill) return;
+    pill.textContent = hasGemini ? "Gemini AI Enabled" : "Local Fallback";
+    pill.classList.toggle("ai-active-pill", hasGemini);
+    pill.classList.toggle("ai-fallback-pill", !hasGemini);
+  });
   const genBtn = $("#explore-generate-btn");
   if (genBtn) {
     genBtn.disabled = !hasGemini;

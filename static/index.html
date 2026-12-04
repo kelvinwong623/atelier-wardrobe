@@ -657,7 +657,7 @@
       <section id="view-trip" class="view hidden">
         <div class="view-header">
           <div>
-            <h2>Trip Planner &amp; Smart Packing <span class="source-pill">Tier 2</span></h2>
+            <h2>Trip Planner &amp; Smart Packing <span class="source-pill">Tier 2</span> <span id="trip-ai-pill" class="source-pill">Local Fallback</span></h2>
             <p class="view-sub">Build a multi-day trip outfit plan and a compact packing list that reuses bottoms, outerwear, and shoes.</p>
           </div>
         </div>
@@ -668,6 +668,10 @@
         </div>
 
         <div id="trip-planner-body" class="stack-form">
+          <div id="trip-ai-active-banner" class="info-banner ai-active-banner hidden">
+            <span><strong>Gemini AI Enabled:</strong> Day-by-day packing plans and styling notes are enhanced by Gemini using your personal API key.</span>
+            <button type="button" class="btn btn-sm btn-ghost" data-jump-gemini-settings="true">Manage Key in Settings →</button>
+          </div>
           <div id="trip-api-reminder" class="info-banner api-reminder-banner hidden">
             <span><strong>Better with Gemini AI:</strong> Without a personal Gemini API key, Trip Planner uses the local rule-based packing engine. Add your own free key for smarter day-by-day outfit reasoning and custom trip styling notes.</span>
             <button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Add API Key in Settings →</button>
@@ -754,7 +758,7 @@
       <section id="view-suggester" class="view hidden">
         <div class="view-header">
           <div>
-            <h2>Wardrobe Piece Suggester <span class="source-pill">Tier 2</span></h2>
+            <h2>Wardrobe Piece Suggester <span class="source-pill">Tier 2</span> <span id="suggester-ai-pill" class="source-pill">Local Fallback</span></h2>
             <p class="view-sub">Discover new pieces and trends that pair with your existing closet—including silhouettes or colors you might not have tried yet.</p>
           </div>
         </div>
@@ -765,6 +769,10 @@
         </div>
 
         <div id="suggester-body" class="suggester-layout">
+          <div id="suggester-ai-active-banner" class="info-banner ai-active-banner hidden">
+            <span><strong>Gemini AI Enabled:</strong> Piece suggestions are personalized by Gemini using your personal API key, tailored to your prompt and closet.</span>
+            <button type="button" class="btn btn-sm btn-ghost" data-jump-gemini-settings="true">Manage Key in Settings →</button>
+          </div>
           <div id="suggester-api-reminder" class="info-banner api-reminder-banner hidden">
             <span><strong>Better with Gemini AI:</strong> Without a personal Gemini API key, Piece Suggester uses a curated 6-piece gap engine. Add your own free key for custom AI-tailored piece ideas matching your exact prompt and closet.</span>
             <button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Add API Key in Settings →</button>
