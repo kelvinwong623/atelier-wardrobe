@@ -1304,6 +1304,8 @@ function syncUserUI() {
   $("#upload-api-reminder")?.classList.toggle("hidden", !showApiReminder);
   $("#stylist-api-reminder")?.classList.toggle("hidden", !showApiReminder);
   $("#explore-api-reminder")?.classList.toggle("hidden", !showApiReminder);
+  $("#trip-api-reminder")?.classList.toggle("hidden", !showApiReminder);
+  $("#suggester-api-reminder")?.classList.toggle("hidden", !showApiReminder);
   const genBtn = $("#explore-generate-btn");
   if (genBtn) {
     genBtn.disabled = !hasGemini;
@@ -4973,14 +4975,20 @@ function bindEvents() {
       })
       .join("");
 
+    const showUpgradeCta = data.source !== "gemini" && !state.access?.is_guest && !getUserGeminiKey();
     root.innerHTML = `
       <div class="suggester-results-head">
         <div>
           <h3 style="margin:0;">Recommended Additions (${suggestions.length})</h3>
           <p class="muted" style="margin:2px 0 0;font-size:0.84rem;">
-            ${data.source === "gemini" ? "Personalized with Gemini AI" : "Smart Wardrobe Gap & Trend Engine"} · Analyzed ${snap.total || 0} pieces (${snap.neutral_pct ?? 0}% Neutrals / ${snap.accent_pct ?? 0}% Accents)
+            ${data.source === "gemini" ? "Personalized with Gemini AI" : "Smart Wardrobe Gap & Trend Engine (Local Fallback)"} · Analyzed ${snap.total || 0} pieces (${snap.neutral_pct ?? 0}% Neutrals / ${snap.accent_pct ?? 0}% Accents)
           </p>
         </div>
+        ${
+          showUpgradeCta
+            ? `<button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Use Gemini AI in Settings →</button>`
+            : ""
+        }
       </div>
       <div class="suggester-grid">${cardsHtml}</div>
     `;
