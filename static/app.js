@@ -264,21 +264,57 @@ function normalizeItemColors(item) {
   }));
 }
 
-function upgradeWardrobeItem(item) {
+function isItemOutdated(item) {
+  if (!item || typeof item !== "object") return false;
+  if (Number(item.schema_version || 1) < CURRENT_SCHEMA_VERSION) return true;
+  if (!Array.isArray(item.colors) || !item.colors.length) return true;
+  if (!item.fabric || !item.fit || !Number.isFinite(Number(item.formality))) return true;
+  if (!Number.isFinite(Number(item.temp_min_f)) || !Number.isFinite(Number(item.temp_max_f))) return true;
+  if (!Array.isArray(item.weather_tags)) return true;
+  return false;
+}
+
+function upgradeWardrobeItem(item, stampCurrent = false) {
   const colors = normalizeItemColors(item);
   const cat = item.category || "tops";
   const defaults = getSubcategoriesForCategory(cat);
   const subcat = (item.subcategory || "").trim() || defaults[0] || "Everyday Piece";
-  return {
+  const upgraded = {
     ...item,
     category: cat,
     subcategory: subcat,
     colors,
     primary_hex: colors[0].hex,
     primary_color: colors[0].name,
+    fabric: (item.fabric || "").trim() || "Cotton",
+    fit: (item.fit || "").trim() || "Regular",
+    formality: Number.isFinite(Number(item.formality)) ? Number(item.formality) : 3,
+    temp_min_f: Number.isFinite(Number(item.temp_min_f)) ? Number(item.temp_min_f) : 45,
+    temp_max_f: Number.isFinite(Number(item.temp_max_f)) ? Number(item.temp_max_f) : 80,
+    weather_tags: Array.isArray(item.weather_tags) ? item.weather_tags : [],
+    style_tags: Array.isArray(item.style_tags) ? item.style_tags : [],
     seasons: Array.isArray(item.seasons) && item.seasons.length ? item.seasons : ["all"],
     wear_count: Number.isFinite(Number(item.wear_count)) ? Number(item.wear_count) : 0,
   };
+  if (stampCurrent) {
+    upgraded.schema_version = CURRENT_SCHEMA_VERSION;
+  }
+  return upgraded;
+}
+
+async function syncOutdatedWardrobeItems() {
+  const outdatedCount = state.wardrobe.filter(isItemOutdated).length;
+  if (!outdatedCount) {
+    toast("All wardrobe items are already up to date.");
+    return;
+  }
+  state.wardrobe = state.wardrobe.map((item) =>
+    isItemOutdated(item) ? upgradeWardrobeItem(item, true) : item
+  );
+  await persistAll();
+  renderWardrobe();
+  renderStats();
+  toast(`Synced ${outdatedCount} ${outdatedCount === 1 ? "item" : "items"} to the latest wardrobe format.`);
 }
 
 function upgradeOutfit(outfit) {
@@ -1560,6 +1596,18 @@ function renderWardrobe() {
     if (uniqueColors.length >= 12) break;
   }
 
+  const syncBanner = $("#wardrobe-sync-banner");
+  const syncText = $("#wardrobe-sync-text");
+  const syncBtn = $("#wardrobe-sync-btn");
+  if (syncBanner && syncText && syncBtn) {
+    const outdatedCount = state.wardrobe.filter(isItemOutdated).length;
+    syncBanner.classList.toggle("hidden", outdatedCount === 0);
+    if (outdatedCount > 0) {
+      syncText.innerHTML = `<strong>${outdatedCount} ${outdatedCount === 1 ? "piece needs" : "pieces need"} a quick metadata sync:</strong> Added with an older version and using default metadata. Everything still works — sync to update safely.`;
+      syncBtn.textContent = `Sync ${outdatedCount} ${outdatedCount === 1 ? "Item" : "Items"}`;
+    }
+  }
+
   summary.innerHTML = `
     <span><strong>${items.length}</strong> ${items.length === 1 ? "piece" : "pieces"} shown · <strong>${state.wardrobe.length}${limit ? ` / ${limit}` : ""}</strong> total${limit === null ? " (Unlimited)" : ""}</span>
     <span class="palette-dots">
@@ -1583,6 +1631,7 @@ function renderWardrobe() {
           <div class="tag-row">
             ${item.back_image_data ? `<span class="mini-tag">Front + Back</span>` : ""}
             ${(item.seasons || []).slice(0, 3).map((s) => `<span class="mini-tag">${esc(s)}</span>`).join("")}
+            ${isItemOutdated(item) ? `<span class="mini-tag is-sync-tag" title="Older item format — click Sync above to update">Needs Sync</span>` : ""}
             ${item.manually_edited ? `<span class="mini-tag">Edited</span>` : ""}
           </div>
         </div>
@@ -2275,6 +2324,7 @@ async function saveQueueItem(idx) {
     ai_source: edited.ai_source || "local-smart-scan",
     ai_confidence: edited.ai_confidence || 0.8,
     manually_edited: true,
+    schema_version: CURRENT_SCHEMA_VERSION,
     wear_count: 0,
     created_at: now,
     updated_at: now,
@@ -3560,7 +3610,7 @@ function renderStats() {
 async function addStarterBundle() {
   const bundle = await api("/api/starter-wardrobe");
   const now = new Date().toISOString();
-  const newItems = (bundle.items || []).map((it) => upgradeWardrobeItem({ ...it, created_at: now, updated_at: now }));
+  const newItems = (bundle.items || []).map((it) => upgradeWardrobeItem({ ...it, created_at: now, updated_at: now }, true));
   state.wardrobe = [...newItems, ...state.wardrobe];
   if (state.outfits.length === 0 && bundle.outfits?.length) {
     state.outfits = [...bundle.outfits];
@@ -3930,6 +3980,7 @@ function bindEvents() {
       style_tags: $("#edit-style-tags").value.split(",").map((s) => s.trim()).filter(Boolean),
       notes: $("#edit-notes").value.trim(),
       manually_edited: true,
+      schema_version: CURRENT_SCHEMA_VERSION,
       updated_at: new Date().toISOString(),
     };
     await persistItem(updated);
@@ -5368,6 +5419,7 @@ function bindEvents() {
   $("#fetch-wx-btn").addEventListener("click", () => fetchWeatherForCityInput());
 
   $("#trend-select").addEventListener("change", updateTrendDesc);
+  $("#wardrobe-sync-btn")?.addEventListener("click", syncOutdatedWardrobeItems);
   $("#generate-outfits-btn").addEventListener("click", generateOutfits);
   $("#surprise-me-btn")?.addEventListener("click", generateSurpriseOutfit);
   $("#stylist-advanced-btn")?.addEventListener("click", () => {

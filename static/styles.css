@@ -1239,6 +1239,14 @@ body.light-theme .weather-alert-pill {
   font-size: 0.82rem;
   font-weight: 700;
 }
+.mini-tag.is-sync-tag {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #f59e0b;
+}
+body.light-theme .mini-tag.is-sync-tag {
+  color: #b45309;
+}
 .harmony-pill {
   padding: 5px 11px;
   border-radius: 999px;
