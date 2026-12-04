@@ -480,33 +480,18 @@
 
         <div class="stylist-controls card">
           <div class="stylist-main-fields">
-            <div class="stylist-weather-bar">
-              <div class="field flex-1">
-                <span>City (Live Weather)</span>
-                <div class="inline-input-group">
-                  <div class="city-autocomplete">
-                    <input type="text" id="wx-city" placeholder="Type a city (e.g. tok → Tokyo)..." autocomplete="off" aria-autocomplete="list" aria-controls="wx-city-suggestions" />
-                    <div id="wx-city-suggestions" class="city-suggestions hidden" role="listbox"></div>
-                  </div>
-                  <button type="button" id="fetch-wx-btn" class="btn btn-secondary btn-sm">Fetch</button>
+            <div class="field">
+              <span>Location (City)</span>
+              <div class="inline-input-group">
+                <div class="city-autocomplete">
+                  <input type="text" id="wx-city" placeholder="Select a city (e.g. Tokyo, New York, London)..." autocomplete="off" aria-autocomplete="list" aria-controls="wx-city-suggestions" />
+                  <div id="wx-city-suggestions" class="city-suggestions hidden" role="listbox"></div>
                 </div>
+                <button type="button" id="fetch-wx-btn" class="btn btn-secondary btn-sm">Update</button>
               </div>
-              <label class="field temp-field">
-                <span>Temp (<span id="temp-unit-label">°F</span>)</span>
-                <input type="number" id="wx-temp" value="65" min="-20" max="120" />
-              </label>
-              <label class="field wx-cond-field">
-                <span>Condition</span>
-                <select id="wx-condition">
-                  <option value="sunny" selected>Sunny</option>
-                  <option value="cloudy">Mild / Cloudy</option>
-                  <option value="rainy">Rainy</option>
-                  <option value="windy">Windy</option>
-                  <option value="snowy">Snowy</option>
-                  <option value="hot">Hot / Humid</option>
-                </select>
-              </label>
             </div>
+
+            <div id="stylist-weather-widget" class="weather-widget" aria-live="polite"></div>
 
             <label class="field">
               <span>Occasion (Optional)</span>
@@ -554,6 +539,24 @@
                 </div>
               </div>
               <small id="stylist-date-hint" class="field-hint">Planning for Today. Pick a future date to style with that day's forecast.</small>
+            </div>
+
+            <div class="two-col">
+              <label class="field">
+                <span>Manual Temp Override (<span id="temp-unit-label">°F</span>)</span>
+                <input type="number" id="wx-temp" value="65" min="-20" max="120" />
+              </label>
+              <label class="field">
+                <span>Manual Condition Override</span>
+                <select id="wx-condition">
+                  <option value="sunny" selected>Sunny</option>
+                  <option value="cloudy">Mild / Cloudy</option>
+                  <option value="rainy">Rainy</option>
+                  <option value="windy">Windy</option>
+                  <option value="snowy">Snowy</option>
+                  <option value="hot">Hot / Humid</option>
+                </select>
+              </label>
             </div>
 
             <div class="two-col">

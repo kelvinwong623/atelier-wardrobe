@@ -4348,9 +4348,93 @@ function bindEvents() {
     $$("#occasion-pills .pill").forEach((p) => p.classList.toggle("active", p === pill));
   });
 
+  const WX_ICONS = {
+    sunny: "☀️",
+    cloudy: "⛅",
+    rainy: "🌧️",
+    windy: "💨",
+    snowy: "❄️",
+    hot: "🔥",
+  };
+  const WX_LABELS = {
+    sunny: "Sunny",
+    cloudy: "Mild / Cloudy",
+    rainy: "Rainy",
+    windy: "Windy",
+    snowy: "Snowy",
+    hot: "Hot / Humid",
+  };
+
+  function renderStylistWeatherWidget() {
+    const root = $("#stylist-weather-widget");
+    if (!root) return;
+    const wx = state.stylistWeather;
+    const tempF = wx ? wx.temp_f : inputTempToF($("#wx-temp")?.value || 65);
+    const cond = wx ? wx.condition : state.weatherCondition || "sunny";
+    const icon = WX_ICONS[cond] || "☀️";
+    const label = WX_LABELS[cond] || "Sunny";
+
+    if (!wx) {
+      root.innerHTML = `
+        <div class="weather-widget-top">
+          <div class="weather-widget-main">
+            <span class="weather-widget-icon" aria-hidden="true">${icon}</span>
+            <div>
+              <div class="weather-widget-temp">${esc(toDisplayTemp(tempF))}</div>
+              <div class="weather-widget-meta">${esc(label)} · Select a city above for live full-day forecast</div>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const highLow =
+      wx.temp_max_f != null && wx.temp_min_f != null
+        ? ` · H: ${toDisplayTemp(wx.temp_max_f)} / L: ${toDisplayTemp(wx.temp_min_f)}`
+        : "";
+    const windText = wx.wind_mph != null ? ` · Wind ${wx.wind_mph} mph` : "";
+    const slotsHtml = (wx.slots || [])
+      .map(
+        (s) => `
+          <div class="weather-slot-chip" title="${esc(s.label)}: ${esc(WX_LABELS[s.condition] || s.condition)}">
+            <span class="muted">${esc(s.label)}</span>
+            <span>${WX_ICONS[s.condition] || "⛅"} <strong>${esc(toDisplayTemp(s.temp_f))}</strong></span>
+          </div>
+        `
+      )
+      .join("");
+    const alertsHtml = (wx.day_alerts || [])
+      .map((a) => `<span class="weather-alert-pill">⚠️ ${esc(a)}</span>`)
+      .join("");
+
+    root.innerHTML = `
+      <div class="weather-widget-top">
+        <div class="weather-widget-main">
+          <span class="weather-widget-icon" aria-hidden="true">${icon}</span>
+          <div>
+            <div class="weather-widget-temp">${esc(toDisplayTemp(tempF))}</div>
+            <div class="weather-widget-meta"><strong>${esc(wx.city)}</strong> · ${esc(label)}${esc(highLow)}${esc(windText)}</div>
+          </div>
+        </div>
+        ${slotsHtml ? `<div class="weather-widget-slots">${slotsHtml}</div>` : ""}
+      </div>
+      ${alertsHtml ? `<div class="weather-widget-alerts">${alertsHtml}</div>` : ""}
+    `;
+  }
+
   $("#wx-condition")?.addEventListener("change", (e) => {
     state.weatherCondition = e.target.value || "sunny";
+    state.stylistWeather = null;
+    renderStylistWeatherWidget();
   });
+
+  $("#wx-temp")?.addEventListener("input", () => {
+    state.stylistWeather = null;
+    renderStylistWeatherWidget();
+  });
+
+  renderStylistWeatherWidget();
 
   function toLocalIsoDate(d) {
     const y = d.getFullYear();
@@ -4443,10 +4527,12 @@ function bindEvents() {
         : `city=${encodeURIComponent(city)}`;
       const qs = `${baseQs}&date=${encodeURIComponent(dateInfo.iso)}`;
       const wx = await api(`/api/weather?${qs}`);
+      state.stylistWeather = wx;
       $("#wx-city").value = wx.city;
       $("#wx-temp").value = fToInputTemp(wx.temp_f);
-      state.weatherCondition = wx.condition;
-      if ($("#wx-condition")) $("#wx-condition").value = wx.condition;
+      state.weatherCondition = wx.outfit_condition || wx.condition;
+      if ($("#wx-condition")) $("#wx-condition").value = state.weatherCondition;
+      renderStylistWeatherWidget();
       toast(`Weather updated: ${wx.summary}`);
     } catch (err) {
       toast(err.message, true);

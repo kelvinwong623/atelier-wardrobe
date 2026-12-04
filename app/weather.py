@@ -102,12 +102,113 @@ def _wmo_to_condition(code: int) -> str:
     return "cloudy"
 
 
+def _summarize_day_forecast(wx_data: Dict[str, Any], target_date: str, base_condition: str) -> Dict[str, Any]:
+    """Extract morning/afternoon/evening slots and all-day weather alerts from hourly data."""
+    hourly = wx_data.get("hourly") or {}
+    h_times = hourly.get("time") or []
+    h_temps = hourly.get("temperature_2m") or []
+    h_probs = hourly.get("precipitation_probability") or []
+    h_codes = hourly.get("weather_code") or []
+    h_winds = hourly.get("wind_speed_10m") or []
+
+    day_prefix = f"{target_date}T" if target_date else ""
+    day_hours: List[Dict[str, Any]] = []
+    for i, ts in enumerate(h_times):
+        if day_prefix and not str(ts).startswith(day_prefix):
+            continue
+        try:
+            hour_num = int(str(ts).split("T")[1].split(":")[0])
+        except (IndexError, ValueError):
+            continue
+        t_f = round(float(h_temps[i])) if i < len(h_temps) and h_temps[i] is not None else 68
+        prob = round(float(h_probs[i])) if i < len(h_probs) and h_probs[i] is not None else 0
+        code = int(h_codes[i]) if i < len(h_codes) and h_codes[i] is not None else 0
+        wind = round(float(h_winds[i])) if i < len(h_winds) and h_winds[i] is not None else 0
+        cond = _wmo_to_condition(code)
+        if cond == "cloudy" and wind >= 16:
+            cond = "windy"
+        if prob >= 50 and cond not in ("rainy", "snowy"):
+            cond = "rainy"
+        if t_f >= 82 and cond == "sunny":
+            cond = "hot"
+        day_hours.append(
+            {
+                "hour": hour_num,
+                "temp_f": t_f,
+                "temp_c": round((t_f - 32) * 5 / 9),
+                "condition": cond,
+                "wind_mph": wind,
+                "precip_prob": prob,
+            }
+        )
+
+    def pick_slot(target_hour: int, label: str) -> Optional[Dict[str, Any]]:
+        if not day_hours:
+            return None
+        best = min(day_hours, key=lambda h: abs(h["hour"] - target_hour))
+        return {
+            "label": label,
+            "temp_f": best["temp_f"],
+            "temp_c": best["temp_c"],
+            "condition": best["condition"],
+            "wind_mph": best["wind_mph"],
+            "precip_prob": best["precip_prob"],
+        }
+
+    slots = [s for s in (pick_slot(9, "Morning"), pick_slot(14, "Afternoon"), pick_slot(19, "Evening")) if s]
+    daytime = [h for h in day_hours if 7 <= h["hour"] <= 22] or day_hours
+    has_rain = any(h["condition"] == "rainy" or h["precip_prob"] >= 45 for h in daytime)
+    has_snow = any(h["condition"] == "snowy" for h in daytime)
+    max_wind = max((h["wind_mph"] for h in daytime), default=0)
+    has_wind = max_wind >= 15
+
+    daily = wx_data.get("daily") or {}
+    d_times = daily.get("time") or []
+    d_idx = d_times.index(target_date) if target_date in d_times else 0
+    d_max = round(float((daily.get("temperature_2m_max") or [68])[d_idx] or 68))
+    d_min = round(float((daily.get("temperature_2m_min") or [d_max])[d_idx] or d_max))
+    swing = d_max - d_min
+
+    alerts: List[str] = []
+    if has_snow:
+        alerts.append("Snow expected during the day")
+    elif has_rain:
+        rain_slots = [s["label"].lower() for s in slots if s["condition"] == "rainy" or s["precip_prob"] >= 45]
+        if rain_slots:
+            alerts.append(f"Rain likely ({', '.join(rain_slots)})")
+        else:
+            alerts.append("Rain possible during the day")
+    if has_wind:
+        alerts.append(f"Windy up to {max_wind} mph")
+    if swing >= 14:
+        alerts.append(f"{swing}°F swing — pack a layer")
+
+    outfit_condition = base_condition
+    if has_snow:
+        outfit_condition = "snowy"
+    elif has_rain:
+        outfit_condition = "rainy"
+    elif has_wind and base_condition in ("cloudy", "sunny"):
+        outfit_condition = "windy"
+
+    return {
+        "temp_min_f": d_min,
+        "temp_max_f": d_max,
+        "temp_min_c": round((d_min - 32) * 5 / 9),
+        "temp_max_c": round((d_max - 32) * 5 / 9),
+        "slots": slots,
+        "day_alerts": alerts,
+        "outfit_condition": outfit_condition,
+    }
+
+
 def fetch_weather_for_coords(lat: float, lon: float, display_name: str = "", date_str: str = "") -> Dict[str, Any]:
     """Fetch current or forecast weather for explicit coordinates."""
     clean_date = (date_str or "").strip()
     wx_url = (
         f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
         "&current=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m"
+        "&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m"
         "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,wind_speed_10m_max"
         "&forecast_days=16&timezone=auto&temperature_unit=fahrenheit&wind_speed_unit=mph"
     )
@@ -117,6 +218,7 @@ def fetch_weather_for_coords(lat: float, lon: float, display_name: str = "", dat
 
     daily = wx_data.get("daily") or {}
     times = daily.get("time") or []
+    effective_date = clean_date if (clean_date and clean_date in times) else (times[0] if times else "")
     if clean_date and clean_date in times and times.index(clean_date) > 0:
         idx = times.index(clean_date)
         t_max = float((daily.get("temperature_2m_max") or [68])[idx] or 68)
@@ -132,6 +234,7 @@ def fetch_weather_for_coords(lat: float, lon: float, display_name: str = "", dat
             condition = "rainy"
         if temp_f >= 82 and condition == "sunny":
             condition = "hot"
+        day_extra = _summarize_day_forecast(wx_data, effective_date, condition)
         return {
             "city": display_name or f"{lat:.2f}, {lon:.2f}",
             "date": clean_date,
@@ -142,6 +245,7 @@ def fetch_weather_for_coords(lat: float, lon: float, display_name: str = "", dat
             "wind_mph": wind_mph,
             "condition": condition,
             "summary": f"{clean_date} Forecast: {temp_f}°F ({round((temp_f - 32) * 5 / 9)}°C) · {condition.title()}",
+            **day_extra,
         }
 
     cur = wx_data.get("current") or {}
@@ -159,6 +263,7 @@ def fetch_weather_for_coords(lat: float, lon: float, display_name: str = "", dat
     if temp_f >= 82 and condition == "sunny":
         condition = "hot"
 
+    day_extra = _summarize_day_forecast(wx_data, effective_date, condition)
     return {
         "city": display_name or f"{lat:.2f}, {lon:.2f}",
         "date": clean_date,
@@ -169,6 +274,7 @@ def fetch_weather_for_coords(lat: float, lon: float, display_name: str = "", dat
         "wind_mph": wind_mph,
         "condition": condition,
         "summary": f"{temp_f}°F ({round((temp_f - 32) * 5 / 9)}°C) · {condition.title()} · Wind {wind_mph} mph",
+        **day_extra,
     }
 
 
