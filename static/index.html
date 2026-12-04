@@ -487,19 +487,6 @@
                 <button type="button" class="pill" data-occ="Wedding / Formal Event">Formal</button>
                 <button type="button" class="pill" data-occ="Travel / Errands">Travel / Active</button>
               </div>
-              <div class="weather-row" style="margin-top:4px;align-items:flex-end;">
-                <label class="field" style="min-width:165px;">
-                  <span>Target Day / Date</span>
-                  <input type="date" id="stylist-date" />
-                </label>
-                <div class="quick-pills" id="stylist-date-pills" role="group" aria-label="Quick target day">
-                  <button type="button" class="pill active" data-day-offset="0">Today</button>
-                  <button type="button" class="pill" data-day-offset="1">Tomorrow</button>
-                  <button type="button" class="pill" data-day-offset="3">+3 Days</button>
-                  <button type="button" class="pill" data-day-offset="7">+7 Days</button>
-                </div>
-              </div>
-              <small id="stylist-date-hint" class="field-hint">Planning for Today. Pick a future date to style with that day's forecast.</small>
             </div>
 
             <div class="control-block">
@@ -530,17 +517,10 @@
             </div>
           </div>
 
-          <div class="stylist-row-2">
-            <label class="field flex-1">
-              <span>Current Fashion Trend Direction</span>
-              <select id="trend-select"></select>
-            </label>
-            <label class="field flex-1">
-              <span>Anchor Around Specific Piece (Optional)</span>
-              <select id="anchor-select">
-                <option value="">Any piece in wardrobe</option>
-              </select>
-            </label>
+          <div class="stylist-actions-bar">
+            <button type="button" id="stylist-advanced-btn" class="btn btn-secondary btn-sm" aria-expanded="false" aria-controls="stylist-advanced-panel">
+              Advanced Options ▾
+            </button>
             <div class="stylist-cta-wrap">
               <button type="button" id="surprise-me-btn" class="btn btn-secondary btn-lg">
                 Surprise Me
@@ -550,7 +530,38 @@
               </button>
             </div>
           </div>
-          <p id="trend-desc" class="trend-desc"></p>
+
+          <div id="stylist-advanced-panel" class="stylist-advanced-panel hidden">
+            <div class="control-block">
+              <div class="weather-row" style="align-items:flex-end;flex-wrap:wrap;">
+                <label class="field" style="min-width:165px;">
+                  <span>Target Day / Date</span>
+                  <input type="date" id="stylist-date" />
+                </label>
+                <div class="quick-pills" id="stylist-date-pills" role="group" aria-label="Quick target day">
+                  <button type="button" class="pill active" data-day-offset="0">Today</button>
+                  <button type="button" class="pill" data-day-offset="1">Tomorrow</button>
+                  <button type="button" class="pill" data-day-offset="3">+3 Days</button>
+                  <button type="button" class="pill" data-day-offset="7">+7 Days</button>
+                </div>
+              </div>
+              <small id="stylist-date-hint" class="field-hint">Planning for Today. Pick a future date to style with that day's forecast.</small>
+            </div>
+
+            <div class="two-col">
+              <label class="field">
+                <span>Current Fashion Trend Direction</span>
+                <select id="trend-select"></select>
+              </label>
+              <label class="field">
+                <span>Anchor Around Specific Piece (Optional)</span>
+                <select id="anchor-select">
+                  <option value="">Any piece in wardrobe</option>
+                </select>
+              </label>
+            </div>
+            <p id="trend-desc" class="trend-desc"></p>
+          </div>
         </div>
 
         <div id="stylist-inspiration-banner" class="info-banner stylist-inspiration-banner hidden">

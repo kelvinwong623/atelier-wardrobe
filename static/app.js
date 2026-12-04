@@ -5113,6 +5113,15 @@ function bindEvents() {
   $("#trend-select").addEventListener("change", updateTrendDesc);
   $("#generate-outfits-btn").addEventListener("click", generateOutfits);
   $("#surprise-me-btn")?.addEventListener("click", generateSurpriseOutfit);
+  $("#stylist-advanced-btn")?.addEventListener("click", () => {
+    const panel = $("#stylist-advanced-panel");
+    const btn = $("#stylist-advanced-btn");
+    if (!panel || !btn) return;
+    const isHidden = panel.classList.toggle("hidden");
+    const expanded = !isHidden;
+    btn.setAttribute("aria-expanded", String(expanded));
+    btn.textContent = expanded ? "Advanced Options ▴" : "Advanced Options ▾";
+  });
   $("#clear-inspiration-btn")?.addEventListener("click", () => {
     state.activeInspiration = null;
     $("#stylist-inspiration-banner")?.classList.add("hidden");
