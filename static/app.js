@@ -1583,7 +1583,7 @@ function renderWardrobe() {
           <div class="tag-row">
             ${item.back_image_data ? `<span class="mini-tag">Front + Back</span>` : ""}
             ${(item.seasons || []).slice(0, 3).map((s) => `<span class="mini-tag">${esc(s)}</span>`).join("")}
-            ${item.manually_edited ? `<span class="mini-tag">Edited</span>` : `<span class="mini-tag">${esc(item.ai_source === "gemini" ? "Gemini AI" : "AI Scanned")}</span>`}
+            ${item.manually_edited ? `<span class="mini-tag">Edited</span>` : ""}
           </div>
         </div>
       </article>
