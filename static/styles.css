@@ -907,6 +907,29 @@ code {
 /* Outfit Stylist */
 .stylist-controls {
   margin-bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.stylist-main-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.stylist-weather-bar {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.wx-cond-field {
+  width: 170px;
+  flex-shrink: 0;
+}
+.field-label-sm {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-muted);
 }
 .stylist-grid {
   display: grid;

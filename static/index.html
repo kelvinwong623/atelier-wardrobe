@@ -474,12 +474,58 @@
         </div>
 
         <div class="stylist-controls card">
-          <div class="stylist-grid">
-            <div class="control-block">
-              <label class="field">
-                <span>What are you going out for?</span>
-                <input type="text" id="occ-input" placeholder="e.g. Gallery date &amp; dinner, client presentation, coffee run..." />
+          <div class="stylist-main-fields">
+            <div class="stylist-weather-bar">
+              <div class="field flex-1">
+                <span>City (Live Weather)</span>
+                <div class="inline-input-group">
+                  <div class="city-autocomplete">
+                    <input type="text" id="wx-city" placeholder="Type a city (e.g. tok → Tokyo)..." autocomplete="off" aria-autocomplete="list" aria-controls="wx-city-suggestions" />
+                    <div id="wx-city-suggestions" class="city-suggestions hidden" role="listbox"></div>
+                  </div>
+                  <button type="button" id="fetch-wx-btn" class="btn btn-secondary btn-sm">Fetch</button>
+                </div>
+              </div>
+              <label class="field temp-field">
+                <span>Temp (<span id="temp-unit-label">°F</span>)</span>
+                <input type="number" id="wx-temp" value="65" min="-20" max="120" />
               </label>
+              <label class="field wx-cond-field">
+                <span>Condition</span>
+                <select id="wx-condition">
+                  <option value="sunny" selected>Sunny</option>
+                  <option value="cloudy">Mild / Cloudy</option>
+                  <option value="rainy">Rainy</option>
+                  <option value="windy">Windy</option>
+                  <option value="snowy">Snowy</option>
+                  <option value="hot">Hot / Humid</option>
+                </select>
+              </label>
+            </div>
+
+            <label class="field">
+              <span>Occasion (Optional)</span>
+              <input type="text" id="occ-input" placeholder="e.g. Coffee run, work presentation, date night, formal event..." />
+            </label>
+          </div>
+
+          <div class="stylist-actions-bar">
+            <button type="button" id="stylist-advanced-btn" class="btn btn-secondary btn-sm" aria-expanded="false" aria-controls="stylist-advanced-panel">
+              Advanced Options ▾
+            </button>
+            <div class="stylist-cta-wrap">
+              <button type="button" id="surprise-me-btn" class="btn btn-secondary">
+                Surprise Me
+              </button>
+              <button type="button" id="generate-outfits-btn" class="btn btn-primary">
+                Style My Outfits
+              </button>
+            </div>
+          </div>
+
+          <div id="stylist-advanced-panel" class="stylist-advanced-panel hidden">
+            <div class="control-block">
+              <span class="field-label-sm">Quick Occasion Presets</span>
               <div class="quick-pills" id="occasion-pills">
                 <button type="button" class="pill" data-occ="Casual Coffee / Weekend">Coffee / Weekend</button>
                 <button type="button" class="pill" data-occ="Work / Office Presentation">Work / Office</button>
@@ -489,49 +535,6 @@
               </div>
             </div>
 
-            <div class="control-block">
-              <div class="weather-row">
-                <div class="field flex-1">
-                  <span>City (Live Weather)</span>
-                  <div class="inline-input-group">
-                    <div class="city-autocomplete">
-                      <input type="text" id="wx-city" placeholder="Type a city (e.g. tok → Tokyo)..." autocomplete="off" aria-autocomplete="list" aria-controls="wx-city-suggestions" />
-                      <div id="wx-city-suggestions" class="city-suggestions hidden" role="listbox"></div>
-                    </div>
-                    <button type="button" id="fetch-wx-btn" class="btn btn-secondary btn-sm">Fetch</button>
-                  </div>
-                </div>
-                <label class="field temp-field">
-                  <span>Temp (<span id="temp-unit-label">°F</span>)</span>
-                  <input type="number" id="wx-temp" value="65" min="-20" max="120" />
-                </label>
-              </div>
-              <div class="quick-pills" id="weather-pills">
-                <button type="button" class="pill active" data-wx="sunny">Sunny</button>
-                <button type="button" class="pill" data-wx="cloudy">Mild / Cloudy</button>
-                <button type="button" class="pill" data-wx="rainy">Rainy</button>
-                <button type="button" class="pill" data-wx="windy">Windy</button>
-                <button type="button" class="pill" data-wx="snowy">Snowy</button>
-                <button type="button" class="pill" data-wx="hot">Hot / Humid</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="stylist-actions-bar">
-            <button type="button" id="stylist-advanced-btn" class="btn btn-secondary btn-sm" aria-expanded="false" aria-controls="stylist-advanced-panel">
-              Advanced Options ▾
-            </button>
-            <div class="stylist-cta-wrap">
-              <button type="button" id="surprise-me-btn" class="btn btn-secondary btn-lg">
-                Surprise Me
-              </button>
-              <button type="button" id="generate-outfits-btn" class="btn btn-primary btn-lg">
-                Style My Outfits
-              </button>
-            </div>
-          </div>
-
-          <div id="stylist-advanced-panel" class="stylist-advanced-panel hidden">
             <div class="control-block">
               <div class="weather-row" style="align-items:flex-end;flex-wrap:wrap;">
                 <label class="field" style="min-width:165px;">

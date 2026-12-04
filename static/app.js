@@ -4346,11 +4346,8 @@ function bindEvents() {
     $$("#occasion-pills .pill").forEach((p) => p.classList.toggle("active", p === pill));
   });
 
-  $("#weather-pills").addEventListener("click", (e) => {
-    const pill = e.target.closest("[data-wx]");
-    if (!pill) return;
-    state.weatherCondition = pill.dataset.wx;
-    $$("#weather-pills .pill").forEach((p) => p.classList.toggle("active", p === pill));
+  $("#wx-condition")?.addEventListener("change", (e) => {
+    state.weatherCondition = e.target.value || "sunny";
   });
 
   function toLocalIsoDate(d) {
@@ -4447,9 +4444,7 @@ function bindEvents() {
       $("#wx-city").value = wx.city;
       $("#wx-temp").value = fToInputTemp(wx.temp_f);
       state.weatherCondition = wx.condition;
-      $$("#weather-pills .pill").forEach((p) =>
-        p.classList.toggle("active", p.dataset.wx === wx.condition)
-      );
+      if ($("#wx-condition")) $("#wx-condition").value = wx.condition;
       toast(`Weather updated: ${wx.summary}`);
     } catch (err) {
       toast(err.message, true);
