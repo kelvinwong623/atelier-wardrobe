@@ -493,10 +493,19 @@
               </div>
             </div>
 
-            <label class="field">
-              <span>Occasion (Optional)</span>
-              <input type="text" id="occ-input" placeholder="e.g. Coffee run, work presentation, date night, formal event..." />
-            </label>
+            <div class="control-block">
+              <label class="field">
+                <span>Occasion (Optional)</span>
+                <input type="text" id="occ-input" placeholder="e.g. Coffee run, work presentation, date night, formal event..." />
+              </label>
+              <div class="quick-pills" id="occasion-pills">
+                <button type="button" class="pill" data-occ="Casual Coffee / Weekend">Coffee / Weekend</button>
+                <button type="button" class="pill" data-occ="Work / Office Presentation">Work / Office</button>
+                <button type="button" class="pill" data-occ="Dinner / Date Night">Date Night</button>
+                <button type="button" class="pill" data-occ="Wedding / Formal Event">Formal</button>
+                <button type="button" class="pill" data-occ="Travel / Errands">Travel / Active</button>
+              </div>
+            </div>
           </div>
 
           <div class="stylist-actions-bar">
@@ -514,17 +523,6 @@
           </div>
 
           <div id="stylist-advanced-panel" class="stylist-advanced-panel hidden">
-            <div class="control-block">
-              <span class="field-label-sm">Quick Occasion Presets</span>
-              <div class="quick-pills" id="occasion-pills">
-                <button type="button" class="pill" data-occ="Casual Coffee / Weekend">Coffee / Weekend</button>
-                <button type="button" class="pill" data-occ="Work / Office Presentation">Work / Office</button>
-                <button type="button" class="pill" data-occ="Dinner / Date Night">Date Night</button>
-                <button type="button" class="pill" data-occ="Wedding / Formal Event">Formal</button>
-                <button type="button" class="pill" data-occ="Travel / Errands">Travel / Active</button>
-              </div>
-            </div>
-
             <div class="control-block">
               <div class="weather-row" style="align-items:flex-end;flex-wrap:wrap;">
                 <label class="field" style="min-width:165px;">
