@@ -341,6 +341,7 @@ class AtelierStatelessHandler(BaseHTTPRequestHandler):
                     anchor_item_id=body.get("anchor_item_id") or None,
                     limit=int(body.get("limit", 3)),
                     gemini_api_key=str(body.get("gemini_api_key", "")),
+                    time_of_day=str(body.get("time_of_day", "all_day")),
                 )
                 self._send_json(200, result)
                 return

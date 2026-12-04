@@ -958,6 +958,7 @@ def recommend_outfits(
     anchor_item_id: Optional[str] = None,
     limit: int = 3,
     gemini_api_key: str = "",
+    time_of_day: str = "all_day",
 ) -> Dict[str, Any]:
     """
     Generate ranked outfit recommendations from the user's wardrobe.
@@ -968,9 +969,23 @@ def recommend_outfits(
     if not wardrobe:
         return {"outfits": [], "missing_categories": list(CATEGORIES), "trend_info": TREND_PROFILES.get(trend, TREND_PROFILES["balanced"])}
 
+    tod_labels = {
+        "all_day": "All Day",
+        "day": "Daytime",
+        "night": "Nighttime",
+        "morning": "Morning",
+        "afternoon": "Afternoon",
+        "evening": "Evening",
+    }
+    tod_key = (time_of_day or "all_day").strip().lower()
+    tod_label = tod_labels.get(tod_key, "All Day")
+    effective_occasion = occasion
+    if not effective_occasion and tod_key in ("night", "evening"):
+        effective_occasion = "Evening / Night Out"
+
     scored, by_cat = _build_scored_outfit_candidates(
         wardrobe,
-        occasion=occasion,
+        occasion=effective_occasion,
         temp_f=temp_f,
         condition=condition,
         trend=trend,
@@ -1021,7 +1036,7 @@ def recommend_outfits(
         ]
         prompt = (
             "You are a modern personal fashion stylist. Write one crisp, practical 2-sentence styling insight "
-            f"for each outfit below tailored to: Occasion='{occasion or 'Everyday'}', Temp={temp_f}F, "
+            f"for each outfit below tailored to: Occasion='{effective_occasion or 'Everyday'}', TimeOfDay='{tod_label}', Temp={temp_f}F, "
             f"Weather={condition}, Trend='{TREND_PROFILES.get(trend, TREND_PROFILES['balanced'])['label']}'.\n"
             f"Outfits: {json.dumps(summary_payload)}\n"
             'Return ONLY JSON: {"notes": ["note 0", "note 1", "note 2"]}'
@@ -1036,7 +1051,7 @@ def recommend_outfits(
         if not o.get("stylist_note"):
             pieces_str = " + ".join(i["name"] for i in o["items"][:3])
             o["stylist_note"] = (
-                f"{o['harmony_type']}: {pieces_str} balances color, {temp_f}°F comfort, "
+                f"{o['harmony_type']}: {pieces_str} balances color, {tod_label.lower()} {temp_f}°F comfort, "
                 f"and {TREND_PROFILES.get(trend, TREND_PROFILES['balanced'])['label']} proportions."
             )
         o["rank"] = idx + 1

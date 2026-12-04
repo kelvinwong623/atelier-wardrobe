@@ -2321,6 +2321,40 @@ function populateAnchorSelect() {
   if (current) sel.value = current;
 }
 
+function getEffectiveTimeOfDay() {
+  const specific = ($("#stylist-specific-time")?.value || "").trim();
+  return specific || state.timeOfDay || "all_day";
+}
+
+function getEffectiveStylistWeather() {
+  const tod = getEffectiveTimeOfDay();
+  const wx = state.stylistWeather;
+  let tempF = inputTempToF($("#wx-temp").value);
+  let condition = state.weatherCondition || "sunny";
+
+  if (wx && Array.isArray(wx.slots) && wx.slots.length) {
+    const byLabel = Object.fromEntries(wx.slots.map((s) => [String(s.label || "").toLowerCase(), s]));
+    if (tod === "morning" && byLabel.morning) {
+      tempF = byLabel.morning.temp_f;
+      condition = byLabel.morning.condition;
+    } else if (tod === "afternoon" && byLabel.afternoon) {
+      tempF = byLabel.afternoon.temp_f;
+      condition = byLabel.afternoon.condition;
+    } else if ((tod === "night" || tod === "evening") && byLabel.evening) {
+      tempF = byLabel.evening.temp_f;
+      condition = byLabel.evening.condition;
+    } else if (tod === "day") {
+      const daySlots = [byLabel.morning, byLabel.afternoon].filter(Boolean);
+      if (daySlots.length) {
+        tempF = Math.round(daySlots.reduce((sum, s) => sum + Number(s.temp_f || 65), 0) / daySlots.length);
+        const rainSlot = daySlots.find((s) => s.condition === "rainy" || s.condition === "snowy");
+        condition = rainSlot ? rainSlot.condition : (byLabel.afternoon?.condition || condition);
+      }
+    }
+  }
+  return { tempF, condition, timeOfDay: tod };
+}
+
 async function generateOutfits() {
   if (!state.activeInspiration) {
     $("#stylist-inspiration-banner")?.classList.add("hidden");
@@ -2329,7 +2363,7 @@ async function generateOutfits() {
   btn.disabled = true;
   btn.textContent = "Styling...";
   try {
-    const tempF = inputTempToF($("#wx-temp").value);
+    const { tempF, condition, timeOfDay } = getEffectiveStylistWeather();
     const lightWardrobe = state.wardrobe.map(({ image_data, ...meta }) => meta);
     const data = await api("/api/recommend", {
       method: "POST",
@@ -2337,7 +2371,8 @@ async function generateOutfits() {
         wardrobe: lightWardrobe,
         occasion: $("#occ-input").value.trim(),
         temp_f: tempF,
-        condition: state.weatherCondition,
+        condition,
+        time_of_day: timeOfDay,
         trend: $("#trend-select").value || "balanced",
         anchor_item_id: $("#anchor-select").value || null,
         limit: 3,
@@ -4346,6 +4381,24 @@ function bindEvents() {
     if (!pill) return;
     $("#occ-input").value = pill.dataset.occ;
     $$("#occasion-pills .pill").forEach((p) => p.classList.toggle("active", p === pill));
+  });
+
+  $("#time-of-day-pills")?.addEventListener("click", (e) => {
+    const pill = e.target.closest("[data-tod]");
+    if (!pill) return;
+    state.timeOfDay = pill.dataset.tod;
+    if ($("#stylist-specific-time")) $("#stylist-specific-time").value = "";
+    $$("#time-of-day-pills .pill").forEach((p) => p.classList.toggle("active", p === pill));
+  });
+
+  $("#stylist-specific-time")?.addEventListener("change", (e) => {
+    const val = e.target.value;
+    if (val) {
+      $$("#time-of-day-pills .pill").forEach((p) => p.classList.remove("active"));
+    } else {
+      const target = state.timeOfDay || "all_day";
+      $$("#time-of-day-pills .pill").forEach((p) => p.classList.toggle("active", p.dataset.tod === target));
+    }
   });
 
   const WX_ICONS = {

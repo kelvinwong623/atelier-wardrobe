@@ -506,6 +506,15 @@
                 <button type="button" class="pill" data-occ="Travel / Errands">Travel / Active</button>
               </div>
             </div>
+
+            <div class="control-block">
+              <span class="field-label-sm">Time of Day</span>
+              <div class="quick-pills" id="time-of-day-pills" role="group" aria-label="Time of day">
+                <button type="button" class="pill active" data-tod="all_day">All Day</button>
+                <button type="button" class="pill" data-tod="day">Daytime Only</button>
+                <button type="button" class="pill" data-tod="night">Nighttime Only</button>
+              </div>
+            </div>
           </div>
 
           <div class="stylist-actions-bar">
@@ -566,16 +575,25 @@
 
             <div class="two-col">
               <label class="field">
+                <span>Specific Time of Day</span>
+                <select id="stylist-specific-time">
+                  <option value="">Auto (Follow Quick Choice)</option>
+                  <option value="morning">Morning (8am – 12pm)</option>
+                  <option value="afternoon">Afternoon (12pm – 5pm)</option>
+                  <option value="evening">Evening / Night (5pm – 11pm)</option>
+                </select>
+              </label>
+              <label class="field">
                 <span>Current Fashion Trend Direction</span>
                 <select id="trend-select"></select>
               </label>
-              <label class="field">
-                <span>Anchor Around Specific Piece (Optional)</span>
-                <select id="anchor-select">
-                  <option value="">Any piece in wardrobe</option>
-                </select>
-              </label>
             </div>
+            <label class="field">
+              <span>Anchor Around Specific Piece (Optional)</span>
+              <select id="anchor-select">
+                <option value="">Any piece in wardrobe</option>
+              </select>
+            </label>
             <p id="trend-desc" class="trend-desc"></p>
           </div>
         </div>
