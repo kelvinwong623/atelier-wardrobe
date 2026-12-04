@@ -9,6 +9,7 @@
   --accent: #9A3412;
   --accent-hover: #7C2D12;
   --accent-soft: #FFEDD5;
+  --accent-ink: #9A3412;
   --link: #9A3412;
   --link-hover: #7C2D12;
   --sage: #15803D;
@@ -35,6 +36,7 @@
   --accent: #C2410C;
   --accent-hover: #9A3412;
   --accent-soft: rgba(234, 88, 12, 0.22);
+  --accent-ink: #FDBA74;
   --link: #FB923C;
   --link-hover: #FDBA74;
   --sage: #4ADE80;
@@ -490,7 +492,7 @@ code {
 .nav-btn:hover { background: var(--surface-alt); color: var(--ink); }
 .nav-btn.active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
 }
 .nav-icon {
@@ -514,7 +516,7 @@ code {
 }
 .nav-btn.active .nav-badge {
   background: rgba(154, 52, 18, 0.14);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .sidebar-footer {
   padding-top: 14px;
@@ -1152,7 +1154,7 @@ body.light-theme .weather-alert-pill {
   padding: 5px 11px;
   border-radius: 999px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 0.82rem;
   font-weight: 600;
 }
@@ -1570,7 +1572,7 @@ body.light-theme .weather-alert-pill {
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .mnav-btn.active { color: var(--accent); }
+  .mnav-btn.active { color: var(--accent-ink); }
 
   .wardrobe-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -2622,7 +2624,7 @@ body.light-theme .weather-alert-pill {
   padding: 3px 9px;
   border-radius: 999px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .explore-ctx-pill {
@@ -2866,7 +2868,7 @@ body.light-theme .weather-alert-pill {
   border-radius: 999px;
   background: var(--accent-soft);
   border: 1px solid var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 0.76rem;
   font-weight: 600;
 }
