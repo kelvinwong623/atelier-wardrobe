@@ -525,10 +525,17 @@
           <div id="stylist-advanced-panel" class="stylist-advanced-panel hidden">
             <div class="control-block">
               <div class="weather-row" style="align-items:flex-end;flex-wrap:wrap;">
-                <label class="field" style="min-width:165px;">
+                <div class="field" style="min-width:210px;">
                   <span>Target Day / Date</span>
-                  <input type="date" id="stylist-date" />
-                </label>
+                  <div class="date-picker-wrap">
+                    <input type="hidden" id="stylist-date" />
+                    <button type="button" id="stylist-date-btn" class="date-picker-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="stylist-calendar-popup">
+                      <span id="stylist-date-btn-label">📅 Today</span>
+                      <span class="muted">▾</span>
+                    </button>
+                    <div id="stylist-calendar-popup" class="calendar-popup hidden" role="dialog" aria-label="Choose target date"></div>
+                  </div>
+                </div>
                 <div class="quick-pills" id="stylist-date-pills" role="group" aria-label="Quick target day">
                   <button type="button" class="pill active" data-day-offset="0">Today</button>
                   <button type="button" class="pill" data-day-offset="1">Tomorrow</button>

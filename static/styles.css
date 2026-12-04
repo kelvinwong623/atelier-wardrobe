@@ -933,6 +933,95 @@ code {
   font-weight: 600;
   color: var(--ink-muted);
 }
+.date-picker-wrap {
+  position: relative;
+}
+.date-picker-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.date-picker-btn:hover {
+  border-color: var(--accent);
+}
+.calendar-popup {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  width: 276px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.cal-nav-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--ink);
+  cursor: pointer;
+}
+.cal-weekdays,
+.cal-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  text-align: center;
+}
+.cal-weekdays span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  padding: 3px 0;
+}
+.cal-day-btn {
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.cal-day-btn:hover:not(:disabled) {
+  background: var(--surface-alt);
+  border-color: var(--border);
+}
+.cal-day-btn.is-today:not(.is-selected) {
+  border-color: var(--accent);
+}
+.cal-day-btn.is-selected {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+.cal-day-btn:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
 .weather-widget-card {
   padding: 14px 16px;
   border-radius: 14px;

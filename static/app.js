@@ -4479,6 +4479,14 @@ function bindEvents() {
     $$("#stylist-date-pills .pill").forEach((p) => {
       p.classList.toggle("active", Number(p.dataset.dayOffset) === info.offsetDays);
     });
+    const btnLabel = $("#stylist-date-btn-label");
+    if (btnLabel) {
+      const parsed = new Date(`${info.iso}T00:00:00`);
+      const formatted = Number.isNaN(parsed.getTime())
+        ? info.shortLabel
+        : parsed.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+      btnLabel.textContent = info.offsetDays === 0 ? `📅 Today · ${formatted}` : `📅 ${formatted}`;
+    }
     const hint = $("#stylist-date-hint");
     if (hint) {
       hint.textContent =
@@ -4489,6 +4497,119 @@ function bindEvents() {
           : `Planning for ${info.shortLabel}.`;
     }
   }
+
+  let calViewYear = null;
+  let calViewMonth = null;
+
+  function closeStylistCalendar() {
+    const popup = $("#stylist-calendar-popup");
+    const btn = $("#stylist-date-btn");
+    popup?.classList.add("hidden");
+    btn?.setAttribute("aria-expanded", "false");
+  }
+
+  function renderStylistCalendar() {
+    const popup = $("#stylist-calendar-popup");
+    if (!popup) return;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const maxD = new Date(today);
+    maxD.setDate(maxD.getDate() + 14);
+    const todayIso = toLocalIsoDate(today);
+    const maxIso = toLocalIsoDate(maxD);
+    const selectedIso = $("#stylist-date")?.value || todayIso;
+
+    if (calViewYear === null || calViewMonth === null) {
+      const selDate = new Date(`${selectedIso}T00:00:00`);
+      const base = Number.isNaN(selDate.getTime()) ? today : selDate;
+      calViewYear = base.getFullYear();
+      calViewMonth = base.getMonth();
+    }
+
+    const firstOfMonth = new Date(calViewYear, calViewMonth, 1);
+    const monthTitle = firstOfMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    const startWeekday = firstOfMonth.getDay();
+    const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+
+    let cellsHtml = "";
+    for (let i = 0; i < startWeekday; i += 1) {
+      cellsHtml += `<span></span>`;
+    }
+    for (let day = 1; day <= daysInMonth; day += 1) {
+      const d = new Date(calViewYear, calViewMonth, day);
+      const iso = toLocalIsoDate(d);
+      const disabled = iso < todayIso || iso > maxIso;
+      const isSelected = iso === selectedIso;
+      const isToday = iso === todayIso;
+      cellsHtml += `<button type="button" class="cal-day-btn${isSelected ? " is-selected" : ""}${isToday ? " is-today" : ""}" data-cal-iso="${iso}" ${disabled ? "disabled" : ""}>${day}</button>`;
+    }
+
+    popup.innerHTML = `
+      <div class="cal-head">
+        <button type="button" class="cal-nav-btn" data-cal-nav="-1" aria-label="Previous month">‹</button>
+        <span>${esc(monthTitle)}</span>
+        <button type="button" class="cal-nav-btn" data-cal-nav="1" aria-label="Next month">›</button>
+      </div>
+      <div class="cal-weekdays">
+        <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+      </div>
+      <div class="cal-days">${cellsHtml}</div>
+    `;
+
+    popup.querySelectorAll("[data-cal-nav]").forEach((navBtn) => {
+      navBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const delta = Number(navBtn.dataset.calNav);
+        const next = new Date(calViewYear, calViewMonth + delta, 1);
+        calViewYear = next.getFullYear();
+        calViewMonth = next.getMonth();
+        renderStylistCalendar();
+      });
+    });
+
+    popup.querySelectorAll("[data-cal-iso]").forEach((dayBtn) => {
+      dayBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const iso = dayBtn.dataset.calIso;
+        if ($("#stylist-date")) $("#stylist-date").value = iso;
+        closeStylistCalendar();
+        syncStylistDateUI();
+        if ($("#wx-city")?.value.trim()) {
+          fetchWeatherForCityInput(null, true);
+        }
+      });
+    });
+  }
+
+  $("#stylist-date-btn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const popup = $("#stylist-calendar-popup");
+    const btn = $("#stylist-date-btn");
+    if (!popup || !btn) return;
+    const isHidden = popup.classList.contains("hidden");
+    if (isHidden) {
+      const sel = new Date(`${($("#stylist-date")?.value || toLocalIsoDate(new Date()))}T00:00:00`);
+      if (!Number.isNaN(sel.getTime())) {
+        calViewYear = sel.getFullYear();
+        calViewMonth = sel.getMonth();
+      }
+      renderStylistCalendar();
+      popup.classList.remove("hidden");
+      btn.setAttribute("aria-expanded", "true");
+    } else {
+      closeStylistCalendar();
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".date-picker-wrap")) {
+      closeStylistCalendar();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeStylistCalendar();
+  });
 
   if ($("#stylist-date")) {
     const today = new Date();
