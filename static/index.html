@@ -51,15 +51,15 @@
           <img class="brand-logo" src="/tanuki-logo.jpg" alt="Tanuki mascot logo" />
           <span>TANUKI WARDROBE</span>
         </div>
-        <h1>Private AI Wardrobe &amp; Outfit Stylist.</h1>
+        <h1>Your Smart Wardrobe &amp; Outfit Stylist.</h1>
         <p class="auth-lead">
-          Catalog your clothes with AI, get weather-, trend-, and occasion-matched outfits, and keep 100% ownership of your photos and data.
+          Organize your closet from photos, get daily outfits matched to your weather and plans, and keep full control of your data.
         </p>
         <ul class="auth-features">
-          <li><strong>Allowlist Access</strong> — Existing accounts sign straight into their closet; new allowlisted accounts complete quick setup.</li>
-          <li><strong>Wardrobe Capacity</strong> — Signed-in accounts can store up to <strong>400 items</strong>; Guest mode supports up to <strong>200 items</strong> locally.</li>
-          <li><strong>Zero Server Storage</strong> — Photos and outfits stay in your Google Drive or local browser, never on our server.</li>
-          <li><strong>Cloud Sync Anywhere</strong> — Sign in with an allowlisted Gmail account to sync across mobile and PC via Google Drive.</li>
+          <li><strong>Snap &amp; Catalog</strong> — Upload clothing photos and Tanuki fills in the type, color, and season for you.</li>
+          <li><strong>Daily Outfit Ideas</strong> — Get outfit pairings matched to your weather, occasion, and personal style.</li>
+          <li><strong>Private by Design</strong> — Your photos stay in your Google Drive or on this device, never on our server.</li>
+          <li><strong>Sync Across Devices</strong> — Sign in with Google (up to 400 items) to use your closet on phone and computer.</li>
         </ul>
       </section>
 
@@ -67,30 +67,13 @@
         <div class="gate-header">
           <h2 style="margin:0;font-family:var(--font-serif);font-weight:400;">Sign In</h2>
           <p id="auth-status-msg" class="muted" style="margin:4px 0 0;font-size:0.9rem;">
-            Sign in with an allowlisted Gmail account, or continue as a Guest locally.
+            Sign in with Google to save and sync your closet, or try Guest Mode on this device.
           </p>
           <div id="blocked-email-pill" class="blocked-email-pill hidden"></div>
         </div>
 
         <!-- GOOGLE (GMAIL) SIGN-IN -->
         <div id="panel-gdrive" class="auth-form" style="margin-top:16px;">
-          <div id="gdrive-client-wrap" class="stack-form">
-            <details class="setup-details">
-              <summary>Advanced: Google OAuth Client ID (Signed-In Users Only)</summary>
-              <div class="stack-form" style="margin-top:10px;">
-                <label class="field">
-                  <span>Google OAuth Client ID</span>
-                  <input type="text" id="gdrive-client-id" placeholder="1234567890-abc....apps.googleusercontent.com" />
-                  <small class="field-hint">Only needed for Google Sign-In if the host hasn't configured <code>GOOGLE_CLIENT_ID</code>. Guests do not need this.</small>
-                </label>
-                <ol style="margin:0;padding-left:18px;">
-                  <li>Open Google Cloud Console → <em>APIs &amp; Services → Library</em> and enable <strong>Google Drive API</strong>.</li>
-                  <li>Go to <em>Credentials → Create Credentials → OAuth client ID → Web application</em>.</li>
-                  <li>Add this site's origin (e.g. <code>http://localhost:8080</code> or your <code>*.pages.dev</code> URL) under <em>Authorized JavaScript origins</em>, then paste the Client ID above.</li>
-                </ol>
-              </div>
-            </details>
-          </div>
           <p id="gdrive-error" class="form-error hidden"></p>
           <button type="button" id="connect-gdrive-btn" class="btn btn-primary btn-full">
             Sign In with Google (Gmail)
@@ -101,17 +84,35 @@
               Dev Test Account (test@atelier.dev · Localhost Only)
             </button>
           </div>
+
+          <div id="gdrive-client-wrap" class="stack-form">
+            <details class="setup-details">
+              <summary>Advanced: Custom Google OAuth Client ID</summary>
+              <div class="stack-form" style="margin-top:10px;">
+                <label class="field">
+                  <span>Google OAuth Client ID</span>
+                  <input type="text" id="gdrive-client-id" placeholder="1234567890-abc....apps.googleusercontent.com" />
+                  <small class="field-hint">Only needed if the site host hasn't configured <code>GOOGLE_CLIENT_ID</code>. Guests do not need this.</small>
+                </label>
+                <ol style="margin:0;padding-left:18px;">
+                  <li>Open Google Cloud Console → <em>APIs &amp; Services → Library</em> and enable <strong>Google Drive API</strong>.</li>
+                  <li>Go to <em>Credentials → Create Credentials → OAuth client ID → Web application</em>.</li>
+                  <li>Add this site's origin under <em>Authorized JavaScript origins</em>, then paste the Client ID above.</li>
+                </ol>
+              </div>
+            </details>
+          </div>
         </div>
 
         <div class="auth-divider"><span>or try without signing in</span></div>
 
         <div class="guest-warning-box">
-          <strong>⚠️ Guest Mode (Lowest Tier — Tier 0 · Local Only, 200-Item Limit)</strong>
+          <strong>Guest Mode (This Device Only · Up to 200 Items)</strong>
           <p>
-            Guest mode saves up to <strong>200 items</strong> and photos <strong>only on this browser</strong>. It will not sync to other devices and may be lost if browser data is cleared. <strong>Sign in with Google above for up to 400 items and cloud storage.</strong>
+            Saves your closet only in this browser and won't sync to other devices. Sign in with Google above for up to 400 items and cloud backup.
           </p>
           <button type="button" id="guest-signin-btn" class="btn btn-secondary btn-full">
-            Continue as Guest (Local Browser Only)
+            Continue as Guest
           </button>
         </div>
       </section>
@@ -127,25 +128,25 @@
       </div>
       <h1>Set Up Your Wardrobe</h1>
       <p class="muted" style="margin:0;">
-        Welcome, <strong id="setup-email-label"></strong>! Configure these essential preferences before entering your wardrobe.
+        Welcome, <strong id="setup-email-label"></strong>! Just a few quick choices to get started.
       </p>
 
       <form id="setup-form" class="stack-form" style="margin-top:14px;">
         <div class="field">
-          <span>Where should we store your wardrobe &amp; photos?</span>
+          <span>Where should we save your wardrobe?</span>
           <div class="two-col" id="setup-storage-choices">
             <label class="storage-choice-card">
               <input type="radio" name="setup-storage" value="gdrive" checked />
               <div>
-                <strong>☁️ Google Drive Cloud</strong>
-                <small>Syncs across your phone &amp; PC automatically.</small>
+                <strong>☁️ Google Drive (Recommended)</strong>
+                <small>Syncs across your phone and computer.</small>
               </div>
             </label>
             <label class="storage-choice-card">
               <input type="radio" name="setup-storage" value="local" />
               <div>
-                <strong>💻 Local Browser Only</strong>
-                <small>Saved on this device only. You can switch to Google Drive later in Settings.</small>
+                <strong>💻 This Device Only</strong>
+                <small>Saved locally. You can switch to Google Drive later in Settings.</small>
               </div>
             </label>
           </div>
@@ -153,47 +154,51 @@
 
         <div class="two-col">
           <label class="field">
-            <span>Display Name</span>
+            <span>Your Name</span>
             <input type="text" id="setup-name" required placeholder="Your name" />
           </label>
-          <label class="field">
-            <span>Temperature Unit</span>
-            <select id="setup-unit">
-              <option value="F">Fahrenheit (°F)</option>
-              <option value="C">Celsius (°C)</option>
-            </select>
-          </label>
-        </div>
-
-        <div class="two-col">
           <div class="field">
-            <span>Default City (for Weather Styling)</span>
+            <span>Your City (Optional, for Weather)</span>
             <div class="city-autocomplete">
-              <input type="text" id="setup-city" placeholder="Type a city (e.g. tok → Tokyo)..." autocomplete="off" aria-autocomplete="list" aria-controls="setup-city-suggestions" />
+              <input type="text" id="setup-city" placeholder="Type a city (e.g. Tokyo)..." autocomplete="off" aria-autocomplete="list" aria-controls="setup-city-suggestions" />
               <div id="setup-city-suggestions" class="city-suggestions hidden" role="listbox"></div>
             </div>
           </div>
-          <label class="field">
-            <span>Appearance Theme</span>
-            <select id="setup-theme">
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="system">System (Auto)</option>
-            </select>
-          </label>
         </div>
-
-        <label class="field">
-          <span>Personal Gemini API Key (Optional — Uses Your Own Quota)</span>
-          <input type="password" id="setup-gemini-key" placeholder="Leave blank to use built-in Local Smart Scan" autocomplete="off" />
-          <small class="field-hint">Stored only in your own storage, never on our server. You can also add or change this later in Settings.</small>
-          <p id="setup-gemini-error" class="form-error hidden"></p>
-        </label>
 
         <label class="checkbox-row">
           <input type="checkbox" id="setup-starter" checked />
-          <span>Load 13 starter wardrobe pieces so I can test outfit matching right away</span>
+          <span>Start with 13 sample pieces so I can try outfit matching right away</span>
         </label>
+
+        <details class="setup-details">
+          <summary>Optional: Theme, Temperature Unit &amp; Personal AI Key</summary>
+          <div class="stack-form" style="margin-top:10px;">
+            <div class="two-col">
+              <label class="field">
+                <span>Temperature Unit</span>
+                <select id="setup-unit">
+                  <option value="F">Fahrenheit (°F)</option>
+                  <option value="C">Celsius (°C)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Appearance Theme</span>
+                <select id="setup-theme">
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                  <option value="system">System (Auto)</option>
+                </select>
+              </label>
+            </div>
+            <label class="field">
+              <span>Personal Gemini API Key (Optional)</span>
+              <input type="password" id="setup-gemini-key" placeholder="Leave blank to use built-in scanning &amp; styling" autocomplete="off" />
+              <small class="field-hint">Only stored in your own storage. You can add or change this anytime in Settings.</small>
+              <p id="setup-gemini-error" class="form-error hidden"></p>
+            </label>
+          </div>
+        </details>
 
         <button type="submit" class="btn btn-primary btn-lg btn-full">
           Finish Setup &amp; Open Wardrobe
@@ -298,7 +303,7 @@
         <div class="view-header">
           <div>
             <h2>Your Wardrobe</h2>
-            <p class="view-sub">Stored in <strong id="wardrobe-storage-label">your browser</strong> · Tap any piece to edit.</p>
+            <p class="view-sub">Saved in <strong id="wardrobe-storage-label">this browser</strong> — tap any piece to view details, edit colors, or build an outfit.</p>
           </div>
           <div class="header-actions">
             <button type="button" class="btn btn-primary" data-view-jump="upload">+ Scan New Piece</button>
@@ -345,14 +350,14 @@
         <div class="view-header">
           <div>
             <h2>Add &amp; AI Scan Pieces</h2>
-            <p class="view-sub">Upload photos to scan, pair Front + Back, and save to your closet.</p>
+            <p class="view-sub">Upload photos of your clothes — Tanuki detects the type, color, and seasons automatically so you can review and save them.</p>
           </div>
         </div>
 
-        <details class="card scan-guidelines-card">
+        <details class="card scan-guidelines-card" open>
           <summary class="scan-guidelines-summary">
             <span>Photo Guidelines for Best AI Scan</span>
-            <small class="muted">Tap to expand</small>
+            <small class="muted">Tap to collapse/expand</small>
           </summary>
           <div class="guidelines-grid">
             <div class="guideline-tile is-good">
@@ -418,7 +423,7 @@
 
           <div id="ai-status-banner" class="info-banner"></div>
           <div id="upload-api-reminder" class="info-banner api-reminder-banner hidden">
-            <span><strong>Gemini AI Disabled:</strong> Using Local Smart Scan. Add a free key for multimodal AI vision.</span>
+            <span><strong>Want smarter photo scanning?</strong> Tanuki is using built-in scanning. Add a free Gemini key in Settings for richer AI descriptions.</span>
             <button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Add API Key in Settings →</button>
           </div>
           <div id="batch-progress-banner" class="batch-progress hidden" aria-live="polite">
@@ -573,7 +578,7 @@
         </div>
 
         <div id="stylist-api-reminder" class="info-banner api-reminder-banner hidden">
-          <span><strong>AI Notes Disabled:</strong> Using local color &amp; weather matching. Add a free key for Gemini notes.</span>
+          <span><strong>Want custom AI styling notes?</strong> Outfits still match by color and weather. Add a free Gemini key in Settings for personalized notes.</span>
           <button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Add API Key in Settings →</button>
         </div>
 
@@ -604,7 +609,7 @@
         </div>
 
         <div id="explore-api-reminder" class="info-banner api-reminder-banner hidden" style="margin-bottom:16px;">
-          <span><strong>Personal AI Disabled:</strong> Custom look generation &amp; try-on require a free Gemini key.</span>
+          <span><strong>Want to generate custom looks?</strong> Weekly trends work automatically. Add a free Gemini key in Settings to create new AI looks or try them on.</span>
           <button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Add API Key in Settings →</button>
         </div>
 
@@ -613,11 +618,11 @@
           <div class="trends-section-head">
             <div>
               <h3>Saved Trends <span id="saved-trends-count" class="nav-badge">0</span></h3>
-              <p class="view-sub">Saved style formulas (without photos).</p>
+              <p class="view-sub">Style formulas you saved — ready to match with your own closet anytime.</p>
             </div>
           </div>
           <div id="saved-trends-empty" class="info-banner">
-            No saved trends yet. Click <strong>Save Trend</strong> on any look below.
+            No saved trends yet. Click <strong>Save Trend</strong> on any look below to keep it here.
           </div>
           <div id="saved-trends-grid" class="explore-grid"></div>
         </div>
@@ -672,7 +677,7 @@
         <div class="view-header">
           <div>
             <h2>Trip Planner &amp; Smart Packing <span class="source-pill">Tier 2</span> <span id="trip-ai-pill" class="source-pill">Local Fallback</span></h2>
-            <p class="view-sub">Multi-day outfit plans and compact packing lists.</p>
+            <p class="view-sub">Plan outfits for every day of your trip and get a compact packing list that reuses key pieces.</p>
           </div>
         </div>
 
@@ -687,7 +692,7 @@
             <button type="button" class="btn btn-sm btn-ghost" data-jump-gemini-settings="true">Manage Key in Settings →</button>
           </div>
           <div id="trip-api-reminder" class="info-banner api-reminder-banner hidden">
-            <span><strong>Better with Gemini AI:</strong> Using local packing rules. Add a free key for AI day-by-day styling notes.</span>
+            <span><strong>Want smarter trip notes?</strong> Tanuki packs using built-in rules. Add a free Gemini key in Settings for custom day-by-day styling tips.</span>
             <button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Add API Key in Settings →</button>
           </div>
           <form id="trip-form" class="card stack-form">
@@ -773,7 +778,7 @@
         <div class="view-header">
           <div>
             <h2>Wardrobe Piece Suggester <span class="source-pill">Tier 2</span> <span id="suggester-ai-pill" class="source-pill">Local Fallback</span></h2>
-            <p class="view-sub">Find new pieces that pair with your closet.</p>
+            <p class="view-sub">Describe what you're looking for or pick a goal below to discover new pieces that pair with your closet.</p>
           </div>
         </div>
 
@@ -788,7 +793,7 @@
             <button type="button" class="btn btn-sm btn-ghost" data-jump-gemini-settings="true">Manage Key in Settings →</button>
           </div>
           <div id="suggester-api-reminder" class="info-banner api-reminder-banner hidden">
-            <span><strong>Better with Gemini AI:</strong> Using the local gap engine. Add a free key for custom AI suggestions.</span>
+            <span><strong>Want custom AI shopping ideas?</strong> Tanuki uses built-in gap matching. Add a free Gemini key in Settings for tailored suggestions.</span>
             <button type="button" class="btn btn-sm btn-secondary" data-jump-gemini-settings="true">Add API Key in Settings →</button>
           </div>
           <form id="suggester-form" class="card suggester-form-card">

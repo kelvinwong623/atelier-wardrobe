@@ -1403,10 +1403,10 @@ function syncUserUI() {
   }
 
   $("#ai-status-banner").innerHTML = hasGemini
-    ? "<strong>Gemini AI Vision Ready:</strong> Photos are analyzed in memory with your key and never stored on our server."
+    ? "<strong>Gemini AI Vision Ready:</strong> Your photos are scanned with your personal AI key and saved only to your storage."
     : isGuest
-    ? "<strong>Local Smart Scan (Guest):</strong> Photos are analyzed locally. Sign in with Google for Gemini Vision."
-    : "<strong>Local Smart Scan Active:</strong> Photos are analyzed locally in memory.";
+    ? "<strong>Built-In Color &amp; Garment Scan (Guest):</strong> Works right away on this device. Sign in with Google if you want to add a personal AI key."
+    : "<strong>Built-In Color &amp; Garment Scan Active:</strong> Works right away with no setup needed.";
 
   applyAppearanceSettings();
   updateStorageIndicators();
