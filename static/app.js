@@ -1419,19 +1419,18 @@ function syncUserUI() {
   $("#set-name").value = s.name || "";
   $("#set-unit").value = s.preferred_unit || "F";
   $("#set-city").value = s.default_city || "";
-  $("#set-gemini-key").value = "";
 
   const masked = s.gemini_api_key?.length >= 4 ? `••••${s.gemini_api_key.slice(-4)}` : "";
   $("#gemini-key-saved-card")?.classList.toggle("hidden", !hasGemini);
-  $("#gemini-key-input-box")?.classList.toggle("hidden", hasGemini);
+  $("#gemini-key-empty-card")?.classList.toggle("hidden", hasGemini);
   if ($("#gemini-key-saved-meta")) {
     $("#gemini-key-saved-meta").textContent = hasGemini
       ? `Saved key (${masked}) in your ${state.storageMode === "gdrive" ? "Google Drive" : "browser"}.`
       : "";
   }
-  $("#gemini-key-status").textContent = s.gemini_api_key
-    ? `Personal Gemini key saved (${masked}). Paste a new key above to replace it.`
-    : "No personal Gemini key saved yet. Built-in scanning & styling work without a key.";
+  if ($("#gemini-key-status")) {
+    $("#gemini-key-status").textContent = "No Gemini key added yet. Built-in scanning & styling work without a key.";
+  }
 
   $("#temp-unit-label").textContent = s.preferred_unit === "C" ? "°C" : "°F";
   if (s.default_city && !$("#wx-city").value) {
@@ -1751,7 +1750,24 @@ function openItemModal(itemId) {
 }
 
 function closeModal(id) {
+  if (id === "gemini-key-modal" && state.verifyingGeminiKey) return;
   $(`#${id}`).classList.add("hidden");
+}
+
+function openGeminiKeyModal() {
+  if (state.access?.is_guest) {
+    toast("Sign in with Google to add a personal Gemini API key.", true);
+    return;
+  }
+  const input = $("#modal-gemini-key");
+  const errEl = $("#modal-gemini-error");
+  if (input) input.value = "";
+  if (errEl) {
+    errEl.textContent = "";
+    errEl.classList.add("hidden");
+  }
+  $("#gemini-key-modal")?.classList.remove("hidden");
+  input?.focus();
 }
 
 /* ---------- UPLOAD & AI SCAN QUEUE ---------- */
@@ -5701,7 +5717,7 @@ function bindEvents() {
     if (!userKey) {
       toast("Add your own free Gemini API key in Settings to generate new AI Fashion Trends looks.", true);
       switchView("account");
-      $("#set-gemini-key")?.focus();
+      openGeminiKeyModal();
       return;
     }
     const btn = $("#explore-generate-btn");
@@ -5760,7 +5776,7 @@ function bindEvents() {
       if (!userKey) {
         toast("Add your own free Gemini API key in Settings to generate a try-on image with your photo.", true);
         switchView("account");
-        $("#set-gemini-key")?.focus();
+        openGeminiKeyModal();
         return;
       }
       const found = getWeeklyTrendsPool().find((t) => t.id === id);
@@ -5941,9 +5957,7 @@ function bindEvents() {
     const jumpGeminiBtn = e.target.closest("[data-jump-gemini-settings]");
     if (jumpGeminiBtn) {
       switchView("account");
-      const wrap = $("#gemini-key-field-wrap");
-      wrap?.scrollIntoView({ behavior: "smooth", block: "center" });
-      $("#set-gemini-key")?.focus();
+      openGeminiKeyModal();
     }
   });
 
@@ -5981,22 +5995,57 @@ function bindEvents() {
   });
 
   // Preferences & Storage Management
-  $("#set-gemini-key")?.addEventListener("input", () => {
-    $("#settings-gemini-error")?.classList.add("hidden");
+  $("#modal-gemini-key")?.addEventListener("input", () => {
+    $("#modal-gemini-error")?.classList.add("hidden");
   });
   $("#setup-gemini-key")?.addEventListener("input", () => {
     $("#setup-gemini-error")?.classList.add("hidden");
   });
 
-  $("#gemini-replace-key-btn")?.addEventListener("click", () => {
-    $("#gemini-key-input-box")?.classList.remove("hidden");
-    $("#set-gemini-key")?.focus();
+  $("#gemini-open-modal-btn")?.addEventListener("click", openGeminiKeyModal);
+  $("#gemini-replace-key-btn")?.addEventListener("click", openGeminiKeyModal);
+
+  $("#gemini-key-modal-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (state.verifyingGeminiKey) return;
+    const keyVal = $("#modal-gemini-key").value.trim();
+    const submitBtn = $("#gemini-modal-submit-btn");
+    const cancelBtn = $("#gemini-modal-cancel-btn");
+    const closeBtn = $("#gemini-modal-close-btn");
+    const inputEl = $("#modal-gemini-key");
+
+    state.verifyingGeminiKey = true;
+    if (inputEl) inputEl.disabled = true;
+    if (cancelBtn) cancelBtn.disabled = true;
+    if (closeBtn) closeBtn.disabled = true;
+
+    let ok = false;
+    try {
+      ok = await verifyGeminiKeyBeforeSave(
+        keyVal,
+        $("#modal-gemini-error"),
+        submitBtn,
+        "Verify & Save Key"
+      );
+      if (ok) {
+        state.settings.gemini_api_key = keyVal;
+        await persistAll();
+        syncUserUI();
+        state.verifyingGeminiKey = false;
+        closeModal("gemini-key-modal");
+        toast("Gemini API key verified and saved! All AI features are now enabled.");
+      }
+    } finally {
+      state.verifyingGeminiKey = false;
+      if (inputEl) inputEl.disabled = false;
+      if (cancelBtn) cancelBtn.disabled = false;
+      if (closeBtn) closeBtn.disabled = false;
+      if (!ok) inputEl?.focus();
+    }
   });
 
   $("#gemini-remove-key-btn")?.addEventListener("click", async () => {
     state.settings.gemini_api_key = "";
-    $("#set-gemini-key").value = "";
-    $("#settings-gemini-error")?.classList.add("hidden");
     await persistAll();
     syncUserUI();
     toast("Gemini API key removed. Switched back to built-in scanning & styling.");
@@ -6004,21 +6053,6 @@ function bindEvents() {
 
   $("#settings-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const keyVal = $("#set-gemini-key").value.trim();
-    const submitBtn = $("#settings-form button[type='submit']");
-    if (keyVal && !state.access?.is_guest) {
-      const ok = await verifyGeminiKeyBeforeSave(
-        keyVal,
-        $("#settings-gemini-error"),
-        submitBtn,
-        submitBtn?.textContent || "Save Preferences"
-      );
-      if (!ok) {
-        $("#set-gemini-key")?.focus();
-        return;
-      }
-      state.settings.gemini_api_key = keyVal;
-    }
     state.settings.name = $("#set-name").value.trim() || "My Wardrobe";
     state.settings.preferred_unit = $("#set-unit").value;
     state.settings.default_city = $("#set-city").value.trim();
@@ -6028,11 +6062,7 @@ function bindEvents() {
     renderWardrobe();
     renderSavedOutfits();
     renderStats();
-    toast(
-      keyVal && !state.access?.is_guest
-        ? "Gemini API key verified and saved! All AI features are now enabled."
-        : "Preferences saved to your storage."
-    );
+    toast("Preferences saved to your storage.");
   });
 
   $("#migrate-to-gdrive-btn").addEventListener("click", async () => {

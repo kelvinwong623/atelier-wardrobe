@@ -1018,22 +1018,12 @@
                     <button type="button" id="gemini-remove-key-btn" class="btn btn-sm btn-danger">Remove Key</button>
                   </div>
                 </div>
-                <div id="gemini-key-input-box" class="stack-form">
-                  <label class="field">
-                    <span>Gemini API Key (Optional — Stored Only With Your Data)</span>
-                    <input type="password" id="set-gemini-key" placeholder="Paste Gemini API key" autocomplete="off" />
-                    <small id="gemini-key-status" class="field-hint"></small>
-                    <p id="settings-gemini-error" class="form-error hidden"></p>
-                  </label>
-                  <details id="gemini-key-instructions" class="setup-details" open>
-                    <summary>How to get a free Gemini API key (1-minute setup)</summary>
-                    <ol style="margin:8px 0 0;padding-left:18px;font-size:0.84rem;line-height:1.5;">
-                      <li>Open <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio (aistudio.google.com/app/apikey)</a> and sign in with your Google account. <em>(If it opens the Build page, click <strong>Dashboard → API keys</strong> in the bottom-left.)</em></li>
-                      <li>Click <strong>+ Create API key</strong> (top-right) and select <strong>Create API key in new project</strong> (or an existing project).</li>
-                      <li>Click <strong>Copy key</strong> (starts with <code>AQ.</code> or <code>AIza</code>), paste it into the <strong>Gemini API Key</strong> box above, and click <strong>Save Preferences</strong>.</li>
-                      <li>It stays <strong>only in your browser or Google Drive</strong>—never on Tanuki's server.</li>
-                    </ol>
-                  </details>
+                <div id="gemini-key-empty-card" class="info-banner api-reminder-banner">
+                  <div>
+                    <strong>Gemini API Key (Optional)</strong>
+                    <div id="gemini-key-status" class="muted" style="font-size:0.8rem;margin-top:2px;">No Gemini key added yet. Built-in scanning &amp; styling work without a key.</div>
+                  </div>
+                  <button type="button" id="gemini-open-modal-btn" class="btn btn-sm btn-secondary">+ Add Gemini API Key</button>
                 </div>
               </div>
               <div id="guest-ai-notice" class="info-banner hidden">
@@ -1389,6 +1379,37 @@
           <button type="button" class="btn btn-primary" data-close-modal="filter-modal">Done</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / VERIFY GEMINI API KEY -->
+  <div id="gemini-key-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="gemini-key-modal-title">
+    <div class="modal-backdrop" data-close-modal="gemini-key-modal"></div>
+    <div class="modal-sheet modal-sm">
+      <div class="modal-header">
+        <h3 id="gemini-key-modal-title">Add Gemini API Key</h3>
+        <button type="button" id="gemini-modal-close-btn" class="icon-close" data-close-modal="gemini-key-modal" aria-label="Close">✕</button>
+      </div>
+      <form id="gemini-key-modal-form" class="modal-body stack-form">
+        <label class="field">
+          <span>Gemini API Key</span>
+          <input type="password" id="modal-gemini-key" required placeholder="Paste your AQ. or AIza... Gemini API key" autocomplete="off" />
+          <small class="field-hint">Saved only in your browser or Google Drive—never on Tanuki's server.</small>
+          <p id="modal-gemini-error" class="form-error hidden"></p>
+        </label>
+        <details id="gemini-key-instructions" class="setup-details" open>
+          <summary>How to get a free Gemini API key (1-minute setup)</summary>
+          <ol style="margin:8px 0 0;padding-left:18px;font-size:0.84rem;line-height:1.5;">
+            <li>Open <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio (aistudio.google.com/app/apikey)</a> and sign in with your Google account. <em>(If it opens the Build page, click <strong>Dashboard → API keys</strong> in the bottom-left.)</em></li>
+            <li>Click <strong>+ Create API key</strong> (top-right) and select <strong>Create API key in new project</strong> (or an existing project).</li>
+            <li>Click <strong>Copy key</strong> (starts with <code>AQ.</code> or <code>AIza</code>), paste it above, and click <strong>Verify &amp; Save Key</strong>.</li>
+          </ol>
+        </details>
+        <div class="modal-footer-actions">
+          <button type="button" id="gemini-modal-cancel-btn" class="btn btn-secondary" data-close-modal="gemini-key-modal">Cancel</button>
+          <button type="submit" id="gemini-modal-submit-btn" class="btn btn-primary">Verify &amp; Save Key</button>
+        </div>
+      </form>
     </div>
   </div>
 
