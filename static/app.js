@@ -2311,7 +2311,7 @@ function renderScanQueue() {
       <details class="scan-ready-group"${openAttr}>
         <summary class="scan-ready-summary">
           <span>Ready to Save <span class="nav-badge">${readyItems.length}</span></span>
-          <small class="muted">${needsAttention.length ? "Minimized — click to review" : "Click to minimize"}</small>
+          <small class="muted">Tap to collapse/expand</small>
         </summary>
         <div class="stack-form">
           ${readyItems.map(({ q, idx }) => renderQueueCard(q, idx)).join("")}
