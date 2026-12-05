@@ -241,7 +241,6 @@ def _call_gemini_with_error(
         except (json.JSONDecodeError, KeyError, ValueError):
             return None, "Gemini returned an unexpected response format."
     return None, last_err or "The requested Gemini model isn't available for this API key."
-        return None, "Gemini returned an unexpected response format."
 
 
 def _call_gemini(
