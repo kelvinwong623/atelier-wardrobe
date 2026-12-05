@@ -1237,6 +1237,12 @@ export async function verifyGeminiApiKey(geminiApiKey = "") {
   if (!apiKey) {
     return { valid: false, error: "Please enter a Gemini API key." };
   }
+  if (apiKey.startsWith("AQ.")) {
+    return {
+      valid: false,
+      error: "That looks like a Vertex AI / OAuth token (starts with AQ.). Please paste a Gemini API key starting with AIza... from Google AI Studio.",
+    };
+  }
   const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-1.5-flash"];
   let lastError = null;
   const tryModel = async (model) => {

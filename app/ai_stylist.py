@@ -1402,6 +1402,11 @@ def verify_gemini_api_key(gemini_api_key: str = "") -> Dict[str, Any]:
     api_key = (gemini_api_key or "").strip()
     if not api_key:
         return {"valid": False, "error": "Please enter a Gemini API key."}
+    if api_key.startswith("AQ."):
+        return {
+            "valid": False,
+            "error": "That looks like a Vertex AI / OAuth token (starts with AQ.). Please paste a Gemini API key starting with AIza... from Google AI Studio.",
+        }
     payload = json.dumps(
         {
             "contents": [{"parts": [{"text": "Reply OK"}]}],

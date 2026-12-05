@@ -175,8 +175,10 @@
             </div>
             <label class="field">
               <span>Personal Gemini API Key (Optional)</span>
-              <input type="password" id="setup-gemini-key" placeholder="Leave blank to use built-in scanning &amp; styling" autocomplete="off" />
-              <small class="field-hint">Only stored in your own storage. You can add or change this anytime in Settings.</small>
+              <input type="password" id="setup-gemini-key" placeholder="Paste AIza... key or leave blank" autocomplete="off" />
+              <small class="field-hint">
+                Want smarter AI? Open <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio → API keys</a>, click <strong>+ Create API key</strong> (top-right), and copy the key starting with <code>AIza...</code> (not an <code>AQ.</code> Vertex token). Saved only in your storage.
+              </small>
               <p id="setup-gemini-error" class="form-error hidden"></p>
             </label>
           </div>
@@ -1005,10 +1007,10 @@
                 <details id="gemini-key-instructions" class="setup-details" open>
                   <summary>How to get a free Gemini API key (1-minute setup)</summary>
                   <ol style="margin:8px 0 0;padding-left:18px;font-size:0.84rem;line-height:1.5;">
-                    <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio (aistudio.google.com/apikey)</a> and sign in with your Google account.</li>
-                    <li>Click <strong>Create API key</strong> and select (or create) a Google Cloud project.</li>
-                    <li>Copy the key (starts with <code>AIza...</code>), paste it into the <strong>Gemini API Key</strong> box above, and click <strong>Save Preferences</strong>.</li>
-                    <li>Your key is saved <strong>only in your browser or Google Drive</strong>—never on Tanuki's server.</li>
+                    <li>Open <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio (aistudio.google.com/app/apikey)</a> and sign in with your Google account. <em>(If it opens the Build page, click <strong>Dashboard → API keys</strong> in the bottom-left.)</em></li>
+                    <li>Click <strong>+ Create API key</strong> (top-right) and select <strong>Create API key in new project</strong> (or an existing project).</li>
+                    <li>Use the <strong>Copy</strong> icon to copy the full key — it must start with <code>AIza...</code> (do not use a Vertex AI token starting with <code>AQ.</code>).</li>
+                    <li>Paste it into the <strong>Gemini API Key</strong> box above and click <strong>Save Preferences</strong>. It stays <strong>only in your browser or Google Drive</strong>.</li>
                   </ol>
                 </details>
               </div>
