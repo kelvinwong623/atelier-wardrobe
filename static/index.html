@@ -1008,21 +1008,33 @@
                 </div>
               </div>
               <div id="gemini-key-field-wrap" class="stack-form">
-                <label class="field">
-                  <span>Gemini API Key (Optional — Stored Only With Your Data)</span>
-                  <input type="password" id="set-gemini-key" placeholder="Paste Gemini API key (leave blank to keep current)" autocomplete="off" />
-                  <small id="gemini-key-status" class="field-hint"></small>
-                  <p id="settings-gemini-error" class="form-error hidden"></p>
-                </label>
-                <details id="gemini-key-instructions" class="setup-details" open>
-                  <summary>How to get a free Gemini API key (1-minute setup)</summary>
-                  <ol style="margin:8px 0 0;padding-left:18px;font-size:0.84rem;line-height:1.5;">
-                    <li>Open <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio (aistudio.google.com/app/apikey)</a> and sign in with your Google account. <em>(If it opens the Build page, click <strong>Dashboard → API keys</strong> in the bottom-left.)</em></li>
-                    <li>Click <strong>+ Create API key</strong> (top-right) and select <strong>Create API key in new project</strong> (or an existing project).</li>
-                    <li>Click <strong>Copy key</strong> (starts with <code>AQ.</code> or <code>AIza</code>), paste it into the <strong>Gemini API Key</strong> box above, and click <strong>Save Preferences</strong>.</li>
-                    <li>It stays <strong>only in your browser or Google Drive</strong>—never on Tanuki's server.</li>
-                  </ol>
-                </details>
+                <div id="gemini-key-saved-card" class="info-banner ai-active-banner hidden">
+                  <div>
+                    <strong>✓ Gemini API Key Active</strong>
+                    <div id="gemini-key-saved-meta" class="muted" style="font-size:0.8rem;margin-top:2px;"></div>
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" id="gemini-replace-key-btn" class="btn btn-sm btn-secondary">Use New Key</button>
+                    <button type="button" id="gemini-remove-key-btn" class="btn btn-sm btn-danger">Remove Key</button>
+                  </div>
+                </div>
+                <div id="gemini-key-input-box" class="stack-form">
+                  <label class="field">
+                    <span>Gemini API Key (Optional — Stored Only With Your Data)</span>
+                    <input type="password" id="set-gemini-key" placeholder="Paste Gemini API key" autocomplete="off" />
+                    <small id="gemini-key-status" class="field-hint"></small>
+                    <p id="settings-gemini-error" class="form-error hidden"></p>
+                  </label>
+                  <details id="gemini-key-instructions" class="setup-details" open>
+                    <summary>How to get a free Gemini API key (1-minute setup)</summary>
+                    <ol style="margin:8px 0 0;padding-left:18px;font-size:0.84rem;line-height:1.5;">
+                      <li>Open <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio (aistudio.google.com/app/apikey)</a> and sign in with your Google account. <em>(If it opens the Build page, click <strong>Dashboard → API keys</strong> in the bottom-left.)</em></li>
+                      <li>Click <strong>+ Create API key</strong> (top-right) and select <strong>Create API key in new project</strong> (or an existing project).</li>
+                      <li>Click <strong>Copy key</strong> (starts with <code>AQ.</code> or <code>AIza</code>), paste it into the <strong>Gemini API Key</strong> box above, and click <strong>Save Preferences</strong>.</li>
+                      <li>It stays <strong>only in your browser or Google Drive</strong>—never on Tanuki's server.</li>
+                    </ol>
+                  </details>
+                </div>
               </div>
               <div id="guest-ai-notice" class="info-banner hidden">
                 <strong>Guest Mode:</strong> Uses built-in Local Color &amp; Smart Scan and deterministic outfit rules. Sign in with an allowlisted Google account to use your own Gemini API key.

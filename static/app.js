@@ -1422,9 +1422,16 @@ function syncUserUI() {
   $("#set-gemini-key").value = "";
 
   const masked = s.gemini_api_key?.length >= 4 ? `••••${s.gemini_api_key.slice(-4)}` : "";
+  $("#gemini-key-saved-card")?.classList.toggle("hidden", !hasGemini);
+  $("#gemini-key-input-box")?.classList.toggle("hidden", hasGemini);
+  if ($("#gemini-key-saved-meta")) {
+    $("#gemini-key-saved-meta").textContent = hasGemini
+      ? `Saved key (${masked}) in your ${state.storageMode === "gdrive" ? "Google Drive" : "browser"}.`
+      : "";
+  }
   $("#gemini-key-status").textContent = s.gemini_api_key
-    ? `Personal Gemini key saved in your ${state.storageMode === "gdrive" ? "Google Drive" : "browser"} (${masked}).`
-    : "No personal Gemini key saved yet. Local Color & Smart Scan works offline without a key.";
+    ? `Personal Gemini key saved (${masked}). Paste a new key above to replace it.`
+    : "No personal Gemini key saved yet. Built-in scanning & styling work without a key.";
 
   $("#temp-unit-label").textContent = s.preferred_unit === "C" ? "°C" : "°F";
   if (s.default_city && !$("#wx-city").value) {
@@ -5979,6 +5986,20 @@ function bindEvents() {
   });
   $("#setup-gemini-key")?.addEventListener("input", () => {
     $("#setup-gemini-error")?.classList.add("hidden");
+  });
+
+  $("#gemini-replace-key-btn")?.addEventListener("click", () => {
+    $("#gemini-key-input-box")?.classList.remove("hidden");
+    $("#set-gemini-key")?.focus();
+  });
+
+  $("#gemini-remove-key-btn")?.addEventListener("click", async () => {
+    state.settings.gemini_api_key = "";
+    $("#set-gemini-key").value = "";
+    $("#settings-gemini-error")?.classList.add("hidden");
+    await persistAll();
+    syncUserUI();
+    toast("Gemini API key removed. Switched back to built-in scanning & styling.");
   });
 
   $("#settings-form").addEventListener("submit", async (e) => {
