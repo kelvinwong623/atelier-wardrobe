@@ -722,10 +722,17 @@ async function findDuplicateMatch(candidate, existingPool) {
       };
     }
 
+    const exName = String(existing.name || "").trim().toLowerCase();
+    const exCat = String(existing.category || "").toLowerCase();
+    const exSub = String(existing.subcategory || "").toLowerCase();
+    const exColor = String(existing.primary_color || "").toLowerCase();
+    const sameCategory = !candCat || !exCat || candCat === exCat;
+
     if (candFp && existing.image_data) {
       const exFp = await getImageFingerprint(existing.image_data);
       const sim = fingerprintSimilarityPct(candFp, exFp);
-      if (sim >= 93 && (!bestVisual || sim > bestVisual.similarity)) {
+      const minSim = sameCategory ? 95 : 98;
+      if (sim >= minSim && (!bestVisual || sim > bestVisual.similarity)) {
         bestVisual = {
           item: existing,
           type: "visual",
@@ -734,11 +741,6 @@ async function findDuplicateMatch(candidate, existingPool) {
         };
       }
     }
-
-    const exName = String(existing.name || "").trim().toLowerCase();
-    const exCat = String(existing.category || "").toLowerCase();
-    const exSub = String(existing.subcategory || "").toLowerCase();
-    const exColor = String(existing.primary_color || "").toLowerCase();
     if (
       !bestMeta &&
       candName &&
