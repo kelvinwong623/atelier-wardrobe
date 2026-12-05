@@ -421,22 +421,35 @@ function populateSubcategorySelect(selectEl, cat, selectedSubcat = "") {
 }
 
 function pickNewColor(anchorEl, onPicked) {
+  const editor = anchorEl?.closest?.(".field")?.querySelector?.(".color-chips-editor");
   const picker = document.createElement("input");
   picker.type = "color";
   picker.value = "#3F3F46";
-  const rect = anchorEl?.getBoundingClientRect?.();
-  picker.style.position = "fixed";
-  picker.style.left = `${rect ? Math.max(8, Math.round(rect.left)) : 16}px`;
-  picker.style.top = `${rect ? Math.max(8, Math.round(rect.bottom + 4)) : 16}px`;
-  picker.style.width = "1px";
-  picker.style.height = "1px";
-  picker.style.opacity = "0";
-  picker.style.pointerEvents = "none";
-  picker.style.zIndex = "999";
-  document.body.appendChild(picker);
+
+  let tempChip = null;
+  if (editor) {
+    tempChip = document.createElement("div");
+    tempChip.className = "color-picker-chip";
+    tempChip.innerHTML = `<span class="chip-color-label">New Color</span>`;
+    tempChip.prepend(picker);
+    editor.appendChild(tempChip);
+    void tempChip.offsetWidth;
+  } else {
+    const rect = anchorEl?.getBoundingClientRect?.();
+    picker.style.position = "fixed";
+    picker.style.left = `${rect ? Math.max(8, Math.round(rect.left)) : 16}px`;
+    picker.style.top = `${rect ? Math.max(8, Math.round(rect.bottom + 4)) : 16}px`;
+    picker.style.width = "28px";
+    picker.style.height = "28px";
+    picker.style.opacity = "0.01";
+    picker.style.zIndex = "999";
+    document.body.appendChild(picker);
+    void picker.offsetWidth;
+  }
 
   let committed = false;
-  const cleanup = () => setTimeout(() => picker.remove(), 50);
+  const removeEl = () => (tempChip || picker).remove();
+  const cleanup = () => setTimeout(removeEl, 50);
 
   picker.addEventListener("change", () => {
     if (committed) return;
@@ -448,7 +461,8 @@ function pickNewColor(anchorEl, onPicked) {
   picker.addEventListener("cancel", cleanup);
   picker.addEventListener("blur", () => {
     setTimeout(() => {
-      if (!committed && document.body.contains(picker)) picker.remove();
+      const target = tempChip || picker;
+      if (!committed && document.body.contains(target)) target.remove();
     }, 300);
   });
 
