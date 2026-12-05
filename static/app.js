@@ -2286,14 +2286,21 @@ function renderScanQueue() {
 
   const sectionsHtml = [];
   if (needsAttention.length) {
+    const active = needsAttention[0];
+    const stackClass =
+      needsAttention.length >= 3
+        ? " has-stack has-stack-2"
+        : needsAttention.length === 2
+        ? " has-stack"
+        : "";
     sectionsHtml.push(`
       <div class="scan-group-section">
         <div class="scan-group-head">
-          <h3>Needs Your Attention <span class="nav-badge">${needsAttention.length}</span></h3>
-          <span class="muted" style="font-size:0.82rem;">Answer questions, resolve duplicates, or review flagged photos first.</span>
+          <h3>Needs Your Attention <span class="nav-badge">Card 1 of ${needsAttention.length}</span></h3>
+          <span class="muted" style="font-size:0.82rem;">Answer or resolve this card to move it to Ready to Save and reveal the next one.</span>
         </div>
-        <div class="stack-form">
-          ${needsAttention.map(({ q, idx }) => renderQueueCard(q, idx)).join("")}
+        <div class="scan-flashcard-deck${stackClass}">
+          ${renderQueueCard(active.q, active.idx)}
         </div>
       </div>
     `);
