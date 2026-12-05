@@ -550,7 +550,7 @@ def analyze_garment(
                 "quality_reason": "Photo resolution is too low (under 120×120). Upload a clearer photo or enter details manually.",
                 "ai_source": "quality-check",
             }
-        if buckets > 0 and buckets < 5:
+        if buckets > 0 and buckets < 2:
             return {
                 "quality_ok": False,
                 "quality_reason": "Photo looks blank or flat-colored with no visible clothing details. Retake or enter details manually.",

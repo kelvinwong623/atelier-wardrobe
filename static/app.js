@@ -2063,17 +2063,17 @@ function renderScanQueue() {
     return;
   }
   sec.classList.remove("hidden");
-  container.innerHTML = state.scanQueue
-    .map((q, idx) => {
-      const colors = normalizeItemColors(q);
-      const subcatOptions = getSubcategoriesForCategory(q.category || "tops");
-      if (q.subcategory && !subcatOptions.some((s) => s.toLowerCase() === q.subcategory.toLowerCase())) {
-        subcatOptions.push(q.subcategory);
-      }
-      const dup = q.duplicateMatch;
-      const showDupWarning = dup && !q.duplicateConfirmed;
-      const showQuestion = q.clarificationQuestion && !q.clarificationAnswered && !q.qualityRejected;
-      return `
+
+  const renderQueueCard = (q, idx) => {
+    const colors = normalizeItemColors(q);
+    const subcatOptions = getSubcategoriesForCategory(q.category || "tops");
+    if (q.subcategory && !subcatOptions.some((s) => s.toLowerCase() === q.subcategory.toLowerCase())) {
+      subcatOptions.push(q.subcategory);
+    }
+    const dup = q.duplicateMatch;
+    const showDupWarning = dup && !q.duplicateConfirmed;
+    const showQuestion = q.clarificationQuestion && !q.clarificationAnswered && !q.qualityRejected;
+    return `
       <div class="queue-card ${showDupWarning ? "is-duplicate" : ""}" data-q-idx="${idx}">
         <div class="queue-thumb">
           <div class="queue-thumb-stack">
@@ -2273,8 +2273,46 @@ function renderScanQueue() {
         </div>
       </div>
     `;
-    })
-    .join("");
+  };
+
+  const indexed = state.scanQueue.map((q, idx) => ({ q, idx }));
+  const needsAttention = indexed.filter(
+    ({ q }) =>
+      q.qualityRejected ||
+      (q.clarificationQuestion && !q.clarificationAnswered) ||
+      (q.duplicateMatch && !q.duplicateConfirmed)
+  );
+  const readyItems = indexed.filter((entry) => !needsAttention.includes(entry));
+
+  const sectionsHtml = [];
+  if (needsAttention.length) {
+    sectionsHtml.push(`
+      <div class="scan-group-section">
+        <div class="scan-group-head">
+          <h3>Needs Your Attention <span class="nav-badge">${needsAttention.length}</span></h3>
+          <span class="muted" style="font-size:0.82rem;">Answer questions, resolve duplicates, or review flagged photos first.</span>
+        </div>
+        <div class="stack-form">
+          ${needsAttention.map(({ q, idx }) => renderQueueCard(q, idx)).join("")}
+        </div>
+      </div>
+    `);
+  }
+  if (readyItems.length) {
+    const openAttr = needsAttention.length === 0 ? " open" : "";
+    sectionsHtml.push(`
+      <details class="scan-ready-group"${openAttr}>
+        <summary class="scan-ready-summary">
+          <span>Ready to Save <span class="nav-badge">${readyItems.length}</span></span>
+          <small class="muted">${needsAttention.length ? "Minimized — click to review" : "Click to minimize"}</small>
+        </summary>
+        <div class="stack-form">
+          ${readyItems.map(({ q, idx }) => renderQueueCard(q, idx)).join("")}
+        </div>
+      </details>
+    `);
+  }
+  container.innerHTML = sectionsHtml.join("");
 }
 
 function syncQueueDomFieldsToState(idx) {

@@ -416,7 +416,7 @@ export async function analyzeGarment({
         ai_source: "quality-check",
       };
     }
-    if (buckets > 0 && buckets < 5) {
+    if (buckets > 0 && buckets < 2) {
       return {
         quality_ok: false,
         quality_reason: "Photo looks blank or flat-colored with no visible clothing details. Retake or enter details manually.",
