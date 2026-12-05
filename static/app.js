@@ -1651,7 +1651,7 @@ function renderWardrobe() {
         </div>
         <div class="garment-body">
           <h3 class="garment-title">${esc(item.name)}</h3>
-          <div class="garment-meta">${esc(item.fabric)} · ${esc(item.fit)} · ${toDisplayTemp(item.temp_min_f)}–${toDisplayTemp(item.temp_max_f)}</div>
+          <div class="garment-meta">${esc(item.fabric)} · ${esc(item.fit)}</div>
           <div class="tag-row">
             ${item.back_image_data ? `<span class="mini-tag">Front + Back</span>` : ""}
             ${(item.seasons || []).slice(0, 3).map((s) => `<span class="mini-tag">${esc(s)}</span>`).join("")}
