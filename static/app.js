@@ -1745,11 +1745,13 @@ function renderEditColorsList() {
     .map(
       (c, idx) => `
       <div class="color-picker-chip ${idx === 0 ? "is-main" : ""}" data-edit-color-idx="${idx}">
-        <input type="color" value="${esc(c.hex)}" aria-label="${idx === 0 ? "Main color picker" : `Additional color ${idx + 1} picker`}" />
-        ${idx === 0 ? `<span class="chip-role-tag">Main</span>` : ""}
-        <span class="chip-color-label">${esc(c.name)}</span>
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;" title="Click to change color">
+          <input type="color" value="${esc(c.hex)}" aria-label="${idx === 0 ? "Main color picker" : `Additional color ${idx + 1} picker`}" />
+          ${idx === 0 ? `<span class="chip-role-tag">Main</span>` : ""}
+          <span class="chip-color-label">${esc(c.name)}</span>
+        </label>
         ${
-          idx > 0
+          state.editColors.length > 1
             ? `<button type="button" class="chip-remove-btn" data-remove-edit-color="${idx}" title="Remove color" aria-label="Remove color">✕</button>`
             : ""
         }
@@ -2318,11 +2320,13 @@ function renderScanQueue() {
                 .map(
                   (c, cIdx) => `
                   <div class="color-picker-chip ${cIdx === 0 ? "is-main" : ""}" data-q-color-chip="${idx}:${cIdx}">
-                    <input type="color" data-q-color-picker="${idx}:${cIdx}" value="${esc(c.hex)}" />
-                    ${cIdx === 0 ? `<span class="chip-role-tag">Main</span>` : ""}
-                    <span class="chip-color-label">${esc(c.name)}</span>
+                    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;" title="Click to change color">
+                      <input type="color" data-q-color-picker="${idx}:${cIdx}" value="${esc(c.hex)}" />
+                      ${cIdx === 0 ? `<span class="chip-role-tag">Main</span>` : ""}
+                      <span class="chip-color-label">${esc(c.name)}</span>
+                    </label>
                     ${
-                      cIdx > 0
+                      colors.length > 1
                         ? `<button type="button" class="chip-remove-btn" data-q-remove-color="${idx}:${cIdx}" title="Remove color">✕</button>`
                         : ""
                     }
@@ -4352,7 +4356,7 @@ function bindEvents() {
     const rm = e.target.closest("[data-remove-edit-color]");
     if (!rm) return;
     const idx = Number(rm.dataset.removeEditColor);
-    if (idx > 0 && state.editColors.length > 1) {
+    if (idx >= 0 && state.editColors.length > 1) {
       state.editColors.splice(idx, 1);
       renderEditColorsList();
     }
@@ -4728,7 +4732,7 @@ function bindEvents() {
       syncQueueDomFieldsToState(qIdx);
       const q = state.scanQueue[qIdx];
       q.colors = normalizeItemColors(q);
-      if (cIdx > 0 && q.colors.length > 1) {
+      if (cIdx >= 0 && q.colors.length > 1) {
         q.colors.splice(cIdx, 1);
         renderScanQueue();
       }
