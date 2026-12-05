@@ -234,7 +234,7 @@ def _call_gemini_with_error(
             return parsed, None
         except urllib.error.HTTPError as exc:
             last_err = _read_gemini_http_error(exc)
-            if exc.code == 404 or "model isn't available" in last_err.lower():
+            if exc.code == 404 or exc.code >= 500 or "model isn't available" in last_err.lower():
                 continue
             return None, last_err
         except (urllib.error.URLError, TimeoutError) as exc:
@@ -1430,7 +1430,7 @@ def verify_gemini_api_key(gemini_api_key: str = "") -> Dict[str, Any]:
                 last_err = err
             except urllib.error.HTTPError as exc:
                 last_err = _read_gemini_http_error(exc)
-                if exc.code == 404 or "model isn't available" in last_err.lower():
+                if exc.code == 404 or exc.code >= 500 or "model isn't available" in last_err.lower():
                     continue
                 return {"valid": False, "error": last_err}
         discovered = _discover_gemini_flash_model(api_key)

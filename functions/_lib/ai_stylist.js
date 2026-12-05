@@ -139,7 +139,7 @@ async function callGeminiWithError(apiKey, prompt, imageB64 = null, mimeType = "
       });
       if (!resp.ok) {
         lastError = await readGeminiHttpError(resp);
-        if (resp.status === 404 || lastError.toLowerCase().includes("model isn't available")) {
+        if (resp.status === 404 || resp.status >= 500 || lastError.toLowerCase().includes("model isn't available")) {
           continue;
         }
         return { data: null, error: lastError };
@@ -1260,7 +1260,7 @@ export async function verifyGeminiApiKey(geminiApiKey = "") {
       const r = await tryModel(model);
       if (r.ok) return { valid: true, model: r.model };
       lastError = r.error;
-      if (r.status === 404 || lastError.toLowerCase().includes("model isn't available")) {
+      if (r.status === 404 || r.status >= 500 || lastError.toLowerCase().includes("model isn't available")) {
         continue;
       }
       return { valid: false, error: lastError };
