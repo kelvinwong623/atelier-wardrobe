@@ -290,7 +290,7 @@
             <p class="view-sub">Saved in <strong id="wardrobe-storage-label">this browser</strong> — tap any piece to view details, edit colors, or build an outfit.</p>
           </div>
           <div class="header-actions">
-            <button type="button" id="wardrobe-rescan-all-btn" class="btn btn-secondary">↻ Rescan All</button>
+            <button type="button" id="wardrobe-rescan-all-btn" class="btn btn-secondary">↻ Rescan All (Local Fallback)</button>
             <button type="button" id="wardrobe-select-mode-btn" class="btn btn-secondary">Select Multiple</button>
             <button type="button" class="btn btn-primary" data-view-jump="upload">+ Scan New Piece</button>
           </div>
@@ -344,7 +344,7 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" id="wardrobe-select-all-btn" class="btn btn-sm btn-secondary">Select All Shown</button>
             <button type="button" id="wardrobe-clear-sel-btn" class="btn btn-sm btn-ghost">Clear</button>
-            <button type="button" id="wardrobe-bulk-rescan-btn" class="btn btn-sm btn-secondary" disabled>↻ Rescan Selected</button>
+            <button type="button" id="wardrobe-bulk-rescan-btn" class="btn btn-sm btn-secondary" disabled>↻ Rescan Selected (Local Fallback)</button>
             <button type="button" id="wardrobe-bulk-delete-btn" class="btn btn-sm btn-danger" disabled>Delete Selected</button>
           </div>
         </div>
@@ -374,14 +374,14 @@
       <section id="view-upload" class="view hidden">
         <div class="view-header">
           <div>
-            <h2>Add &amp; AI Scan Pieces</h2>
+            <h2 id="upload-view-title">Add &amp; Scan Pieces</h2>
             <p class="view-sub">Upload photos of your clothes — Tanuki detects the type, color, and seasons automatically so you can review and save them.</p>
           </div>
         </div>
 
         <details class="card scan-guidelines-card" open>
           <summary class="scan-guidelines-summary">
-            <span>Photo Guidelines for Best AI Scan</span>
+            <span id="scan-guidelines-title">Photo Guidelines for Best Scan</span>
             <small class="muted">Tap to collapse/expand</small>
           </summary>
           <div class="guidelines-grid">
@@ -439,7 +439,7 @@
             <div class="drop-zone-inner">
               <div class="upload-badge">Step 1 · Stage Photos</div>
               <h3>Drag &amp; drop clothing photos here or tap to choose</h3>
-              <p>Photos are staged here first so you can set types or pair Front + Back photos before running AI scan.</p>
+              <p id="drop-zone-sub">Photos are staged here first so you can set types or pair Front + Back photos before running a scan.</p>
               <div class="upload-controls">
                 <button type="button" id="pick-photos-btn" class="btn btn-primary">Choose Photos / Camera</button>
               </div>
@@ -472,7 +472,7 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" id="pair-staged-btn" class="btn btn-secondary" disabled>Pair Selected (Front + Back)</button>
               <button type="button" id="clear-staged-btn" class="btn btn-secondary">Clear Staged</button>
-              <button type="button" id="start-staged-scan-btn" class="btn btn-primary">Scan 0 Pieces with AI</button>
+              <button type="button" id="start-staged-scan-btn" class="btn btn-primary">Scan 0 Pieces (Local Fallback)</button>
             </div>
           </div>
           <div id="staged-grid" class="staged-grid"></div>
@@ -1173,7 +1173,7 @@
           <div class="edit-photo-actions">
             <button type="button" id="edit-back-photo-btn" class="btn btn-secondary btn-sm btn-full">+ Add Back Photo</button>
             <button type="button" id="edit-remove-back-btn" class="btn btn-secondary btn-sm btn-full hidden">Remove Back Photo</button>
-            <button type="button" id="rescan-item-btn" class="btn btn-secondary btn-sm btn-full">↻ Re-scan with AI</button>
+            <button type="button" id="rescan-item-btn" class="btn btn-secondary btn-sm btn-full">↻ Re-scan (Local Fallback)</button>
             <button type="button" id="wear-item-btn" class="btn btn-secondary btn-sm btn-full">✓ Log Wear (<span id="edit-wear-count">0</span>)</button>
             <button type="button" id="delete-item-btn" class="btn btn-danger btn-sm btn-full">Delete Piece</button>
             <div id="delete-confirm-box" class="delete-confirm-box hidden">

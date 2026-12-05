@@ -1281,6 +1281,10 @@ function getUserGeminiKey() {
   return state.access?.is_guest ? "" : String(state.settings.gemini_api_key || "").trim();
 }
 
+function isGeminiAiActive() {
+  return Boolean(getUserGeminiKey());
+}
+
 async function verifyGeminiKeyBeforeSave(keyVal, errorEl, submitBtn, idleLabel) {
   if (errorEl) {
     errorEl.textContent = "";
@@ -1316,10 +1320,10 @@ async function verifyGeminiKeyBeforeSave(keyVal, errorEl, submitBtn, idleLabel) 
 function syncUserUI() {
   const s = state.settings;
   const isGuest = Boolean(state.access?.is_guest);
-  const hasGemini = !isGuest && Boolean((s.gemini_api_key || "").trim());
+  const hasGemini = isGeminiAiActive();
   $("#sidebar-user-name").textContent = s.name || "My Wardrobe";
   $("#sidebar-avatar").textContent = (s.name || "T").charAt(0).toUpperCase();
-  $("#sidebar-ai-mode").textContent = hasGemini ? "Gemini Vision Active" : "Smart Color Scan";
+  $("#sidebar-ai-mode").textContent = hasGemini ? "Gemini Vision Active" : "Local Fallback Scan";
 
   $("#gemini-key-field-wrap")?.classList.toggle("hidden", isGuest);
   $("#guest-ai-notice")?.classList.toggle("hidden", !isGuest);
@@ -1440,8 +1444,41 @@ function syncUserUI() {
   $("#ai-status-banner").innerHTML = hasGemini
     ? "<strong>Gemini AI Vision Ready:</strong> Your photos are scanned with your personal AI key and saved only to your storage."
     : isGuest
-    ? "<strong>Built-In Color &amp; Garment Scan (Guest):</strong> Works right away on this device. Sign in with Google if you want to add a personal AI key."
-    : "<strong>Built-In Color &amp; Garment Scan Active:</strong> Works right away with no setup needed.";
+    ? "<strong>Local Fallback Scan (Guest):</strong> Works right away on this device as a local fallback. Sign in with Google if you want to add a personal Gemini AI key."
+    : "<strong>Local Fallback Scan Active:</strong> No Gemini API key is set, so Tanuki is using its built-in local color &amp; garment scanner as a fallback.";
+
+  if ($("#upload-view-title")) {
+    $("#upload-view-title").textContent = hasGemini ? "Add & AI Scan Pieces" : "Add & Local Scan Pieces";
+  }
+  if ($("#scan-guidelines-title")) {
+    $("#scan-guidelines-title").textContent = hasGemini ? "Photo Guidelines for Best AI Scan" : "Photo Guidelines for Best Local Scan";
+  }
+  if ($("#drop-zone-sub")) {
+    $("#drop-zone-sub").textContent = hasGemini
+      ? "Photos are staged here first so you can set types or pair Front + Back photos before running AI scan."
+      : "Photos are staged here first so you can set types or pair Front + Back photos before running Local Fallback scan.";
+  }
+  if ($("#wardrobe-rescan-all-btn")) {
+    $("#wardrobe-rescan-all-btn").textContent = hasGemini ? "↻ Rescan All with AI" : "↻ Rescan All (Local Fallback)";
+  }
+  if ($("#rescan-item-btn")) {
+    $("#rescan-item-btn").textContent = hasGemini ? "↻ Re-scan with AI" : "↻ Re-scan (Local Fallback)";
+  }
+  const bulkRescanBtn = $("#wardrobe-bulk-rescan-btn");
+  if (bulkRescanBtn) {
+    const selCount = state.selectedWardrobeIds ? state.selectedWardrobeIds.size : 0;
+    const baseLabel = hasGemini ? "↻ Rescan Selected with AI" : "↻ Rescan Selected (Local Fallback)";
+    bulkRescanBtn.textContent = selCount > 0 ? `${baseLabel} (${selCount})` : baseLabel;
+  }
+  const stagedScanBtn = $("#start-staged-scan-btn");
+  if (stagedScanBtn) {
+    const n = state.stagedItems.length;
+    const noun = n === 1 ? "Piece" : "Pieces";
+    stagedScanBtn.textContent = hasGemini ? `Scan ${n} ${noun} with AI` : `Scan ${n} ${noun} (Local Fallback)`;
+  }
+  if (state.stagedItems.length && typeof renderStagedItems === "function") {
+    renderStagedItems();
+  }
 
   applyAppearanceSettings();
   updateStorageIndicators();
@@ -1655,8 +1692,9 @@ function renderWardrobe() {
     if (bar) bar.classList.toggle("hidden", !state.wardrobeSelectMode);
     if (countEl) countEl.textContent = `${count} selected`;
     if (rescanSelBtn) {
+      const baseLabel = isGeminiAiActive() ? "↻ Rescan Selected with AI" : "↻ Rescan Selected (Local Fallback)";
       rescanSelBtn.disabled = count === 0;
-      rescanSelBtn.textContent = count > 0 ? `↻ Rescan Selected (${count})` : "↻ Rescan Selected";
+      rescanSelBtn.textContent = count > 0 ? `${baseLabel} (${count})` : baseLabel;
     }
     if (delBtn) {
       delBtn.disabled = count === 0;
@@ -1867,10 +1905,13 @@ function renderStagedItems() {
   const scanBtn = $("#start-staged-scan-btn");
   if (!sec || !grid) return;
 
+  const hasGemini = isGeminiAiActive();
   if (countEl) countEl.textContent = state.stagedItems.length;
   if (scanBtn) {
-    scanBtn.textContent = `Scan ${state.stagedItems.length} ${state.stagedItems.length === 1 ? "Piece" : "Pieces"} with AI`;
-    scanBtn.disabled = state.stagedItems.length === 0;
+    const n = state.stagedItems.length;
+    const noun = n === 1 ? "Piece" : "Pieces";
+    scanBtn.textContent = hasGemini ? `Scan ${n} ${noun} with AI` : `Scan ${n} ${noun} (Local Fallback)`;
+    scanBtn.disabled = n === 0;
   }
 
   if (!state.stagedItems.length) {
@@ -1906,7 +1947,7 @@ function renderStagedItems() {
         <label class="field">
           <span>Type / Category (Optional)</span>
           <select data-staged-cat="${esc(item.stagedId)}">
-            <option value="" ${!item.userCategory ? "selected" : ""}>Auto (Let AI decide)</option>
+            <option value="" ${!item.userCategory ? "selected" : ""}>${hasGemini ? "Auto (Let AI decide)" : "Auto (Local Fallback decides)"}</option>
             ${["tops", "bottoms", "outerwear", "dresses", "shoes", "accessories"]
               .map((c) => `<option value="${c}" ${item.userCategory === c ? "selected" : ""}>${c}</option>`)
               .join("")}
@@ -1952,10 +1993,11 @@ async function runStagedBatchScan() {
 
   const itemsToScan = [...state.stagedItems];
   const total = itemsToScan.length;
+  const hadUserKey = isGeminiAiActive();
   let completed = 0;
   const updateProgress = () => {
     const pct = Math.round((completed / total) * 100);
-    progText.textContent = `AI scanning ${completed} of ${total} ${total === 1 ? "piece" : "pieces"}...`;
+    progText.textContent = `${hadUserKey ? "AI scanning" : "Local scanning"} ${completed} of ${total} ${total === 1 ? "piece" : "pieces"}...`;
     progPct.textContent = `${pct}%`;
     progFill.style.width = `${pct}%`;
   };
@@ -1966,7 +2008,6 @@ async function runStagedBatchScan() {
   let cursor = 0;
   let batchAiWarning = null;
   let quotaHit = false;
-  const hadUserKey = Boolean((state.settings.gemini_api_key || "").trim());
   const concurrency = Math.min(3, total);
 
   const worker = async () => {
@@ -2006,7 +2047,11 @@ async function runStagedBatchScan() {
             back_image_data: staged.back?.dataUrl || "",
             fingerprint: staged.front.fingerprint,
             qualityRejected: true,
-            qualityReason: analysis.quality_reason || "Photo is not clear enough for AI scan. Enter details manually or discard.",
+            qualityReason:
+              analysis.quality_reason ||
+              (hadUserKey
+                ? "Photo is not clear enough for AI scan. Enter details manually or discard."
+                : "Photo is not clear enough for Local Smart Scan. Enter details manually or discard."),
             name: staged.front.filename.replace(/\.[^.]+$/, "") || "Custom Piece",
             category: staged.userCategory || "tops",
             subcategory: getSubcategoriesForCategory(staged.userCategory || "tops")[0],
@@ -2044,7 +2089,7 @@ async function runStagedBatchScan() {
           back_image_data: staged.back?.dataUrl || "",
           fingerprint: staged.front.fingerprint,
           qualityRejected: true,
-          qualityReason: `AI scan failed (${err.message}). You can enter the item details manually below.`,
+          qualityReason: `${hadUserKey ? "AI scan" : "Local scan"} failed (${err.message}). You can enter the item details manually below.`,
           name: staged.front.filename.replace(/\.[^.]+$/, "") || "Custom Piece",
           category: staged.userCategory || "tops",
           subcategory: getSubcategoriesForCategory(staged.userCategory || "tops")[0],
@@ -2163,7 +2208,7 @@ function renderScanQueue() {
             q.qualityRejected
               ? `
             <div class="queue-rejected-banner" role="alert">
-              <strong>Photo Rejected by AI Scan</strong>
+              <strong>${q.ai_source === "gemini" || (isGeminiAiActive() && !q.usedQuotaFallback) ? "Photo Rejected by AI Scan" : "Photo Rejected by Local Scan"}</strong>
               <p style="margin:0;font-size:0.84rem;">${esc(q.qualityReason || "Photo is not clear enough to scan.")}</p>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="button" class="btn btn-sm btn-secondary" data-q-manual="${idx}">Enter Details Manually</button>
@@ -4092,7 +4137,8 @@ function bindEvents() {
       toast("No pieces selected to rescan.", true);
       return;
     }
-    if (!window.confirm(`Rescan ${targetItems.length} ${targetItems.length === 1 ? "piece" : "pieces"}? This will re-analyze their photos and update detected details.`)) {
+    const hadUserKey = isGeminiAiActive();
+    if (!window.confirm(`Rescan ${targetItems.length} ${targetItems.length === 1 ? "piece" : "pieces"} using ${hadUserKey ? "Gemini AI" : "Local Fallback"}? This will re-analyze their photos and update detected details.`)) {
       return;
     }
     const prog = $("#wardrobe-rescan-progress");
@@ -4109,11 +4155,10 @@ function bindEvents() {
     let done = 0;
     let updatedCount = 0;
     let quotaHit = false;
-    const hadUserKey = Boolean((state.settings.gemini_api_key || "").trim());
     const subcatMap = getAllSubcategoriesMap();
     const updateProg = () => {
       const pct = Math.round((done / total) * 100);
-      if (progText) progText.textContent = `Rescanning ${done} of ${total} ${total === 1 ? "piece" : "pieces"}...`;
+      if (progText) progText.textContent = `${hadUserKey ? "AI rescanning" : "Local rescanning"} ${done} of ${total} ${total === 1 ? "piece" : "pieces"}...`;
       if (progPct) progPct.textContent = `${pct}%`;
       if (progFill) progFill.style.width = `${pct}%`;
     };
@@ -4198,7 +4243,7 @@ function bindEvents() {
       toast(
         quotaHit
           ? `Rescanned ${updatedCount} pieces (Gemini quota reached mid-batch; remaining used Local Smart Scan).`
-          : `Rescanned ${updatedCount} ${updatedCount === 1 ? "piece" : "pieces"}!`
+          : `Rescanned ${updatedCount} ${updatedCount === 1 ? "piece" : "pieces"} (${hadUserKey ? "Gemini AI" : "Local Fallback"})!`
       );
     } finally {
       prog?.classList.add("hidden");
@@ -4389,7 +4434,7 @@ function bindEvents() {
       $("#edit-tmax").value = a.temp_max_f;
       $("#edit-style-tags").value = (a.style_tags || []).join(", ");
       $("#edit-notes").value = a.notes || "";
-      toast("AI re-scanned piece. Review and click Save Changes.");
+      toast(a.ai_source === "gemini" ? "AI re-scanned piece. Review and click Save Changes." : "Local Fallback re-scanned piece. Review and click Save Changes.");
     } catch (err) {
       toast(err.message, true);
     }
