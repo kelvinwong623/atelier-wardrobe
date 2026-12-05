@@ -377,8 +377,8 @@ def _normalize_garment_fields(raw: Dict[str, Any], fallback_hex: str = "#3F3F46"
         "primary_color": primary_color[:40],
         "primary_hex": primary_hex.upper(),
         "pattern": str(raw.get("pattern") or "Solid").strip()[:40],
-        "fabric": str(raw.get("fabric") or "Cotton").strip()[:40],
-        "fit": str(raw.get("fit") or "Regular").strip()[:30],
+        "fabric": str(raw.get("fabric") or ("Leather" if cat in ("shoes", "accessories") else "Cotton")).strip()[:40],
+        "fit": "" if cat in ("shoes", "accessories") else str(raw.get("fit") or "Regular").strip()[:30],
         "formality": formality,
         "seasons": valid_seasons,
         "temp_min_f": max(-10, min(110, temp_min)),
@@ -1061,7 +1061,10 @@ def recommend_outfits(
         summary_payload = [
             {
                 "index": idx,
-                "pieces": [f"{i['name']} ({i['primary_color']}, {i['fabric']}, {i['fit']})" for i in o["items"]],
+                "pieces": [
+                    f"{i['name']} ({', '.join(p for p in (i.get('primary_color'), i.get('fabric'), i.get('fit')) if p)})"
+                    for i in o["items"]
+                ],
                 "harmony": o["harmony_type"],
             }
             for idx, o in enumerate(picked)

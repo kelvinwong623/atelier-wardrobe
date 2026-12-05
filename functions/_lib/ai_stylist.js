@@ -265,8 +265,8 @@ function normalizeGarmentFields(raw, fallbackHex = "#3F3F46") {
     primary_color: primaryColor.slice(0, 40),
     primary_hex: primaryHex.toUpperCase(),
     pattern: String(raw.pattern || "Solid").trim().slice(0, 40),
-    fabric: String(raw.fabric || "Cotton").trim().slice(0, 40),
-    fit: String(raw.fit || "Regular").trim().slice(0, 30),
+    fabric: String(raw.fabric || (["shoes", "accessories"].includes(cat) ? "Leather" : "Cotton")).trim().slice(0, 40),
+    fit: ["shoes", "accessories"].includes(cat) ? "" : String(raw.fit || "Regular").trim().slice(0, 30),
     formality,
     seasons: validSeasons,
     temp_min_f: Math.max(-10, Math.min(110, tempMin)),
@@ -882,7 +882,7 @@ export async function recommendOutfits({
   if (apiKey && picked.length) {
     const summaryPayload = picked.map((o, idx) => ({
       index: idx,
-      pieces: o.items.map((i) => `${i.name} (${i.primary_color}, ${i.fabric}, ${i.fit})`),
+      pieces: o.items.map((i) => `${i.name} (${[i.primary_color, i.fabric, i.fit].filter(Boolean).join(", ")})`),
       harmony: o.harmony_type,
     }));
     const prompt =

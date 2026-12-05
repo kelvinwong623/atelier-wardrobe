@@ -264,11 +264,25 @@ function normalizeItemColors(item) {
   }));
 }
 
+function categoryUsesFit(category) {
+  return !["shoes", "accessories"].includes(String(category || "").toLowerCase());
+}
+
+function getMaterialLabel(category) {
+  return categoryUsesFit(category) ? "Fabric" : "Material";
+}
+
+function getDefaultMaterial(category) {
+  const cat = String(category || "").toLowerCase();
+  if (cat === "shoes" || cat === "accessories") return "Leather";
+  return "Cotton";
+}
+
 function isItemOutdated(item) {
   if (!item || typeof item !== "object") return false;
   if (Number(item.schema_version || 1) < CURRENT_SCHEMA_VERSION) return true;
   if (!Array.isArray(item.colors) || !item.colors.length) return true;
-  if (!item.fabric || !item.fit || !Number.isFinite(Number(item.formality))) return true;
+  if (!item.fabric || (categoryUsesFit(item.category) && !item.fit) || !Number.isFinite(Number(item.formality))) return true;
   if (!Number.isFinite(Number(item.temp_min_f)) || !Number.isFinite(Number(item.temp_max_f))) return true;
   if (!Array.isArray(item.weather_tags)) return true;
   return false;
@@ -286,8 +300,8 @@ function upgradeWardrobeItem(item, stampCurrent = false) {
     colors,
     primary_hex: colors[0].hex,
     primary_color: colors[0].name,
-    fabric: (item.fabric || "").trim() || "Cotton",
-    fit: (item.fit || "").trim() || "Regular",
+    fabric: (item.fabric || "").trim() || getDefaultMaterial(cat),
+    fit: categoryUsesFit(cat) ? ((item.fit || "").trim() || "Regular") : "",
     formality: Number.isFinite(Number(item.formality)) ? Number(item.formality) : 3,
     temp_min_f: Number.isFinite(Number(item.temp_min_f)) ? Number(item.temp_min_f) : 45,
     temp_max_f: Number.isFinite(Number(item.temp_max_f)) ? Number(item.temp_max_f) : 80,
@@ -1737,7 +1751,7 @@ function renderWardrobe() {
         </div>
         <div class="garment-body">
           <h3 class="garment-title">${esc(item.name)}</h3>
-          <div class="garment-meta">${esc(item.fabric)} · ${esc(item.fit)}</div>
+          <div class="garment-meta">${esc(item.fabric)}${categoryUsesFit(item.category) && item.fit ? ` · ${esc(item.fit)}` : ""}</div>
           <div class="tag-row">
             ${item.back_image_data ? `<span class="mini-tag">Front + Back</span>` : ""}
             ${(item.seasons || []).slice(0, 3).map((s) => `<span class="mini-tag">${esc(s)}</span>`).join("")}
@@ -1790,6 +1804,19 @@ function syncEditModalPhotoUI(item) {
   $("#edit-img").src = state.editPhotoSide === "back" && hasBack ? item.back_image_data : item.image_data;
 }
 
+function syncEditCategoryMetadataFields(category) {
+  const usesFit = categoryUsesFit(category);
+  const fitField = $("#edit-fit-field");
+  const metaRow = $("#edit-meta-three-col");
+  const fabricLabel = $("#edit-fabric-label");
+  if (fitField) fitField.classList.toggle("hidden", !usesFit);
+  if (metaRow) {
+    metaRow.classList.toggle("three-col", usesFit);
+    metaRow.classList.toggle("two-col", !usesFit);
+  }
+  if (fabricLabel) fabricLabel.textContent = getMaterialLabel(category);
+}
+
 function openItemModal(itemId) {
   const item = state.wardrobe.find((i) => i.id === itemId);
   if (!item) return;
@@ -1811,8 +1838,9 @@ function openItemModal(itemId) {
   renderEditColorsList();
 
   $("#edit-pattern").value = item.pattern || "Solid";
-  $("#edit-fabric").value = item.fabric || "Cotton";
+  $("#edit-fabric").value = item.fabric || getDefaultMaterial(item.category);
   $("#edit-fit").value = item.fit || "Regular";
+  syncEditCategoryMetadataFields(item.category);
   $("#edit-formality").value = String(item.formality || 2);
   $("#edit-tmin").value = item.temp_min_f;
   $("#edit-tmax").value = item.temp_max_f;
@@ -2351,19 +2379,23 @@ function renderScanQueue() {
             </div>
           </div>
 
-          <div class="three-col">
+          <div class="${categoryUsesFit(q.category) ? "three-col" : "two-col"}">
             <label class="field">
-              <span>Fabric</span>
-              <input type="text" data-q-field="fabric" value="${esc(q.fabric)}" />
+              <span>${getMaterialLabel(q.category)}</span>
+              <input type="text" data-q-field="fabric" value="${esc(q.fabric || getDefaultMaterial(q.category))}" />
             </label>
-            <label class="field">
+            ${
+              categoryUsesFit(q.category)
+                ? `<label class="field">
               <span>Fit / Cut</span>
               <select data-q-field="fit">
                 ${["Slim", "Regular", "Relaxed", "Oversized", "Tailored", "Boxy", "Straight", "Wide"]
                   .map((f) => `<option value="${f}" ${(q.fit || "Regular") === f ? "selected" : ""}>${f}</option>`)
                   .join("")}
               </select>
-            </label>
+            </label>`
+                : ""
+            }
             <label class="field">
               <span>Formality (1–5)</span>
               <select data-q-field="formality">
@@ -2517,8 +2549,8 @@ async function saveQueueItem(idx) {
     primary_color: colors[0].name,
     primary_hex: colors[0].hex,
     pattern: edited.pattern || (colors.length > 1 ? "Multi-Tone" : "Solid"),
-    fabric: edited.fabric || "Cotton",
-    fit: edited.fit || "Regular",
+    fabric: edited.fabric || getDefaultMaterial(edited.category),
+    fit: categoryUsesFit(edited.category) ? (edited.fit || "Regular") : "",
     formality: Number(edited.formality) || 2,
     seasons: edited.seasons || ["spring", "fall"],
     temp_min_f: Number(edited.temp_min_f) || 50,
@@ -4311,8 +4343,15 @@ function bindEvents() {
 
   // Edit modal: Category -> Subcategory sync & Custom Subcategory creation
   $("#edit-category").addEventListener("change", (e) => {
+    const newCat = e.target.value;
     $("#edit-new-subcat-wrap").classList.add("hidden");
-    populateSubcategorySelect($("#edit-subcategory"), e.target.value, "");
+    populateSubcategorySelect($("#edit-subcategory"), newCat, "");
+    syncEditCategoryMetadataFields(newCat);
+    if (!categoryUsesFit(newCat) && $("#edit-fabric").value.trim() === "Cotton") {
+      $("#edit-fabric").value = getDefaultMaterial(newCat);
+    } else if (categoryUsesFit(newCat) && $("#edit-fabric").value.trim() === "Leather") {
+      $("#edit-fabric").value = "Cotton";
+    }
   });
 
   $("#edit-subcategory").addEventListener("change", (e) => {
@@ -4400,8 +4439,8 @@ function bindEvents() {
       primary_hex: colors[0].hex,
       primary_color: colors[0].name,
       pattern: $("#edit-pattern").value.trim(),
-      fabric: $("#edit-fabric").value.trim(),
-      fit: $("#edit-fit").value,
+      fabric: $("#edit-fabric").value.trim() || getDefaultMaterial(cat),
+      fit: categoryUsesFit(cat) ? $("#edit-fit").value : "",
       formality: Number($("#edit-formality").value),
       temp_min_f: Number($("#edit-tmin").value),
       temp_max_f: Number($("#edit-tmax").value),
@@ -4445,8 +4484,9 @@ function bindEvents() {
       state.editColors = normalizeItemColors(a);
       renderEditColorsList();
       $("#edit-pattern").value = a.pattern;
-      $("#edit-fabric").value = a.fabric;
-      $("#edit-fit").value = a.fit;
+      $("#edit-fabric").value = a.fabric || getDefaultMaterial(a.category);
+      $("#edit-fit").value = a.fit || "Regular";
+      syncEditCategoryMetadataFields(a.category);
       $("#edit-formality").value = String(a.formality);
       $("#edit-tmin").value = a.temp_min_f;
       $("#edit-tmax").value = a.temp_max_f;
@@ -4684,8 +4724,16 @@ function bindEvents() {
 
     if (e.target.dataset.qField === "category") {
       const cat = e.target.value;
-      state.scanQueue[idx].category = cat;
-      state.scanQueue[idx].subcategory = getSubcategoriesForCategory(cat)[0];
+      const q = state.scanQueue[idx];
+      q.category = cat;
+      q.subcategory = getSubcategoriesForCategory(cat)[0];
+      if (!categoryUsesFit(cat)) {
+        q.fit = "";
+        if ((q.fabric || "").trim() === "Cotton") q.fabric = getDefaultMaterial(cat);
+      } else {
+        if (!q.fit) q.fit = "Regular";
+        if ((q.fabric || "").trim() === "Leather") q.fabric = "Cotton";
+      }
       renderScanQueue();
     } else if (e.target.dataset.qField === "subcategory") {
       const wrap = card.querySelector(`[data-q-new-subcat-wrap="${idx}"]`);
@@ -4791,6 +4839,12 @@ function bindEvents() {
           q.category = answer.toLowerCase();
           q.subcategory = getSubcategoriesForCategory(q.category)[0];
           q.name = `${q.colors?.[0]?.name || "Neutral"} ${q.subcategory}`;
+          if (!categoryUsesFit(q.category)) {
+            q.fit = "";
+            if ((q.fabric || "").trim() === "Cotton") q.fabric = getDefaultMaterial(q.category);
+          } else if (!q.fit) {
+            q.fit = "Regular";
+          }
         } else {
           q[field] = answer;
         }
