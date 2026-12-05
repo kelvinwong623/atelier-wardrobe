@@ -61,6 +61,31 @@ const SILHOUETTES = {
   </svg>`,
 };
 
+const BACK_SILHOUETTES = {
+  shirt: (color) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 360">
+    <rect width="320" height="360" fill="#F6F3EE"/>
+    <path d="M104 72 L134 58 Q160 66 186 58 L216 72 L258 122 L242 214 L216 208 L214 296 L106 296 L104 208 L78 214 L62 122 Z"
+          fill="${color}" stroke="#18181B" stroke-opacity="0.16" stroke-width="2.5" stroke-linejoin="round"/>
+    <line x1="94" y1="108" x2="226" y2="108" stroke="#18181B" stroke-opacity="0.2" stroke-width="2"/>
+    <line x1="160" y1="108" x2="160" y2="148" stroke="#18181B" stroke-opacity="0.18" stroke-width="2"/>
+  </svg>`,
+  jacket: (color) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 360">
+    <rect width="320" height="360" fill="#F6F3EE"/>
+    <path d="M94 68 L134 56 Q160 64 186 56 L226 68 L266 126 L246 246 L216 242 L214 306 L106 306 L104 242 L74 246 L54 126 Z"
+          fill="${color}" stroke="#18181B" stroke-opacity="0.18" stroke-width="2.5" stroke-linejoin="round"/>
+    <line x1="88" y1="114" x2="232" y2="114" stroke="#18181B" stroke-opacity="0.22" stroke-width="2"/>
+    <line x1="160" y1="114" x2="160" y2="306" stroke="#18181B" stroke-opacity="0.16" stroke-width="2"/>
+  </svg>`,
+  pants: (color) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 360">
+    <rect width="320" height="360" fill="#F6F3EE"/>
+    <path d="M102 60 L218 60 L226 306 L172 306 L160 154 L148 306 L94 306 Z"
+          fill="${color}" stroke="#18181B" stroke-opacity="0.18" stroke-width="2.5" stroke-linejoin="round"/>
+    <line x1="102" y1="78" x2="218" y2="78" stroke="#18181B" stroke-opacity="0.2" stroke-width="2"/>
+    <rect x="114" y="92" width="32" height="34" rx="4" fill="none" stroke="#18181B" stroke-opacity="0.24" stroke-width="2"/>
+    <rect x="174" y="92" width="32" height="34" rx="4" fill="none" stroke="#18181B" stroke-opacity="0.24" stroke-width="2"/>
+  </svg>`,
+};
+
 const STARTER_PIECES = [
   { shape: "shirt", name: "Ivory Crisp Oxford Shirt", category: "tops", subcategory: "Button-Up Shirt", primary_color: "Ivory", primary_hex: "#F5F0E6", pattern: "Solid", fabric: "Organic Cotton", fit: "Relaxed", formality: 3, seasons: ["spring", "summer", "fall", "winter"], temp_min_f: 48, temp_max_f: 84, weather_tags: ["breathable"], style_tags: ["quiet-luxury", "classic", "minimal", "preppy", "tailored"], notes: "Easy half-tuck into high-rise denim or tailored trousers." },
   { shape: "sweater", name: "Espresso Merino Knit Sweater", category: "tops", subcategory: "Crewneck Sweater", primary_color: "Espresso", primary_hex: "#3D2B1F", pattern: "Textured Knit", fabric: "Merino Wool", fit: "Regular", formality: 3, seasons: ["fall", "winter", "spring"], temp_min_f: 32, temp_max_f: 64, weather_tags: ["insulated"], style_tags: ["quiet-luxury", "editorial", "layered", "elevated"], notes: "Rich espresso brown pairs effortlessly with ivory, camel, or denim." },
@@ -90,6 +115,11 @@ export function buildStarterBundle() {
     const id = crypto.randomUUID();
     const svg = SILHOUETTES[piece.shape](piece.primary_hex);
     const dataUrl = `data:image/svg+xml;base64,${svgToBase64(svg)}`;
+    const backUrl =
+      BACK_SILHOUETTES[piece.shape] &&
+      ["Ivory Crisp Oxford Shirt", "90s Straight Indigo Jeans", "Olive Weatherproof Utility Jacket"].includes(piece.name)
+        ? `data:image/svg+xml;base64,${svgToBase64(BACK_SILHOUETTES[piece.shape](piece.primary_hex))}`
+        : "";
     const colors = [{ hex: piece.primary_hex, name: piece.primary_color }, ...(piece.extra_colors || [])];
     return {
       id,
@@ -110,6 +140,7 @@ export function buildStarterBundle() {
       style_tags: piece.style_tags,
       notes: piece.notes,
       image_data: dataUrl,
+      back_image_data: backUrl,
       ai_source: "starter-pack",
       ai_confidence: 0.95,
       manually_edited: false,

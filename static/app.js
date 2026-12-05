@@ -1607,11 +1607,31 @@ function renderWardrobe() {
     </span>
   `;
 
+  function syncWardrobeBulkBar() {
+    const bar = $("#wardrobe-bulk-bar");
+    const countEl = $("#wardrobe-bulk-count");
+    const delBtn = $("#wardrobe-bulk-delete-btn");
+    const modeBtn = $("#wardrobe-select-mode-btn");
+    const count = state.selectedWardrobeIds ? state.selectedWardrobeIds.size : 0;
+    if (modeBtn) {
+      modeBtn.textContent = state.wardrobeSelectMode ? "Done Selecting" : "Select Multiple";
+    }
+    if (bar) bar.classList.toggle("hidden", !state.wardrobeSelectMode);
+    if (countEl) countEl.textContent = `${count} selected`;
+    if (delBtn) {
+      delBtn.disabled = count === 0;
+      delBtn.textContent = count > 0 ? `Delete Selected (${count})` : "Delete Selected";
+    }
+  }
+  syncWardrobeBulkBar();
+
   grid.innerHTML = items
-    .map(
-      (item) => `
-      <article class="garment-card" data-item-id="${esc(item.id)}" tabindex="0">
+    .map((item) => {
+      const isSelected = Boolean(state.wardrobeSelectMode && state.selectedWardrobeIds?.has(item.id));
+      return `
+      <article class="garment-card${state.wardrobeSelectMode ? " is-selectable" : ""}${isSelected ? " is-selected" : ""}" data-item-id="${esc(item.id)}" tabindex="0">
         <div class="garment-media">
+          ${state.wardrobeSelectMode ? `<span class="garment-select-check${isSelected ? " is-checked" : ""}" aria-hidden="true">${isSelected ? "✓" : ""}</span>` : ""}
           <img src="${esc(item.image_data)}" alt="${esc(item.name)}" loading="lazy" />
           <span class="cat-tag">${esc(item.subcategory || item.category)}</span>
           ${renderColorBadgeHTML(item)}
@@ -1627,8 +1647,8 @@ function renderWardrobe() {
           </div>
         </div>
       </article>
-    `
-    )
+    `;
+    })
     .join("");
 }
 
@@ -3859,10 +3879,68 @@ function bindEvents() {
     }
   });
 
-  // Open garment modal
+  // Open garment modal or toggle bulk selection
   $("#wardrobe-grid").addEventListener("click", (e) => {
     const card = e.target.closest("[data-item-id]");
-    if (card) openItemModal(card.dataset.itemId);
+    if (!card) return;
+    const id = card.dataset.itemId;
+    if (state.wardrobeSelectMode) {
+      if (!state.selectedWardrobeIds) state.selectedWardrobeIds = new Set();
+      if (state.selectedWardrobeIds.has(id)) {
+        state.selectedWardrobeIds.delete(id);
+      } else {
+        state.selectedWardrobeIds.add(id);
+      }
+      renderWardrobe();
+      return;
+    }
+    openItemModal(id);
+  });
+
+  $("#wardrobe-select-mode-btn")?.addEventListener("click", () => {
+    state.wardrobeSelectMode = !state.wardrobeSelectMode;
+    if (!state.wardrobeSelectMode) {
+      state.selectedWardrobeIds = new Set();
+    } else if (!state.selectedWardrobeIds) {
+      state.selectedWardrobeIds = new Set();
+    }
+    renderWardrobe();
+  });
+
+  $("#wardrobe-select-all-btn")?.addEventListener("click", () => {
+    if (!state.selectedWardrobeIds) state.selectedWardrobeIds = new Set();
+    getFilteredWardrobe().forEach((it) => state.selectedWardrobeIds.add(it.id));
+    renderWardrobe();
+  });
+
+  $("#wardrobe-clear-sel-btn")?.addEventListener("click", () => {
+    state.selectedWardrobeIds = new Set();
+    renderWardrobe();
+  });
+
+  $("#wardrobe-bulk-delete-btn")?.addEventListener("click", async () => {
+    const ids = state.selectedWardrobeIds ? Array.from(state.selectedWardrobeIds) : [];
+    if (!ids.length) return;
+    const idSet = new Set(ids);
+    const affectedOutfits = state.outfits.filter((o) => (o.item_ids || []).some((oid) => idSet.has(oid)));
+    const msg = affectedOutfits.length
+      ? `Delete ${ids.length} selected ${ids.length === 1 ? "piece" : "pieces"}?\n\nWarning: ${affectedOutfits.length} saved ${affectedOutfits.length === 1 ? "outfit uses" : "outfits use"} one or more of these pieces and will be updated.`
+      : `Delete ${ids.length} selected ${ids.length === 1 ? "piece" : "pieces"} from your wardrobe?`;
+    if (!window.confirm(msg)) return;
+
+    state.wardrobe = state.wardrobe.filter((it) => !idSet.has(it.id));
+    state.outfits = state.outfits.map((o) => ({
+      ...o,
+      item_ids: (o.item_ids || []).filter((oid) => !idSet.has(oid)),
+    }));
+    state.wardrobeSelectMode = false;
+    state.selectedWardrobeIds = new Set();
+    await persistAll();
+    renderWardrobe();
+    renderSavedOutfits();
+    renderStats();
+    updateStorageIndicators();
+    toast(`Deleted ${ids.length} ${ids.length === 1 ? "piece" : "pieces"}.`);
   });
 
   // Close modals
