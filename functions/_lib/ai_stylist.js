@@ -122,34 +122,43 @@ async function callGeminiWithError(apiKey, prompt, imageB64 = null, mimeType = "
   if (imageB64) {
     parts.push({ inline_data: { mime_type: mimeType || "image/jpeg", data: imageB64 } });
   }
-  const url =
-    "https://generativelanguage.googleapis.com/v1beta/models/" +
-    `gemini-2.5-flash:generateContent?key=${apiKey.trim()}`;
-  try {
-    const resp = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: { temperature: 0.25, responseMimeType: "application/json" },
-      }),
-    });
-    if (!resp.ok) {
-      return { data: null, error: await readGeminiHttpError(resp) };
+  const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-1.5-flash"];
+  let lastError = null;
+  for (const model of models) {
+    const url =
+      "https://generativelanguage.googleapis.com/v1beta/models/" +
+      `${model}:generateContent?key=${apiKey.trim()}`;
+    try {
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { temperature: 0.25, responseMimeType: "application/json" },
+        }),
+      });
+      if (!resp.ok) {
+        lastError = await readGeminiHttpError(resp);
+        if (resp.status === 404 || lastError.toLowerCase().includes("model isn't available")) {
+          continue;
+        }
+        return { data: null, error: lastError };
+      }
+      const body = await resp.json();
+      const textParts = body.candidates?.[0]?.content?.parts || [];
+      const combined = textParts.map((p) => p.text || "").join("\n");
+      const parsed = extractJsonBlock(combined);
+      return parsed
+        ? { data: parsed, error: null }
+        : { data: null, error: "Gemini returned an unexpected response format." };
+    } catch (err) {
+      return {
+        data: null,
+        error: `Could not reach Google Gemini (${err?.message || "network error"}).`,
+      };
     }
-    const body = await resp.json();
-    const textParts = body.candidates?.[0]?.content?.parts || [];
-    const combined = textParts.map((p) => p.text || "").join("\n");
-    const parsed = extractJsonBlock(combined);
-    return parsed
-      ? { data: parsed, error: null }
-      : { data: null, error: "Gemini returned an unexpected response format." };
-  } catch (err) {
-    return {
-      data: null,
-      error: `Could not reach Google Gemini (${err?.message || "network error"}).`,
-    };
   }
+  return { data: null, error: lastError || "The requested Gemini model isn't available for this API key." };
 }
 
 async function callGemini(apiKey, prompt, imageB64 = null, mimeType = "image/jpeg") {
@@ -1205,27 +1214,39 @@ export async function verifyGeminiApiKey(geminiApiKey = "") {
   if (!apiKey) {
     return { valid: false, error: "Please enter a Gemini API key." };
   }
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: "Reply OK" }] }],
-        generationConfig: { maxOutputTokens: 4, temperature: 0 },
-      }),
-      signal: AbortSignal.timeout(10000),
-    });
-    if (res.ok) {
-      return { valid: true, model: "gemini-2.5-flash" };
+  const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-1.5-flash"];
+  let lastError = null;
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: "Reply OK" }] }],
+          generationConfig: { maxOutputTokens: 4, temperature: 0 },
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (res.ok) {
+        return { valid: true, model };
+      }
+      lastError = await readGeminiHttpError(res);
+      if (res.status === 404 || lastError.toLowerCase().includes("model isn't available")) {
+        continue;
+      }
+      return { valid: false, error: lastError };
+    } catch (err) {
+      return {
+        valid: false,
+        error: `Could not reach Gemini to verify key: ${err?.message || "network error"}`,
+      };
     }
-    return { valid: false, error: await readGeminiHttpError(res) };
-  } catch (err) {
-    return {
-      valid: false,
-      error: `Could not reach Gemini to verify key: ${err?.message || "network error"}`,
-    };
   }
+  return {
+    valid: false,
+    error: lastError || "The requested Gemini model isn't available for this API key.",
+  };
 }
 
 export const PACKING_STRATEGIES = {

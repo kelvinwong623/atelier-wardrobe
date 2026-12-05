@@ -206,33 +206,41 @@ def _call_gemini_with_error(
             "responseMimeType": "application/json",
         },
     }
-    url = (
-        "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"gemini-2.5-flash:generateContent?key={api_key.strip()}"
-    )
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-        candidates = body.get("candidates") or []
-        if not candidates:
-            return None, "Gemini returned an empty response."
-        text_parts = candidates[0].get("content", {}).get("parts", [])
-        combined = "\n".join(p.get("text", "") for p in text_parts)
-        parsed = _extract_json_block(combined)
-        if not parsed:
+    models = ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-1.5-flash")
+    last_err = None
+    for model in models:
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model}:generateContent?key={api_key.strip()}"
+        )
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            candidates = body.get("candidates") or []
+            if not candidates:
+                return None, "Gemini returned an empty response."
+            text_parts = candidates[0].get("content", {}).get("parts", [])
+            combined = "\n".join(p.get("text", "") for p in text_parts)
+            parsed = _extract_json_block(combined)
+            if not parsed:
+                return None, "Gemini returned an unexpected response format."
+            return parsed, None
+        except urllib.error.HTTPError as exc:
+            last_err = _read_gemini_http_error(exc)
+            if exc.code == 404 or "model isn't available" in last_err.lower():
+                continue
+            return None, last_err
+        except (urllib.error.URLError, TimeoutError) as exc:
+            return None, f"Could not reach Google Gemini ({exc})."
+        except (json.JSONDecodeError, KeyError, ValueError):
             return None, "Gemini returned an unexpected response format."
-        return parsed, None
-    except urllib.error.HTTPError as exc:
-        return None, _read_gemini_http_error(exc)
-    except (urllib.error.URLError, TimeoutError) as exc:
-        return None, f"Could not reach Google Gemini ({exc})."
-    except (json.JSONDecodeError, KeyError, ValueError):
+    return None, last_err or "The requested Gemini model isn't available for this API key."
         return None, "Gemini returned an unexpected response format."
 
 
@@ -1363,31 +1371,38 @@ def verify_gemini_api_key(gemini_api_key: str = "") -> Dict[str, Any]:
     api_key = (gemini_api_key or "").strip()
     if not api_key:
         return {"valid": False, "error": "Please enter a Gemini API key."}
-    url = (
-        "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"gemini-2.5-flash:generateContent?key={urllib.parse.quote(api_key, safe='')}"
-    )
     payload = json.dumps(
         {
             "contents": [{"parts": [{"text": "Reply OK"}]}],
             "generationConfig": {"maxOutputTokens": 4, "temperature": 0},
         }
     ).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            if 200 <= resp.status < 300:
-                return {"valid": True, "model": "gemini-2.5-flash"}
-            return {"valid": False, "error": f"Gemini API returned HTTP {resp.status}"}
-    except urllib.error.HTTPError as exc:
-        return {"valid": False, "error": _read_gemini_http_error(exc)}
-    except Exception as exc:
-        return {"valid": False, "error": f"Could not reach Google Gemini ({exc})."}
+    models = ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-1.5-flash")
+    last_err = None
+    for model in models:
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model}:generateContent?key={urllib.parse.quote(api_key, safe='')}"
+        )
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                if 200 <= resp.status < 300:
+                    return {"valid": True, "model": model}
+            last_err = f"Gemini API returned HTTP {resp.status}"
+        except urllib.error.HTTPError as exc:
+            last_err = _read_gemini_http_error(exc)
+            if exc.code == 404 or "model isn't available" in last_err.lower():
+                continue
+            return {"valid": False, "error": last_err}
+        except Exception as exc:
+            return {"valid": False, "error": f"Could not reach Google Gemini ({exc})."}
+    return {"valid": False, "error": last_err or "The requested Gemini model isn't available for this API key."}
 
 
 PACKING_STRATEGIES: Dict[str, Dict[str, str]] = {
