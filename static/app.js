@@ -901,15 +901,6 @@ async function bootstrap() {
     // Keep embedded fallback config
   }
 
-  const savedClientId = localStorage.getItem("atelier_google_client_id") || state.serverConfig.google_client_id || "";
-  $("#gdrive-client-id").value = savedClientId;
-  $("#settings-gdrive-client-id").value = savedClientId;
-
-  // Hide Client ID setup box if host already provides GOOGLE_CLIENT_ID
-  if (state.serverConfig.google_client_id) {
-    $("#gdrive-client-wrap").classList.add("hidden");
-  }
-
   // Show local-only Dev Test Sign-In shortcut only on localhost
   const isLocalHost = ["localhost", "127.0.0.1"].includes(window.location.hostname);
   $("#dev-test-signin-wrap").classList.toggle("hidden", !isLocalHost);
@@ -1104,7 +1095,7 @@ async function enterGuestMode(silentResume = false) {
 async function enterGoogleDriveStorage(clientId) {
   const cleanId = (clientId || "").trim();
   if (!cleanId) {
-    throw new Error("Please enter a Google OAuth Client ID first.");
+    throw new Error("Google Sign-In is not configured on this host yet. You can use Continue as Guest for local storage.");
   }
   localStorage.setItem("atelier_google_client_id", cleanId);
   const drive = new GoogleDriveStore(cleanId);
@@ -3738,7 +3729,7 @@ function bindEvents() {
     btn.disabled = true;
     btn.textContent = "Connecting to Google...";
     try {
-      const cid = $("#gdrive-client-id").value.trim() || state.serverConfig.google_client_id || "";
+      const cid = state.serverConfig.google_client_id || "";
       await enterGoogleDriveStorage(cid);
     } catch (err) {
       errEl.textContent = err.message;
@@ -5864,12 +5855,11 @@ function bindEvents() {
   });
 
   $("#migrate-to-gdrive-btn").addEventListener("click", async () => {
-    const clientId = $("#settings-gdrive-client-id").value.trim();
+    const clientId = (state.serverConfig.google_client_id || "").trim();
     if (!clientId) {
-      toast("Enter a Google OAuth Client ID first.", true);
+      toast("Google Sign-In is not configured on this host yet.", true);
       return;
     }
-    localStorage.setItem("atelier_google_client_id", clientId);
     const localItems = [...state.wardrobe];
     const localOutfits = [...state.outfits];
     const localSettings = { ...state.settings };

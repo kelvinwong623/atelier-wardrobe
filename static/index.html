@@ -84,24 +84,6 @@
               Dev Test Account (test@atelier.dev · Localhost Only)
             </button>
           </div>
-
-          <div id="gdrive-client-wrap" class="stack-form">
-            <details class="setup-details">
-              <summary>Advanced: Custom Google OAuth Client ID</summary>
-              <div class="stack-form" style="margin-top:10px;">
-                <label class="field">
-                  <span>Google OAuth Client ID</span>
-                  <input type="text" id="gdrive-client-id" placeholder="1234567890-abc....apps.googleusercontent.com" />
-                  <small class="field-hint">Only needed if the site host hasn't configured <code>GOOGLE_CLIENT_ID</code>. Guests do not need this.</small>
-                </label>
-                <ol style="margin:0;padding-left:18px;">
-                  <li>Open Google Cloud Console → <em>APIs &amp; Services → Library</em> and enable <strong>Google Drive API</strong>.</li>
-                  <li>Go to <em>Credentials → Create Credentials → OAuth client ID → Web application</em>.</li>
-                  <li>Add this site's origin under <em>Authorized JavaScript origins</em>, then paste the Client ID above.</li>
-                </ol>
-              </div>
-            </details>
-          </div>
         </div>
 
         <div class="auth-divider"><span>or try without signing in</span></div>
@@ -1043,10 +1025,6 @@
             <div id="storage-detail-box" class="info-banner"></div>
 
             <div id="gdrive-upgrade-box" class="stack-form hidden">
-              <label class="field">
-                <span>Google OAuth Client ID (for Google Drive Sync)</span>
-                <input type="text" id="settings-gdrive-client-id" placeholder="1234567890-abc....apps.googleusercontent.com" />
-              </label>
               <button type="button" id="migrate-to-gdrive-btn" class="btn btn-primary">
                 Connect Google Drive &amp; Sync Current Closet
               </button>
