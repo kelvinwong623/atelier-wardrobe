@@ -1442,6 +1442,9 @@ function syncUserUI() {
 /* ---------- NAVIGATION ---------- */
 
 function switchView(viewName) {
+  if (state.activeView === "wardrobe" && viewName !== "wardrobe" && state.wardrobeBackViewIds?.size) {
+    state.wardrobeBackViewIds.clear();
+  }
   state.activeView = viewName;
   $$(".view").forEach((el) => {
     el.classList.toggle("hidden", el.id !== `view-${viewName}`);
@@ -1451,6 +1454,9 @@ function switchView(viewName) {
     btn.classList.toggle("active", btn.dataset.view === viewName);
   });
 
+  if (viewName === "wardrobe") {
+    renderWardrobe();
+  }
   if (viewName === "stylist") {
     populateAnchorSelect();
   } else if (viewName === "explore") {
@@ -1628,13 +1634,20 @@ function renderWardrobe() {
   grid.innerHTML = items
     .map((item) => {
       const isSelected = Boolean(state.wardrobeSelectMode && state.selectedWardrobeIds?.has(item.id));
+      const hasBack = Boolean(item.back_image_data);
+      const showBack = hasBack && Boolean(state.wardrobeBackViewIds?.has(item.id));
       return `
       <article class="garment-card${state.wardrobeSelectMode ? " is-selectable" : ""}${isSelected ? " is-selected" : ""}" data-item-id="${esc(item.id)}" tabindex="0">
         <div class="garment-media">
           ${state.wardrobeSelectMode ? `<span class="garment-select-check${isSelected ? " is-checked" : ""}" aria-hidden="true">${isSelected ? "✓" : ""}</span>` : ""}
-          <img src="${esc(item.image_data)}" alt="${esc(item.name)}" loading="lazy" />
+          <img src="${esc(showBack ? item.back_image_data : item.image_data)}" alt="${esc(item.name)}${showBack ? " (Back)" : ""}" loading="lazy" />
           <span class="cat-tag">${esc(item.subcategory || item.category)}</span>
           ${renderColorBadgeHTML(item)}
+          ${
+            hasBack
+              ? `<button type="button" class="card-side-toggle${showBack ? " is-back" : ""}" data-toggle-side="${esc(item.id)}" aria-pressed="${showBack}" title="Switch between Front and Back photo">${showBack ? "Back ↻" : "Front ↻"}</button>`
+              : ""
+          }
         </div>
         <div class="garment-body">
           <h3 class="garment-title">${esc(item.name)}</h3>
@@ -3879,8 +3892,30 @@ function bindEvents() {
     }
   });
 
-  // Open garment modal or toggle bulk selection
+  // Open garment modal, toggle front/back side, or toggle bulk selection
   $("#wardrobe-grid").addEventListener("click", (e) => {
+    const sideBtn = e.target.closest("[data-toggle-side]");
+    if (sideBtn) {
+      e.stopPropagation();
+      const id = sideBtn.dataset.toggleSide;
+      const item = state.wardrobe.find((i) => i.id === id);
+      if (!item || !item.back_image_data) return;
+      if (!state.wardrobeBackViewIds) state.wardrobeBackViewIds = new Set();
+      const showBack = !state.wardrobeBackViewIds.has(id);
+      if (showBack) state.wardrobeBackViewIds.add(id);
+      else state.wardrobeBackViewIds.delete(id);
+
+      const card = sideBtn.closest(".garment-card");
+      const img = card?.querySelector(".garment-media img");
+      if (img) {
+        img.src = showBack ? item.back_image_data : item.image_data;
+        img.alt = `${item.name}${showBack ? " (Back)" : ""}`;
+      }
+      sideBtn.classList.toggle("is-back", showBack);
+      sideBtn.setAttribute("aria-pressed", String(showBack));
+      sideBtn.textContent = showBack ? "Back ↻" : "Front ↻";
+      return;
+    }
     const card = e.target.closest("[data-item-id]");
     if (!card) return;
     const id = card.dataset.itemId;
