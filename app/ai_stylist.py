@@ -19,6 +19,14 @@ from app.color_utils import (
 
 CATEGORIES = ("tops", "bottoms", "outerwear", "dresses", "shoes", "accessories")
 
+GEMINI_TEXT_VISION_MODELS = (
+    "gemini-3.5-flash-lite",
+    "gemini-flash-latest",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+)
+
 DEFAULT_SUBCATEGORIES: Dict[str, List[str]] = {
     "tops": [
         "T-Shirt",
@@ -210,7 +218,7 @@ def _call_gemini_with_error(
             "responseMimeType": "application/json",
         },
     }
-    models = ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-1.5-flash")
+    models = GEMINI_TEXT_VISION_MODELS
     last_err = None
     for model in models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -615,40 +623,56 @@ def analyze_garment(
         ]
         if back_image_b64:
             parts.append({"inline_data": {"mime_type": back_mime_type or "image/jpeg", "data": back_image_b64}})
-        url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
-        req = urllib.request.Request(
-            url,
-            data=json.dumps({"contents": [{"parts": parts}], "generationConfig": {"temperature": 0.25, "responseMimeType": "application/json"}}).encode("utf-8"),
-            headers={"Content-Type": "application/json", "x-goog-api-key": api_key.strip()},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                body = json.loads(resp.read().decode("utf-8"))
-            combined = "\n".join(p.get("text", "") for p in body.get("candidates", [{}])[0].get("content", {}).get("parts", []))
-            ai_raw = _extract_json_block(combined)
-            if ai_raw:
-                if ai_raw.get("quality_ok") is False:
-                    return {
-                        "quality_ok": False,
-                        "quality_reason": str(ai_raw.get("quality_reason") or "Photo is not clear enough for AI scan. Please retake or enter details manually."),
-                        "ai_source": "gemini",
-                    }
-                if clean_user_cat and not ai_raw.get("category"):
-                    ai_raw["category"] = clean_user_cat
-                normalized = _normalize_garment_fields(ai_raw, fallback_hex=dominant_hex)
-                if clean_user_cat:
-                    normalized["category"] = clean_user_cat
-                normalized["quality_ok"] = True
-                normalized["ai_source"] = "gemini"
-                normalized["ai_confidence"] = 0.94
-                normalized["clarification_question"] = str(ai_raw.get("clarification_question") or "").strip()
-                normalized["clarification_field"] = str(ai_raw.get("clarification_field") or "").strip()
-                opts = ai_raw.get("clarification_options")
-                normalized["clarification_options"] = [str(o) for o in opts[:4]] if isinstance(opts, list) else []
-                return normalized
-        except Exception:
-            pass
+        payload_bytes = json.dumps(
+            {
+                "contents": [{"parts": parts}],
+                "generationConfig": {"temperature": 0.25, "responseMimeType": "application/json"},
+            }
+        ).encode("utf-8")
+        for model in GEMINI_TEXT_VISION_MODELS:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            req = urllib.request.Request(
+                url,
+                data=payload_bytes,
+                headers={"Content-Type": "application/json", "x-goog-api-key": api_key.strip()},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=20) as resp:
+                    body = json.loads(resp.read().decode("utf-8"))
+                combined = "\n".join(p.get("text", "") for p in body.get("candidates", [{}])[0].get("content", {}).get("parts", []))
+                ai_raw = _extract_json_block(combined)
+                if ai_raw:
+                    if ai_raw.get("quality_ok") is False:
+                        return {
+                            "quality_ok": False,
+                            "quality_reason": str(ai_raw.get("quality_reason") or "Photo is not clear enough for AI scan. Please retake or enter details manually."),
+                            "ai_source": "gemini",
+                        }
+                    if clean_user_cat and not ai_raw.get("category"):
+                        ai_raw["category"] = clean_user_cat
+                    normalized = _normalize_garment_fields(ai_raw, fallback_hex=dominant_hex)
+                    if clean_user_cat:
+                        normalized["category"] = clean_user_cat
+                    normalized["quality_ok"] = True
+                    normalized["ai_source"] = "gemini"
+                    normalized["ai_confidence"] = 0.94
+                    normalized["clarification_question"] = str(ai_raw.get("clarification_question") or "").strip()
+                    normalized["clarification_field"] = str(ai_raw.get("clarification_field") or "").strip()
+                    opts = ai_raw.get("clarification_options")
+                    normalized["clarification_options"] = [str(o) for o in opts[:4]] if isinstance(opts, list) else []
+                    return normalized
+            except urllib.error.HTTPError as exc:
+                err_body = ""
+                try:
+                    err_body = exc.read().decode("utf-8", errors="ignore").lower()
+                except Exception:
+                    pass
+                if exc.code in (404, 500, 502, 503, 504) or "no longer available" in err_body or "not found" in err_body:
+                    continue
+                break
+            except Exception:
+                continue
 
     local_res = _local_smart_scan(
         filename=filename,
@@ -1405,7 +1429,7 @@ def verify_gemini_api_key(gemini_api_key: str = "") -> Dict[str, Any]:
             "generationConfig": {"maxOutputTokens": 4, "temperature": 0},
         }
     ).encode("utf-8")
-    models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-1.5-flash"]
+    models = list(GEMINI_TEXT_VISION_MODELS)
     last_err = None
 
     def _try_model(model: str) -> Tuple[bool, int, Optional[str]]:

@@ -9,6 +9,14 @@ import {
 
 export const CATEGORIES = ["tops", "bottoms", "outerwear", "dresses", "shoes", "accessories"];
 
+const GEMINI_TEXT_VISION_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-flash-latest",
+  "gemini-2.5-flash-lite",
+  "gemini-2.5-flash",
+  "gemini-2.0-flash",
+];
+
 export const DEFAULT_SUBCATEGORIES = {
   tops: ["T-Shirt", "Button-Up Shirt", "Crewneck Sweater", "Turtleneck", "Cardigan", "Hoodie / Sweatshirt", "Knit Top", "Polo", "Tank / Camisole", "Blouse"],
   bottoms: ["Straight Jeans", "Wide-Leg Jeans", "Slim Jeans", "Tailored Trousers", "Chinos", "Shorts", "Midi Skirt", "Mini Skirt", "Joggers / Sweatpants", "Cargo Pants"],
@@ -124,7 +132,7 @@ async function callGeminiWithError(apiKey, prompt, imageB64 = null, mimeType = "
   if (imageB64) {
     parts.push({ inline_data: { mime_type: mimeType || "image/jpeg", data: imageB64 } });
   }
-  const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-1.5-flash"];
+  const models = GEMINI_TEXT_VISION_MODELS;
   let lastError = null;
   for (const model of models) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -485,47 +493,60 @@ export async function analyzeGarment({
       parts.push({ inline_data: { mime_type: backMimeType || "image/jpeg", data: backImageB64 } });
     }
     let aiWarning = null;
-    try {
-      const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
-      const resp = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey.trim() },
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: { temperature: 0.25, responseMimeType: "application/json" },
-        }),
-      });
-      if (resp.ok) {
-        const body = await resp.json();
-        const combined = (body.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("\n");
-        const aiRaw = extractJsonBlock(combined);
-        if (aiRaw) {
-          if (aiRaw.quality_ok === false) {
-            return {
-              quality_ok: false,
-              quality_reason: String(aiRaw.quality_reason || "Photo is not clear enough for AI scan. Please retake or enter details manually."),
-              ai_source: "gemini",
-            };
+    const reqBody = JSON.stringify({
+      contents: [{ parts }],
+      generationConfig: { temperature: 0.25, responseMimeType: "application/json" },
+    });
+    for (const model of GEMINI_TEXT_VISION_MODELS) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+        const resp = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey.trim() },
+          body: reqBody,
+        });
+        if (resp.ok) {
+          const body = await resp.json();
+          const combined = (body.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("\n");
+          const aiRaw = extractJsonBlock(combined);
+          if (aiRaw) {
+            if (aiRaw.quality_ok === false) {
+              return {
+                quality_ok: false,
+                quality_reason: String(aiRaw.quality_reason || "Photo is not clear enough for AI scan. Please retake or enter details manually."),
+                ai_source: "gemini",
+              };
+            }
+            if (cleanUserCat && !aiRaw.category) aiRaw.category = cleanUserCat;
+            const normalized = normalizeGarmentFields(aiRaw, dominantHex);
+            if (cleanUserCat) normalized.category = cleanUserCat;
+            normalized.quality_ok = true;
+            normalized.ai_source = "gemini";
+            normalized.ai_confidence = 0.94;
+            normalized.clarification_question = String(aiRaw.clarification_question || "").trim();
+            normalized.clarification_field = String(aiRaw.clarification_field || "").trim();
+            normalized.clarification_options = Array.isArray(aiRaw.clarification_options)
+              ? aiRaw.clarification_options.map(String).slice(0, 4)
+              : [];
+            return normalized;
           }
-          if (cleanUserCat && !aiRaw.category) aiRaw.category = cleanUserCat;
-          const normalized = normalizeGarmentFields(aiRaw, dominantHex);
-          if (cleanUserCat) normalized.category = cleanUserCat;
-          normalized.quality_ok = true;
-          normalized.ai_source = "gemini";
-          normalized.ai_confidence = 0.94;
-          normalized.clarification_question = String(aiRaw.clarification_question || "").trim();
-          normalized.clarification_field = String(aiRaw.clarification_field || "").trim();
-          normalized.clarification_options = Array.isArray(aiRaw.clarification_options)
-            ? aiRaw.clarification_options.map(String).slice(0, 4)
-            : [];
-          return normalized;
+          aiWarning = "Gemini returned an unexpected response format. Used Local Smart Scan instead.";
+          break;
         }
-        aiWarning = "Gemini returned an unexpected response format. Used Local Smart Scan instead.";
-      } else {
         aiWarning = await readGeminiHttpError(resp);
+        const lowErr = aiWarning.toLowerCase();
+        if (
+          resp.status === 404 ||
+          resp.status >= 500 ||
+          lowErr.includes("model isn't available") ||
+          lowErr.includes("no longer available")
+        ) {
+          continue;
+        }
+        break;
+      } catch (err) {
+        aiWarning = `Could not reach Google Gemini (${err?.message || "network error"}). Used Local Smart Scan instead.`;
       }
-    } catch (err) {
-      aiWarning = `Could not reach Google Gemini (${err?.message || "network error"}). Used Local Smart Scan instead.`;
     }
     const localRes = localSmartScan({
       filename,
@@ -1126,38 +1147,42 @@ export async function validatePersonPhoto({ imageData = "", geminiApiKey = "", s
     const prompt =
       "Inspect this image. Determine if it clearly shows a real or illustrated PERSON (human) whose face/body can be used as a fashion model reference to generate an outfit lookbook photo.\n" +
       'Return ONLY JSON: {"is_person": true/false, "usable": true/false, "reason": "short 1-sentence explanation"}';
-    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
-    try {
-      const resp = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey.trim() },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: parsed.mimeType, data: parsed.data } },
-              ],
-            },
+    const tryOnReqBody = JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            { inline_data: { mime_type: parsed.mimeType, data: parsed.data } },
           ],
-          generationConfig: { temperature: 0.1, responseMimeType: "application/json" },
-        }),
-      });
-      if (resp.ok) {
-        const body = await resp.json();
-        const text = (body.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("\n");
-        const res = extractJsonBlock(text);
-        const ok = Boolean(res?.is_person && res?.usable);
-        return {
-          valid: ok,
-          source: "gemini",
-          reason: ok
-            ? "Person verified for trend try-on."
-            : String(res?.reason || "No clear person detected in this photo. Please upload a photo of a person."),
-        };
+        },
+      ],
+      generationConfig: { temperature: 0.1, responseMimeType: "application/json" },
+    });
+    for (const model of GEMINI_TEXT_VISION_MODELS) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      try {
+        const resp = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey.trim() },
+          body: tryOnReqBody,
+        });
+        if (resp.ok) {
+          const body = await resp.json();
+          const text = (body.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("\n");
+          const res = extractJsonBlock(text);
+          const ok = Boolean(res?.is_person && res?.usable);
+          return {
+            valid: ok,
+            source: "gemini",
+            reason: ok
+              ? "Person verified for trend try-on."
+              : String(res?.reason || "No clear person detected in this photo. Please upload a photo of a person."),
+          };
+        }
+        if (resp.status !== 404 && resp.status < 500) break;
+      } catch {
+        // try next model or fall through to heuristic check
       }
-    } catch {
-      // fall through to heuristic check
     }
   }
 
@@ -1238,7 +1263,7 @@ export async function verifyGeminiApiKey(geminiApiKey = "") {
   if (!apiKey) {
     return { valid: false, error: "Please enter a Gemini API key." };
   }
-  const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-1.5-flash"];
+  const models = GEMINI_TEXT_VISION_MODELS;
   let lastError = null;
   const tryModel = async (model) => {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
