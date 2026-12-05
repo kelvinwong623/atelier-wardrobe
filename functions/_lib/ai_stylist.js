@@ -97,7 +97,9 @@ function classifyGeminiError(status = 0, rawMsg = "") {
     return "Your Gemini API quota is temporarily exceeded. Wait a minute or check your Google AI Studio quota.";
   }
   if (status === 404 || /not found|not supported/i.test(msg)) {
-    return "The requested Gemini model isn't available for this API key.";
+    return msg
+      ? `The requested Gemini model isn't available for this API key (${msg}).`
+      : "The requested Gemini model isn't available for this API key.";
   }
   if (status >= 500) {
     return "Google's Gemini service is temporarily busy. Please try again in a moment.";
@@ -1209,39 +1211,70 @@ export async function generateTrendTryOn({
 }
 
 /** Verify that a user-supplied Gemini API key works with Gemini before saving it. */
+async function discoverGeminiFlashModel(apiKey) {
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey.trim())}`;
+    const resp = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const list = Array.isArray(data?.models) ? data.models : [];
+    const usable = list
+      .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+      .map((m) => String(m.name || "").replace(/^models\//, ""))
+      .filter((name) => name && !/embedding|imagen|veo|tts|audio|robotics/i.test(name));
+    const preferred =
+      usable.find((n) => /flash/i.test(n) && !/image|lite|8b/i.test(n)) ||
+      usable.find((n) => /flash/i.test(n)) ||
+      usable[0];
+    return preferred || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function verifyGeminiApiKey(geminiApiKey = "") {
   const apiKey = String(geminiApiKey || "").trim();
   if (!apiKey) {
     return { valid: false, error: "Please enter a Gemini API key." };
   }
-  const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-1.5-flash"];
+  const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-1.5-flash"];
   let lastError = null;
-  for (const model of models) {
+  const tryModel = async (model) => {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: "Reply OK" }] }],
-          generationConfig: { maxOutputTokens: 4, temperature: 0 },
-        }),
-        signal: AbortSignal.timeout(10000),
-      });
-      if (res.ok) {
-        return { valid: true, model };
-      }
-      lastError = await readGeminiHttpError(res);
-      if (res.status === 404 || lastError.toLowerCase().includes("model isn't available")) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: "Reply OK" }] }],
+        generationConfig: { maxOutputTokens: 4, temperature: 0 },
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (res.ok) return { ok: true, model };
+    return { ok: false, status: res.status, error: await readGeminiHttpError(res) };
+  };
+
+  try {
+    for (const model of models) {
+      const r = await tryModel(model);
+      if (r.ok) return { valid: true, model: r.model };
+      lastError = r.error;
+      if (r.status === 404 || lastError.toLowerCase().includes("model isn't available")) {
         continue;
       }
       return { valid: false, error: lastError };
-    } catch (err) {
-      return {
-        valid: false,
-        error: `Could not reach Gemini to verify key: ${err?.message || "network error"}`,
-      };
     }
+    const discovered = await discoverGeminiFlashModel(apiKey);
+    if (discovered && !models.includes(discovered)) {
+      const r = await tryModel(discovered);
+      if (r.ok) return { valid: true, model: r.model };
+      lastError = r.error;
+    }
+  } catch (err) {
+    return {
+      valid: false,
+      error: `Could not reach Gemini to verify key: ${err?.message || "network error"}`,
+    };
   }
   return {
     valid: false,

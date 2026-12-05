@@ -168,7 +168,11 @@ def _classify_gemini_error(status: int = 0, raw_msg: str = "") -> str:
     if status == 429 or any(k in low for k in ("quota", "rate limit", "resource_exhausted")):
         return "Your Gemini API quota is temporarily exceeded. Wait a minute or check your Google AI Studio quota."
     if status == 404 or any(k in low for k in ("not found", "not supported")):
-        return "The requested Gemini model isn't available for your API key."
+        return (
+            f"The requested Gemini model isn't available for this API key ({msg})."
+            if msg
+            else "The requested Gemini model isn't available for this API key."
+        )
     if status >= 500:
         return "Google's Gemini service is temporarily busy. Please try again in a moment."
     return msg or "Gemini AI request failed. Please try again."
@@ -1365,6 +1369,34 @@ def generate_trend_tryon(
     return {"imageUrl": img}
 
 
+def _discover_gemini_flash_model(api_key: str) -> Optional[str]:
+    """Query Google's ListModels endpoint to find an available generateContent model for this key."""
+    try:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models?key={urllib.parse.quote(api_key.strip(), safe='')}"
+        req = urllib.request.Request(url, method="GET")
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        usable = []
+        for m in data.get("models") or []:
+            methods = m.get("supportedGenerationMethods") or []
+            if "generateContent" not in methods:
+                continue
+            name = str(m.get("name") or "").replace("models/", "")
+            if name and not re.search(r"embedding|imagen|veo|tts|audio|robotics", name, re.I):
+                usable.append(name)
+        for pred in (
+            lambda n: "flash" in n.lower() and not any(x in n.lower() for x in ("image", "lite", "8b")),
+            lambda n: "flash" in n.lower(),
+            lambda _n: True,
+        ):
+            for n in usable:
+                if pred(n):
+                    return n
+        return None
+    except Exception:
+        return None
+
+
 def verify_gemini_api_key(gemini_api_key: str = "") -> Dict[str, Any]:
     """Verify that a user-supplied Gemini API key works with Gemini before saving it."""
     api_key = (gemini_api_key or "").strip()
@@ -1376,9 +1408,10 @@ def verify_gemini_api_key(gemini_api_key: str = "") -> Dict[str, Any]:
             "generationConfig": {"maxOutputTokens": 4, "temperature": 0},
         }
     ).encode("utf-8")
-    models = ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-1.5-flash")
+    models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-1.5-flash"]
     last_err = None
-    for model in models:
+
+    def _try_model(model: str) -> Tuple[bool, int, Optional[str]]:
         url = (
             "https://generativelanguage.googleapis.com/v1beta/models/"
             f"{model}:generateContent?key={urllib.parse.quote(api_key, safe='')}"
@@ -1389,18 +1422,34 @@ def verify_gemini_api_key(gemini_api_key: str = "") -> Dict[str, Any]:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                if 200 <= resp.status < 300:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            if 200 <= resp.status < 300:
+                return True, resp.status, None
+            return False, resp.status, f"Gemini API returned HTTP {resp.status}"
+
+    try:
+        for model in models:
+            try:
+                ok, _st, err = _try_model(model)
+                if ok:
                     return {"valid": True, "model": model}
-            last_err = f"Gemini API returned HTTP {resp.status}"
-        except urllib.error.HTTPError as exc:
-            last_err = _read_gemini_http_error(exc)
-            if exc.code == 404 or "model isn't available" in last_err.lower():
-                continue
-            return {"valid": False, "error": last_err}
-        except Exception as exc:
-            return {"valid": False, "error": f"Could not reach Google Gemini ({exc})."}
+                last_err = err
+            except urllib.error.HTTPError as exc:
+                last_err = _read_gemini_http_error(exc)
+                if exc.code == 404 or "model isn't available" in last_err.lower():
+                    continue
+                return {"valid": False, "error": last_err}
+        discovered = _discover_gemini_flash_model(api_key)
+        if discovered and discovered not in models:
+            try:
+                ok, _st, err = _try_model(discovered)
+                if ok:
+                    return {"valid": True, "model": discovered}
+                last_err = err
+            except urllib.error.HTTPError as exc:
+                last_err = _read_gemini_http_error(exc)
+    except Exception as exc:
+        return {"valid": False, "error": f"Could not reach Google Gemini ({exc})."}
     return {"valid": False, "error": last_err or "The requested Gemini model isn't available for this API key."}
 
 
