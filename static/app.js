@@ -1939,12 +1939,15 @@ async function runStagedBatchScan() {
   const subcatMap = getAllSubcategoriesMap();
   let cursor = 0;
   let batchAiWarning = null;
+  let quotaHit = false;
+  const hadUserKey = Boolean((state.settings.gemini_api_key || "").trim());
   const concurrency = Math.min(3, total);
 
   const worker = async () => {
     while (cursor < total) {
       const idx = cursor++;
       const staged = itemsToScan[idx];
+      const usedKeyThisItem = hadUserKey && !quotaHit;
       try {
         const res = await api("/api/analyze", {
           method: "POST",
@@ -1959,13 +1962,17 @@ async function runStagedBatchScan() {
             secondary_hex: staged.front.secondaryHex,
             extracted_hexes: staged.front.extractedHexes,
             existing_subcategories: subcatMap,
-            gemini_api_key: state.settings.gemini_api_key || "",
+            gemini_api_key: usedKeyThisItem ? state.settings.gemini_api_key || "" : "",
           }),
         });
         const analysis = res.analysis || {};
-        if (analysis.ai_warning && !batchAiWarning) {
-          batchAiWarning = analysis.ai_warning;
+        if (analysis.ai_warning) {
+          if (!batchAiWarning) batchAiWarning = analysis.ai_warning;
+          if (/quota|rate limit|429|resource_exhausted/i.test(analysis.ai_warning)) {
+            quotaHit = true;
+          }
         }
+        const fellBackFromAi = hadUserKey && analysis.ai_source !== "gemini" && analysis.quality_ok !== false && (quotaHit || Boolean(analysis.ai_warning));
         if (analysis.quality_ok === false) {
           results[idx] = {
             tempId: uid(),
@@ -1996,6 +2003,7 @@ async function runStagedBatchScan() {
             back_image_data: staged.back?.dataUrl || "",
             fingerprint: staged.front.fingerprint,
             ...analysis,
+            usedQuotaFallback: fellBackFromAi,
             colors: normalizeItemColors(analysis),
             clarificationQuestion: analysis.clarification_question || "",
             clarificationField: analysis.clarification_field || "",
@@ -2034,11 +2042,26 @@ async function runStagedBatchScan() {
   };
 
   await Promise.all(Array.from({ length: concurrency }, worker));
-  if (batchAiWarning) {
-    toast(`Gemini AI fallback: ${batchAiWarning} Used Local Smart Scan instead.`, true);
-  }
-
+  const quotaBanner = $("#scan-quota-banner");
   const validResults = results.filter(Boolean);
+  const geminiScannedCount = validResults.filter((r) => r.ai_source === "gemini").length;
+  const fallbackScannedCount = validResults.filter((r) => r.usedQuotaFallback).length;
+
+  if (quotaBanner) {
+    if (fallbackScannedCount > 0) {
+      const keptPart = geminiScannedCount
+        ? `${geminiScannedCount} ${geminiScannedCount === 1 ? "piece was" : "pieces were"} scanned by Gemini AI and kept.`
+        : "";
+      quotaBanner.innerHTML = `<span><strong>Gemini Quota Reached Mid-Batch:</strong> ${keptPart} ${fallbackScannedCount} ${fallbackScannedCount === 1 ? "piece" : "pieces"} fell back to <strong>Local Smart Scan</strong> so nothing was lost.</span>`;
+      quotaBanner.classList.remove("hidden");
+    } else {
+      quotaBanner.classList.add("hidden");
+      quotaBanner.innerHTML = "";
+    }
+  }
+  if (batchAiWarning) {
+    toast(`Gemini AI fallback: ${batchAiWarning} Used Local Smart Scan for remaining pieces.`, true);
+  }
   if (validResults.length) {
     let dupCount = 0;
     let rejectedCount = 0;
@@ -2082,6 +2105,7 @@ function renderScanQueue() {
   $("#queue-count").textContent = state.scanQueue.length;
   if (!state.scanQueue.length) {
     sec.classList.add("hidden");
+    $("#scan-quota-banner")?.classList.add("hidden");
     container.innerHTML = "";
     return;
   }
@@ -2170,7 +2194,7 @@ function renderScanQueue() {
           }
           <div class="queue-top-row">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span class="source-pill">${q.manualBackup ? "Manual Entry" : q.ai_source === "gemini" ? "Gemini Vision Scan" : "Color + Smart Scan"}</span>
+              <span class="source-pill">${q.manualBackup ? "Manual Entry" : q.usedQuotaFallback ? "Local Fallback (Quota)" : q.ai_source === "gemini" ? "Gemini Vision Scan" : "Color + Smart Scan"}</span>
               ${q.back_image_data ? `<span class="source-pill">Front + Back</span>` : ""}
               ${
                 dup && q.duplicateConfirmed
