@@ -213,14 +213,11 @@ def _call_gemini_with_error(
     models = ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-1.5-flash")
     last_err = None
     for model in models:
-        url = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent?key={api_key.strip()}"
-        )
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         req = urllib.request.Request(
             url,
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key.strip()},
             method="POST",
         )
         try:
@@ -618,11 +615,11 @@ def analyze_garment(
         ]
         if back_image_b64:
             parts.append({"inline_data": {"mime_type": back_mime_type or "image/jpeg", "data": back_image_b64}})
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+        url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
         req = urllib.request.Request(
             url,
             data=json.dumps({"contents": [{"parts": parts}], "generationConfig": {"temperature": 0.25, "responseMimeType": "application/json"}}).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key.strip()},
             method="POST",
         )
         try:
@@ -1092,7 +1089,7 @@ def _call_gemini_image_with_error(api_key: str, prompt: str, ref_image_data_url:
             parts.append({"inline_data": {"mime_type": mime, "data": b64}})
     last_error = "Could not generate image with your Gemini API key."
     for model in ("gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation"):
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key.strip()}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         req = urllib.request.Request(
             url,
             data=json.dumps(
@@ -1101,7 +1098,7 @@ def _call_gemini_image_with_error(api_key: str, prompt: str, ref_image_data_url:
                     "generationConfig": {"responseModalities": ["IMAGE"]},
                 }
             ).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key.strip()},
             method="POST",
         )
         try:
@@ -1372,8 +1369,8 @@ def generate_trend_tryon(
 def _discover_gemini_flash_model(api_key: str) -> Optional[str]:
     """Query Google's ListModels endpoint to find an available generateContent model for this key."""
     try:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models?key={urllib.parse.quote(api_key.strip(), safe='')}"
-        req = urllib.request.Request(url, method="GET")
+        url = "https://generativelanguage.googleapis.com/v1beta/models"
+        req = urllib.request.Request(url, headers={"x-goog-api-key": api_key.strip()}, method="GET")
         with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         usable = []
@@ -1402,11 +1399,6 @@ def verify_gemini_api_key(gemini_api_key: str = "") -> Dict[str, Any]:
     api_key = (gemini_api_key or "").strip()
     if not api_key:
         return {"valid": False, "error": "Please enter a Gemini API key."}
-    if api_key.startswith("AQ."):
-        return {
-            "valid": False,
-            "error": "That looks like a Vertex AI / OAuth token (starts with AQ.). Please paste a Gemini API key starting with AIza... from Google AI Studio.",
-        }
     payload = json.dumps(
         {
             "contents": [{"parts": [{"text": "Reply OK"}]}],
@@ -1417,14 +1409,11 @@ def verify_gemini_api_key(gemini_api_key: str = "") -> Dict[str, Any]:
     last_err = None
 
     def _try_model(model: str) -> Tuple[bool, int, Optional[str]]:
-        url = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent?key={urllib.parse.quote(api_key, safe='')}"
-        )
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         req = urllib.request.Request(
             url,
             data=payload,
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=10) as resp:

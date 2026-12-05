@@ -127,13 +127,11 @@ async function callGeminiWithError(apiKey, prompt, imageB64 = null, mimeType = "
   const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-1.5-flash"];
   let lastError = null;
   for (const model of models) {
-    const url =
-      "https://generativelanguage.googleapis.com/v1beta/models/" +
-      `${model}:generateContent?key=${apiKey.trim()}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
     try {
       const resp = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey.trim() },
         body: JSON.stringify({
           contents: [{ parts }],
           generationConfig: { temperature: 0.25, responseMimeType: "application/json" },
@@ -488,10 +486,10 @@ export async function analyzeGarment({
     }
     let aiWarning = null;
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+      const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
       const resp = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey.trim() },
         body: JSON.stringify({
           contents: [{ parts }],
           generationConfig: { temperature: 0.25, responseMimeType: "application/json" },
@@ -924,10 +922,10 @@ async function callGeminiImageWithError(apiKey, prompt, refImageDataUrl = "") {
   let lastError = "Could not generate image with your Gemini API key.";
   for (const model of models) {
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey.trim()}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
       const resp = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey.trim() },
         body: JSON.stringify({
           contents: [{ parts }],
           generationConfig: { responseModalities: ["IMAGE"] },
@@ -1128,11 +1126,11 @@ export async function validatePersonPhoto({ imageData = "", geminiApiKey = "", s
     const prompt =
       "Inspect this image. Determine if it clearly shows a real or illustrated PERSON (human) whose face/body can be used as a fashion model reference to generate an outfit lookbook photo.\n" +
       'Return ONLY JSON: {"is_person": true/false, "usable": true/false, "reason": "short 1-sentence explanation"}';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
     try {
       const resp = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey.trim() },
         body: JSON.stringify({
           contents: [
             {
@@ -1213,8 +1211,11 @@ export async function generateTrendTryOn({
 /** Verify that a user-supplied Gemini API key works with Gemini before saving it. */
 async function discoverGeminiFlashModel(apiKey) {
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey.trim())}`;
-    const resp = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    const url = "https://generativelanguage.googleapis.com/v1beta/models";
+    const resp = await fetch(url, {
+      headers: { "x-goog-api-key": apiKey.trim() },
+      signal: AbortSignal.timeout(8000),
+    });
     if (!resp.ok) return null;
     const data = await resp.json();
     const list = Array.isArray(data?.models) ? data.models : [];
@@ -1237,19 +1238,13 @@ export async function verifyGeminiApiKey(geminiApiKey = "") {
   if (!apiKey) {
     return { valid: false, error: "Please enter a Gemini API key." };
   }
-  if (apiKey.startsWith("AQ.")) {
-    return {
-      valid: false,
-      error: "That looks like a Vertex AI / OAuth token (starts with AQ.). Please paste a Gemini API key starting with AIza... from Google AI Studio.",
-    };
-  }
   const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-1.5-flash"];
   let lastError = null;
   const tryModel = async (model) => {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
         contents: [{ parts: [{ text: "Reply OK" }] }],
         generationConfig: { maxOutputTokens: 4, temperature: 0 },
