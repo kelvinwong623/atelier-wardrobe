@@ -1530,10 +1530,18 @@ function getFilteredWardrobe() {
   }
   if (state.sortBy === "worn") {
     items.sort((a, b) => (b.wear_count || 0) - (a.wear_count || 0));
+  } else if (state.sortBy === "least_worn") {
+    items.sort((a, b) => (a.wear_count || 0) - (b.wear_count || 0));
   } else if (state.sortBy === "color") {
     items.sort((a, b) => (a.primary_color || "").localeCompare(b.primary_color || ""));
+  } else if (state.sortBy === "category") {
+    items.sort((a, b) => (a.category || "").localeCompare(b.category || "") || (a.name || "").localeCompare(b.name || ""));
   } else if (state.sortBy === "name") {
     items.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  } else if (state.sortBy === "name_desc") {
+    items.sort((a, b) => (b.name || "").localeCompare(a.name || ""));
+  } else if (state.sortBy === "oldest") {
+    items.sort((a, b) => (a.created_at || "").localeCompare(b.created_at || ""));
   } else {
     items.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
   }
@@ -1621,10 +1629,24 @@ function renderWardrobe() {
     </span>
   `;
 
+  if (!state.wardrobeViewMode) {
+    state.wardrobeViewMode = localStorage.getItem("atelier_wardrobe_view_mode") || "grid";
+  }
+  const isListMode = state.wardrobeViewMode === "list";
+  grid.classList.toggle("is-list", isListMode);
+  $$("#wardrobe-view-toggle [data-wardrobe-view]").forEach((btn) => {
+    const active = btn.dataset.wardrobeView === state.wardrobeViewMode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  if ($("#wardrobe-sort-bar")) $("#wardrobe-sort-bar").value = state.sortBy || "newest";
+  if ($("#wardrobe-sort")) $("#wardrobe-sort").value = state.sortBy || "newest";
+
   function syncWardrobeBulkBar() {
     const bar = $("#wardrobe-bulk-bar");
     const countEl = $("#wardrobe-bulk-count");
     const delBtn = $("#wardrobe-bulk-delete-btn");
+    const rescanSelBtn = $("#wardrobe-bulk-rescan-btn");
     const modeBtn = $("#wardrobe-select-mode-btn");
     const count = state.selectedWardrobeIds ? state.selectedWardrobeIds.size : 0;
     if (modeBtn) {
@@ -1632,6 +1654,10 @@ function renderWardrobe() {
     }
     if (bar) bar.classList.toggle("hidden", !state.wardrobeSelectMode);
     if (countEl) countEl.textContent = `${count} selected`;
+    if (rescanSelBtn) {
+      rescanSelBtn.disabled = count === 0;
+      rescanSelBtn.textContent = count > 0 ? `↻ Rescan Selected (${count})` : "↻ Rescan Selected";
+    }
     if (delBtn) {
       delBtn.disabled = count === 0;
       delBtn.textContent = count > 0 ? `Delete Selected (${count})` : "Delete Selected";
@@ -3923,6 +3949,7 @@ function bindEvents() {
     $("#wardrobe-season").value = "all";
     $("#wardrobe-weather").value = "all";
     $("#wardrobe-sort").value = "newest";
+    if ($("#wardrobe-sort-bar")) $("#wardrobe-sort-bar").value = "newest";
     $$("#category-chips .chip").forEach((c) => c.classList.toggle("active", c.dataset.cat === "all"));
     renderWardrobe();
   });
@@ -3941,6 +3968,19 @@ function bindEvents() {
   });
   $("#wardrobe-sort").addEventListener("change", (e) => {
     state.sortBy = e.target.value;
+    if ($("#wardrobe-sort-bar")) $("#wardrobe-sort-bar").value = state.sortBy;
+    renderWardrobe();
+  });
+  $("#wardrobe-sort-bar")?.addEventListener("change", (e) => {
+    state.sortBy = e.target.value;
+    if ($("#wardrobe-sort")) $("#wardrobe-sort").value = state.sortBy;
+    renderWardrobe();
+  });
+  $("#wardrobe-view-toggle")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-wardrobe-view]");
+    if (!btn) return;
+    state.wardrobeViewMode = btn.dataset.wardrobeView === "list" ? "list" : "grid";
+    localStorage.setItem("atelier_wardrobe_view_mode", state.wardrobeViewMode);
     renderWardrobe();
   });
   $("#category-chips").addEventListener("click", (e) => {
@@ -4045,6 +4085,135 @@ function bindEvents() {
   $("#wardrobe-clear-sel-btn")?.addEventListener("click", () => {
     state.selectedWardrobeIds = new Set();
     renderWardrobe();
+  });
+
+  async function rescanWardrobeItems(targetItems) {
+    if (!targetItems.length) {
+      toast("No pieces selected to rescan.", true);
+      return;
+    }
+    if (!window.confirm(`Rescan ${targetItems.length} ${targetItems.length === 1 ? "piece" : "pieces"}? This will re-analyze their photos and update detected details.`)) {
+      return;
+    }
+    const prog = $("#wardrobe-rescan-progress");
+    const progText = $("#wardrobe-rescan-text");
+    const progPct = $("#wardrobe-rescan-pct");
+    const progFill = $("#wardrobe-rescan-fill");
+    const rescanAllBtn = $("#wardrobe-rescan-all-btn");
+    const rescanSelBtn = $("#wardrobe-bulk-rescan-btn");
+    if (rescanAllBtn) rescanAllBtn.disabled = true;
+    if (rescanSelBtn) rescanSelBtn.disabled = true;
+    prog?.classList.remove("hidden");
+
+    const total = targetItems.length;
+    let done = 0;
+    let updatedCount = 0;
+    let quotaHit = false;
+    const hadUserKey = Boolean((state.settings.gemini_api_key || "").trim());
+    const subcatMap = getAllSubcategoriesMap();
+    const updateProg = () => {
+      const pct = Math.round((done / total) * 100);
+      if (progText) progText.textContent = `Rescanning ${done} of ${total} ${total === 1 ? "piece" : "pieces"}...`;
+      if (progPct) progPct.textContent = `${pct}%`;
+      if (progFill) progFill.style.width = `${pct}%`;
+    };
+    updateProg();
+
+    let cursor = 0;
+    const concurrency = Math.min(3, total);
+    const byId = new Map(state.wardrobe.map((i) => [i.id, i]));
+
+    const worker = async () => {
+      while (cursor < total) {
+        const item = targetItems[cursor++];
+        try {
+          const isRasterFront = (item.image_data || "").startsWith("data:image/") && !item.image_data.startsWith("data:image/svg");
+          const isRasterBack = (item.back_image_data || "").startsWith("data:image/") && !item.back_image_data.startsWith("data:image/svg");
+          const colors = normalizeItemColors(item);
+          const useKey = hadUserKey && !quotaHit;
+          const res = await api("/api/analyze", {
+            method: "POST",
+            body: JSON.stringify({
+              image_data: isRasterFront ? item.image_data : "",
+              back_image_data: isRasterBack ? item.back_image_data : "",
+              filename: item.name,
+              hint: item.name,
+              dominant_hex: colors[0]?.hex || item.primary_hex,
+              extracted_hexes: colors.map((c) => c.hex),
+              existing_subcategories: subcatMap,
+              gemini_api_key: useKey ? state.settings.gemini_api_key || "" : "",
+            }),
+          });
+          const a = res.analysis || {};
+          if (a.ai_warning && /quota|rate limit|429|resource_exhausted/i.test(a.ai_warning)) {
+            quotaHit = true;
+          }
+          if (a.quality_ok !== false) {
+            const newColors = normalizeItemColors(a);
+            const merged = upgradeWardrobeItem(
+              {
+                ...item,
+                name: a.name || item.name,
+                category: a.category || item.category,
+                subcategory: a.subcategory || item.subcategory,
+                colors: newColors,
+                primary_hex: newColors[0]?.hex || item.primary_hex,
+                primary_color: newColors[0]?.name || item.primary_color,
+                pattern: a.pattern || item.pattern,
+                fabric: a.fabric || item.fabric,
+                fit: a.fit || item.fit,
+                formality: Number(a.formality) || item.formality,
+                seasons: Array.isArray(a.seasons) && a.seasons.length ? a.seasons : item.seasons,
+                temp_min_f: Number.isFinite(Number(a.temp_min_f)) ? Number(a.temp_min_f) : item.temp_min_f,
+                temp_max_f: Number.isFinite(Number(a.temp_max_f)) ? Number(a.temp_max_f) : item.temp_max_f,
+                weather_tags: Array.isArray(a.weather_tags) ? a.weather_tags : item.weather_tags,
+                style_tags: Array.isArray(a.style_tags) ? a.style_tags : item.style_tags,
+                notes: a.notes || item.notes,
+                ai_source: a.ai_source || item.ai_source,
+                manually_edited: false,
+                updated_at: new Date().toISOString(),
+              },
+              true
+            );
+            byId.set(item.id, merged);
+            updatedCount += 1;
+          }
+        } catch {
+          // Keep existing item on failure
+        } finally {
+          done += 1;
+          updateProg();
+        }
+      }
+    };
+
+    try {
+      await Promise.all(Array.from({ length: concurrency }, worker));
+      state.wardrobe = state.wardrobe.map((i) => byId.get(i.id) || i);
+      state.wardrobeSelectMode = false;
+      state.selectedWardrobeIds = new Set();
+      await persistAll();
+      renderWardrobe();
+      renderStats();
+      toast(
+        quotaHit
+          ? `Rescanned ${updatedCount} pieces (Gemini quota reached mid-batch; remaining used Local Smart Scan).`
+          : `Rescanned ${updatedCount} ${updatedCount === 1 ? "piece" : "pieces"}!`
+      );
+    } finally {
+      prog?.classList.add("hidden");
+      if (rescanAllBtn) rescanAllBtn.disabled = false;
+    }
+  }
+
+  $("#wardrobe-rescan-all-btn")?.addEventListener("click", () => {
+    rescanWardrobeItems([...state.wardrobe]);
+  });
+
+  $("#wardrobe-bulk-rescan-btn")?.addEventListener("click", () => {
+    const idSet = state.selectedWardrobeIds || new Set();
+    const selected = state.wardrobe.filter((i) => idSet.has(i.id));
+    rescanWardrobeItems(selected);
   });
 
   $("#wardrobe-bulk-delete-btn")?.addEventListener("click", async () => {

@@ -290,6 +290,7 @@
             <p class="view-sub">Saved in <strong id="wardrobe-storage-label">this browser</strong> — tap any piece to view details, edit colors, or build an outfit.</p>
           </div>
           <div class="header-actions">
+            <button type="button" id="wardrobe-rescan-all-btn" class="btn btn-secondary">↻ Rescan All</button>
             <button type="button" id="wardrobe-select-mode-btn" class="btn btn-secondary">Select Multiple</button>
             <button type="button" class="btn btn-primary" data-view-jump="upload">+ Scan New Piece</button>
           </div>
@@ -299,6 +300,20 @@
           <div class="search-wrap">
             <svg viewBox="0 0 24 24" class="search-icon"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
             <input type="search" id="wardrobe-search" placeholder="Search navy, linen, jeans, quiet-luxury..." />
+          </div>
+          <select id="wardrobe-sort-bar" class="wardrobe-sort-select" aria-label="Sort wardrobe">
+            <option value="newest">Newest Added</option>
+            <option value="oldest">Oldest Added</option>
+            <option value="name">Name: A – Z</option>
+            <option value="name_desc">Name: Z – A</option>
+            <option value="category">By Category</option>
+            <option value="color">By Color</option>
+            <option value="worn">Most Worn</option>
+            <option value="least_worn">Least Worn</option>
+          </select>
+          <div id="wardrobe-view-toggle" class="wardrobe-view-toggle" role="group" aria-label="Wardrobe layout mode">
+            <button type="button" class="view-toggle-btn active" data-wardrobe-view="grid" aria-pressed="true">Grid</button>
+            <button type="button" class="view-toggle-btn" data-wardrobe-view="list" aria-pressed="false">List</button>
           </div>
           <button type="button" id="open-filters-btn" class="btn btn-secondary">
             <svg viewBox="0 0 24 24" class="nav-icon" style="width:18px;height:18px;"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
@@ -329,7 +344,18 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" id="wardrobe-select-all-btn" class="btn btn-sm btn-secondary">Select All Shown</button>
             <button type="button" id="wardrobe-clear-sel-btn" class="btn btn-sm btn-ghost">Clear</button>
+            <button type="button" id="wardrobe-bulk-rescan-btn" class="btn btn-sm btn-secondary" disabled>↻ Rescan Selected</button>
             <button type="button" id="wardrobe-bulk-delete-btn" class="btn btn-sm btn-danger" disabled>Delete Selected</button>
+          </div>
+        </div>
+
+        <div id="wardrobe-rescan-progress" class="batch-progress hidden" style="margin-bottom:14px;" aria-live="polite">
+          <div class="batch-progress-top">
+            <strong id="wardrobe-rescan-text">Rescanning pieces...</strong>
+            <span id="wardrobe-rescan-pct">0%</span>
+          </div>
+          <div class="stat-bar-track">
+            <div id="wardrobe-rescan-fill" class="stat-bar-fill" style="width:0%"></div>
           </div>
         </div>
 
@@ -1370,9 +1396,13 @@
           <span>Sort By</span>
           <select id="wardrobe-sort" aria-label="Sort wardrobe">
             <option value="newest">Newest Added</option>
+            <option value="oldest">Oldest Added</option>
+            <option value="name">Name: A – Z</option>
+            <option value="name_desc">Name: Z – A</option>
+            <option value="category">By Category</option>
             <option value="color">By Color</option>
             <option value="worn">Most Worn</option>
-            <option value="name">A – Z</option>
+            <option value="least_worn">Least Worn</option>
           </select>
         </label>
         <div class="modal-footer-actions">

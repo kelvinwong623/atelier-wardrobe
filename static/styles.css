@@ -1239,6 +1239,64 @@ body.light-theme .weather-alert-pill {
   font-size: 0.82rem;
   font-weight: 700;
 }
+.wardrobe-sort-select {
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.86rem;
+}
+.wardrobe-view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface);
+  flex-shrink: 0;
+}
+.view-toggle-btn {
+  min-height: 38px;
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.view-toggle-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+.wardrobe-grid.is-list {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.wardrobe-grid.is-list .garment-card {
+  flex-direction: row;
+  align-items: stretch;
+}
+.wardrobe-grid.is-list .garment-media {
+  width: 112px;
+  min-width: 112px;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+}
+.wardrobe-grid.is-list .garment-media .cat-tag {
+  display: none;
+}
+.wardrobe-grid.is-list .garment-media .card-side-toggle {
+  top: 6px;
+  right: 6px;
+  bottom: auto;
+}
+.wardrobe-grid.is-list .garment-body {
+  flex: 1;
+  justify-content: center;
+  padding: 12px 16px;
+}
 .wardrobe-bulk-bar {
   display: flex;
   align-items: center;
@@ -1373,7 +1431,65 @@ body.light-theme .weather-alert-pill {
   border-color: rgba(245, 158, 11, 0.4);
   color: #f59e0b;
 }
-body.light-theme .wardrobe-bulk-bar {
+body.light-theme .wardrobe-sort-select {
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.86rem;
+}
+.wardrobe-view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface);
+  flex-shrink: 0;
+}
+.view-toggle-btn {
+  min-height: 38px;
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.view-toggle-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+.wardrobe-grid.is-list {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.wardrobe-grid.is-list .garment-card {
+  flex-direction: row;
+  align-items: stretch;
+}
+.wardrobe-grid.is-list .garment-media {
+  width: 112px;
+  min-width: 112px;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+}
+.wardrobe-grid.is-list .garment-media .cat-tag {
+  display: none;
+}
+.wardrobe-grid.is-list .garment-media .card-side-toggle {
+  top: 6px;
+  right: 6px;
+  bottom: auto;
+}
+.wardrobe-grid.is-list .garment-body {
+  flex: 1;
+  justify-content: center;
+  padding: 12px 16px;
+}
+.wardrobe-bulk-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
