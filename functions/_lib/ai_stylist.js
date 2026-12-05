@@ -1249,7 +1249,7 @@ export async function verifyGeminiApiKey(geminiApiKey = "") {
         contents: [{ parts: [{ text: "Reply OK" }] }],
         generationConfig: { maxOutputTokens: 4, temperature: 0 },
       }),
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(7000),
     });
     if (res.ok) return { ok: true, model };
     return { ok: false, status: res.status, error: await readGeminiHttpError(res) };
@@ -1257,7 +1257,13 @@ export async function verifyGeminiApiKey(geminiApiKey = "") {
 
   try {
     for (const model of models) {
-      const r = await tryModel(model);
+      let r;
+      try {
+        r = await tryModel(model);
+      } catch (err) {
+        lastError = `Could not reach Gemini to verify key: ${err?.message || "timeout"}`;
+        continue;
+      }
       if (r.ok) return { valid: true, model: r.model };
       lastError = r.error;
       if (r.status === 404 || r.status >= 500 || lastError.toLowerCase().includes("model isn't available")) {

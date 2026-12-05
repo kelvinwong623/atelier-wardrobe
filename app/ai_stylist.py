@@ -1416,7 +1416,7 @@ def verify_gemini_api_key(gemini_api_key: str = "") -> Dict[str, Any]:
             headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=7) as resp:
             if 200 <= resp.status < 300:
                 return True, resp.status, None
             return False, resp.status, f"Gemini API returned HTTP {resp.status}"
@@ -1433,6 +1433,9 @@ def verify_gemini_api_key(gemini_api_key: str = "") -> Dict[str, Any]:
                 if exc.code == 404 or exc.code >= 500 or "model isn't available" in last_err.lower():
                     continue
                 return {"valid": False, "error": last_err}
+            except (TimeoutError, urllib.error.URLError) as exc:
+                last_err = f"Could not reach Google Gemini ({exc})."
+                continue
         discovered = _discover_gemini_flash_model(api_key)
         if discovered and discovered not in models:
             try:
@@ -1442,6 +1445,8 @@ def verify_gemini_api_key(gemini_api_key: str = "") -> Dict[str, Any]:
                 last_err = err
             except urllib.error.HTTPError as exc:
                 last_err = _read_gemini_http_error(exc)
+            except (TimeoutError, urllib.error.URLError) as exc:
+                last_err = f"Could not reach Google Gemini ({exc})."
     except Exception as exc:
         return {"valid": False, "error": f"Could not reach Google Gemini ({exc})."}
     return {"valid": False, "error": last_err or "The requested Gemini model isn't available for this API key."}
